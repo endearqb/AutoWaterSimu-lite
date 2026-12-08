@@ -65,6 +65,7 @@
   "devDependencies": {
     "@deepseek-ai/dsh-client-ui-primitives": "0.2.2-rc.2",
     "@deepseek-ai/dsh-llm": "0.2.2-rc.2",
+    "@deepseek-ai/dsh-plugin-market-index": "0.2.2-rc.2",
     "@deepseek-ai/dsh-skill-filesystem": "0.2.2-rc.2",
     "@deepseek-ai/dsh-tools": "0.2.2-rc.2",
     "@eslint/js": "10.0.1",

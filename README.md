@@ -24,6 +24,17 @@ dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1
 
 插件兼容范围为 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5` 或 `0.2.3-alpha.2` 至 `0.2.3-alpha.4`。仓库自带已构建的客户端和校验器。受管计算包支持 Apple Silicon Mac（macOS 12 或更高）和 Windows x64，使用 Python 3.11.15、NumPy 1.26.4 和 SciPy 1.16.1。网络受限时可从发布页取得本平台的 ZIP，在工作台选择「离线计算包」。[发布下载](https://github.com/endearqb/AutoWaterSimu-lite/releases/latest)
 
+### 从「发现」安装
+
+1. 在「插件 → 实验性插件」启用「自定义插件索引」。
+2. 进入「发现 → 添加索引源」，粘贴本项目维护的索引地址。每个 DSH profile 只需添加一次。
+
+   ```text
+   https://endearqb.github.io/AutoWaterSimu-lite/index.json
+   ```
+
+3. 搜索 **AutoWaterSimu Lite** 或 **BSM1**，点击「安装」，在确认框中核对版本、GitHub 仓库和提交后安装，再启用插件。[DSH 插件索引说明](https://deepseek-harness.github.io/deepseek-harness/guide/plugin-market)
+
 ## 开发和验证
 
 使用 Node.js ≥24.9，在仓库根目录执行以下命令。常规检查涵盖 ESLint、已有 TypeScript 诊断基线、构建和示例项目创建回归。
@@ -34,6 +45,8 @@ npm run check
 ```
 
 运行 `npm run manual` 可生成离线说明书 `docs/manual/index.html`。主分支更新后，GitHub Pages 自动发布对应版本。[手册构建说明](docs/manual/README.md)
+
+发布新稳定版后，在 `docs/plugin-index.json` 中添加该版的 Git 标签提交、GitHub Release 发布时间（Unix 秒）及该版声明的 `engines.dsh`。Pages 工作流会用 DSH 校验器检查索引，并核对 Git 标签及对应的包信息后发布。
 
 单独运行求解器时，在 Python 3.11 虚拟环境中执行以下命令。
 

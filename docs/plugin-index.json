@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "title": { "en": "AutoWaterSimu", "zh": "AutoWaterSimu 水处理建模" },
+  "plugins": [
+    {
+      "name": "dsh-autowatersimu-lite",
+      "title": "AutoWaterSimu Lite",
+      "description": {
+        "en": "Build wastewater treatment flowsheets, edit UDM reaction models, and run the open-loop BSM1 example locally with NumPy and SciPy.",
+        "zh": "绘制污水处理流程、编辑 UDM 反应模型，用 NumPy 和 SciPy 在本机运行开环 BSM1 示例。"
+      },
+      "author": "endearqb",
+      "homepage": "https://endearqb.github.io/AutoWaterSimu-lite/",
+      "repository": { "url": "https://github.com/endearqb/AutoWaterSimu-lite" },
+      "metadata": { "keywords": ["水处理", "污水处理", "wastewater", "UDM", "BSM1", "NumPy", "SciPy"] },
+      "versions": [
+        {
+          "version": "0.1.1",
+          "publishTimestamp": 1796737296,
+          "engines": { "dsh": "0.2.2-rc.2 - 0.2.2-rc.5 || 0.2.3-alpha.2 - 0.2.3-alpha.4" },
+          "source": {
+            "type": "git",
+            "url": "https://github.com/endearqb/AutoWaterSimu-lite",
+            "commit": "cfcff8a305e16dfa08b3b3a2a2261f3c9fc270fa"
+          }
+        }
+      ]
+    }
+  ]
+}
