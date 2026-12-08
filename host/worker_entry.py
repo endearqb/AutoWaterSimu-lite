@@ -28,13 +28,32 @@ def lock_compute(lock):
         time.sleep(0.1)
 
 
+def wait_for_host_disconnect():
+    if os.name != "nt":
+        while os.read(0, 16):
+            pass
+        return
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+    # The host keeps the pipe open throughout the job. Avoid a blocking CRT
+    # read on Windows, including during SciPy import and interpreter shutdown.
+    peek = ctypes.WinDLL("kernel32", use_last_error=True).PeekNamedPipe
+    peek.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD,
+                     wintypes.LPDWORD, wintypes.LPDWORD, wintypes.LPDWORD]
+    peek.restype = wintypes.BOOL
+    handle = msvcrt.get_osfhandle(0)
+    available = wintypes.DWORD()
+    while peek(handle, None, 0, None, ctypes.byref(available), None):
+        if available.value:
+            os.read(0, min(available.value, 4096))
+        else:
+            time.sleep(0.1)
+
+
 def watch_host():
     try:
-        # A blocking Windows CRT read holds the descriptor lock. SciPy also
-        # probes stdin during import, so monitor the pipe on a separate fd.
-        fd = os.dup(0) if os.name == "nt" else 0
-        while os.read(fd, 16):
-            pass
+        wait_for_host_disconnect()
     finally:
         os._exit(125)
 

@@ -12,15 +12,15 @@
 
 2. 输入 `/开始建模`，选择「空白 UDM 项目」。也可以从左侧的 **AutoWaterSimu Lite** 进入工作台。
 3. 打开画布顶部的 **新建 → UDM开环BSM1项目 → 确认新建并切换**。每次确认都会创建独立的可编辑副本。示例含 5 个绑定反应模型的生化池、10 层二沉池和 28 条连线。[下载示例 JSON](examples/UDM开环BSM1项目.json)
-4. 首次计算时点 **准备计算环境**。插件按平台从当前版本的 GitHub Release 下载并校验 CPython、NumPy 和 SciPy。就绪后点 **预检运行 → 确认运行**。示例默认运行 100 天，每小时保存一次，共 2,401 个保存点。以后可离线运行。
+4. 首次计算时点 **准备计算环境**。插件按平台从 GitHub Releases 下载计算清单指定的 CPython、NumPy 和 SciPy，并校验 SHA-256。就绪后点 **预检运行 → 确认运行**。示例默认运行 100 天，每小时保存一次，共 2,401 个保存点。以后可离线运行。
 
-使用命令行安装到已有 web profile 时，也可以固定到首发版本。
+使用命令行安装到已有 web profile 时，也可以固定插件版本。
 
 ```sh
-dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.0
+dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1
 ```
 
-插件兼容范围为 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5` 或 `0.2.3-alpha.2` 至 `0.2.3-alpha.4`。仓库自带已构建的客户端和校验器。受管计算包支持 Apple Silicon Mac（macOS 12 或更高）和 Windows x64，使用 Python 3.11.15、NumPy 1.26.4 和 SciPy 1.16.1。网络受限时可从发布页取得本平台的 ZIP，在工作台选择「离线计算包」。[发布下载](https://github.com/endearqb/AutoWaterSimu-lite/releases/tag/v0.1.0)
+插件兼容范围为 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5` 或 `0.2.3-alpha.2` 至 `0.2.3-alpha.4`。仓库自带已构建的客户端和校验器。受管计算包支持 Apple Silicon Mac（macOS 12 或更高）和 Windows x64，使用 Python 3.11.15、NumPy 1.26.4 和 SciPy 1.16.1。网络受限时可从发布页取得本平台的 ZIP，在工作台选择「离线计算包」。[发布下载](https://github.com/endearqb/AutoWaterSimu-lite/releases/latest)
 
 ## 开发和验证
 

@@ -36,5 +36,4 @@ jobs:
           export AW_PYTHON="$(python -c 'import sys; print(sys.executable)')"
           node tests/runtime-smoke.mjs
       - name: Verify the published runtime on its native platform
-        if: github.event_name == 'release'
         run: node tests/runtime-smoke.mjs
