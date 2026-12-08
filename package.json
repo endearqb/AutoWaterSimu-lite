@@ -51,6 +51,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "manual": "node docs/manual/build.mjs",
     "test": "node --test tests/*.test.mjs",
     "lint": "eslint host shared client scripts tests *.mjs",
     "typecheck": "node scripts/check-types.mjs",

@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-// Include the licenses of packages actually in the shipped UI, schemas and ZIP reader.
-export function writeNotices(metafiles) {
+// Collect the licenses of packages actually included in an esbuild bundle.
+export function thirdPartyNotices(metafiles) {
   const packages = new Map();
   for (const meta of metafiles) {
     for (const input of Object.keys(meta.inputs)) {
@@ -23,5 +23,9 @@ export function writeNotices(metafiles) {
     if (!licenses.length) throw Error("Missing third-party license for " + name);
     return name + "\n\n" + licenses.map(file => fs.readFileSync(path.join(dir, file), "utf8").trim()).join("\n\n");
   });
-  fs.writeFileSync("THIRD-PARTY-NOTICES.txt", notices.join("\n\n--------------------\n\n") + "\n");
+  return notices.join("\n\n--------------------\n\n") + "\n";
+}
+
+export function writeNotices(metafiles) {
+  fs.writeFileSync("THIRD-PARTY-NOTICES.txt", thirdPartyNotices(metafiles));
 }

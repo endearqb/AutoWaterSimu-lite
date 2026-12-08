@@ -2,6 +2,8 @@
 
 在 DeepSeek Harness（DSH）里画水处理流程、编写 UDM 反应模型，用 NumPy 和 SciPy 在本机运行计算，并在结果画布中查看各池、各组分的时间序列。
 
+可在浏览器中查看示例流程图，试用提案的确认、拒绝和重置。[在线使用说明书](https://endearqb.github.io/AutoWaterSimu-lite/)
+
 ## 在 DSH 安装
 
 1. 打开 DSH 的「插件」→「添加插件」，粘贴下面的仓库地址，安装后启用插件。Lite 和完整版使用相同的建模命令；在一个 profile 中启用其中一个即可。
@@ -30,6 +32,8 @@ dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1
 npm ci
 npm run check
 ```
+
+运行 `npm run manual` 可生成离线说明书 `docs/manual/index.html`。主分支更新后，GitHub Pages 自动发布对应版本。[手册构建说明](docs/manual/README.md)
 
 单独运行求解器时，在 Python 3.11 虚拟环境中执行以下命令。
 

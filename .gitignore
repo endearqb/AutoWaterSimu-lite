@@ -1,5 +1,6 @@
 node_modules/
 .runtime/
+/docs/manual/index.html
 __pycache__/
 *.py[cod]
 .venv/
