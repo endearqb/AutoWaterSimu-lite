@@ -1,0 +1,179 @@
+/* Hydraulic edges: a translucent band in the business colour; its arrow shares the band's tone. */
+.band {
+  fill: none;
+  stroke: var(--dsw-alias-state-business-primary, Highlight);
+  stroke-opacity: 0.28;
+  stroke-linejoin: round;
+  transition: stroke-opacity 0.12s;
+}
+
+.bandArrow {
+  fill: var(--dsw-alias-state-business-primary, Highlight);
+  fill-opacity: 0.28;
+  transition: fill-opacity 0.12s;
+}
+
+.band[data-unset] {
+  stroke-dasharray: 5 4;
+}
+
+.band[data-active],
+:global(.react-flow__edge:focus-visible) .band {
+  stroke-opacity: 0.6;
+}
+
+.bandArrow[data-active],
+:global(.react-flow__edge:focus-visible) .bandArrow {
+  fill-opacity: 0.6;
+}
+
+/* Transfer edges: a thin solid line drawn above the bands. */
+.transfer {
+  fill: none;
+  stroke: var(--dsw-alias-label-primary, CanvasText);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.transferArrow {
+  fill: var(--dsw-alias-label-primary, CanvasText);
+}
+
+.transfer[data-group] {
+  stroke-width: 2.25;
+}
+
+.transfer[data-active],
+:global(.react-flow__edge:focus-visible) .transfer {
+  stroke: var(--dsw-alias-state-business-primary, Highlight);
+  stroke-width: 2.5;
+}
+
+.transferArrow[data-active],
+:global(.react-flow__edge:focus-visible) .transferArrow {
+  fill: var(--dsw-alias-state-business-primary, Highlight);
+}
+
+.dimmed {
+  opacity: 0.35;
+}
+
+.label {
+  position: absolute;
+  padding: 2px 8px;
+  border: 1px solid var(--dsw-alias-border-l3, GrayText);
+  border-radius: var(--dsw-radius-xs, 4px);
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.label:hover {
+  border-color: var(--dsw-alias-border-l4, GrayText);
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+}
+
+.flowLabel {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, Highlight) 35%, transparent);
+}
+
+/* Keep the border box measurable as zoom and keyboard focus change. */
+.flowLabel[data-collapsed] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.transferLabel {
+  pointer-events: none;
+  cursor: default;
+  padding: 1px 6px;
+}
+
+.selected {
+  border-color: var(--dsw-alias-state-business-primary, Highlight);
+  color: var(--dsw-alias-state-business-primary, Highlight);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band,
+  .bandArrow {
+    transition: none;
+  }
+}
+
+.unit {
+  color: var(--dsw-alias-label-secondary, GrayText);
+}
+
+.editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The workspace prefix outranks the generic input rules that remain in panel.css. */
+:global(.aw-workspace) .editor input.input {
+  box-sizing: border-box;
+  width: 72px;
+  padding: 0 4px;
+  border: 1px solid var(--dsw-alias-state-business-primary, Highlight);
+  border-radius: var(--dsw-radius-xs, 4px);
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  outline: none;
+}
+
+:global(.aw-workspace) .editor input.input[aria-invalid="true"] {
+  border-color: var(--dsw-alias-state-error-primary, red);
+}
+
+/* A pending proposal: added links dashed in the accent, changed ones tinted, removed ones faint. */
+g[data-diff="add"] .band,
+g[data-diff="add"] .transfer {
+  stroke: var(--dsw-alias-state-business-primary, Highlight);
+  stroke-opacity: 0.75;
+  stroke-dasharray: 6 5;
+}
+g[data-diff="add"] .bandArrow,
+g[data-diff="add"] .transferArrow {
+  fill: var(--dsw-alias-state-business-primary, Highlight);
+  fill-opacity: 0.75;
+}
+g[data-diff="mod"] .band {
+  stroke: var(--dsw-alias-state-warn-primary, orange);
+  stroke-opacity: 0.5;
+}
+g[data-diff="mod"] .bandArrow {
+  fill: var(--dsw-alias-state-warn-primary, orange);
+  fill-opacity: 0.5;
+}
+g[data-diff="gone"] {
+  opacity: 0.45;
+}
+g[data-diff="gone"] .band,
+g[data-diff="gone"] .transfer {
+  stroke: var(--dsw-alias-state-error-primary, red);
+  stroke-dasharray: 2 6;
+}
+g[data-diff="gone"] .bandArrow {
+  fill: var(--dsw-alias-state-error-primary, red);
+}
+.flowLabel[data-diff="add"] {
+  border-style: dashed;
+  border-color: var(--dsw-alias-state-business-primary, Highlight);
+  color: var(--dsw-alias-state-business-primary, LinkText);
+}
+.flowLabel[data-diff="mod"] {
+  border-color: var(--dsw-alias-state-warn-primary, orange);
+}
+/* The old route of a reconnected or removed link keeps only its faint band; the card names it. */
+.flowLabel[data-diff="gone"] {
+  display: none;
+}

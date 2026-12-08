@@ -1,0 +1,31 @@
+.codes {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 2px 0 6px;
+  font-size: 12px;
+}
+.codes > span {
+  color: var(--dsw-alias-label-secondary, GrayText);
+}
+.codes code {
+  font-family: var(--dsw-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+:global(.aw-workspace) button.copy {
+  margin: 0;
+  padding: 1px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l4, GrayText);
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: transparent;
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:global(.aw-workspace) button.copy:hover {
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+}

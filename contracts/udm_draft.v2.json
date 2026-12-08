@@ -1,0 +1,122 @@
+{
+  "$id": "udm_draft.v2.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "name",
+    "time_conversion",
+    "components",
+    "parameters",
+    "definitions",
+    "processes"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "udm_draft.v2"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1500
+    },
+    "conserve_mass": {
+      "const": false,
+      "description": "v2 省略此字段或填 false。"
+    },
+    "time_conversion": {
+      "type": "string",
+      "enum": [
+        "compile_to_hours",
+        "explicit_in_rate"
+      ],
+      "description": "compile_to_hours 在编译时换算日制参数，公式直接用参数。explicit_in_rate 保留原单位，在日速率或中间量中显式除以 24 一次。"
+    },
+    "components": {
+      "$ref": "udm_draft.v1.json#/properties/components"
+    },
+    "parameters": {
+      "$ref": "udm_draft.v1.json#/properties/parameters"
+    },
+    "definitions": {
+      "type": "array",
+      "maxItems": 48,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "expr",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "expr": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "须与表达式量纲及求解基准的数值尺度一致。"
+          }
+        }
+      },
+      "description": "中间量按顺序声明，只可引用变量、参数或前面已定义的中间量。无中间量时填空数组。"
+    },
+    "processes": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "rate_expr",
+          "rate_unit",
+          "stoich_expr"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "过程名称须非空，且在本表唯一。"
+          },
+          "rate_expr": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "公式量纲须与 rate_unit 一致，在本池初值和全零浓度处有定义、结果有限。"
+          },
+          "rate_unit": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "带报告基准的浓度/小时，如 mg CaCO3/(L*h) 或 mmol P/(L*h)。"
+          },
+          "stoich_expr": {
+            "type": "object",
+            "maxProperties": 16,
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "description": "键为目标局部变量，值为数值或仅引用参数的表达式。系数乘以本行速率须得到该组分的浓度/小时，每行至少一个有效系数非零。"
+          }
+        }
+      }
+    }
+  },
+  "description": "v2 多基准反应定义，使用 NumPy 引擎。各组分分别校验量纲和基准。"
+}

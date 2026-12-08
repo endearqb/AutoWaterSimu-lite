@@ -1,0 +1,17 @@
+.report { display: grid; gap: 10px; min-width: 0; }
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; }
+.head em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.head em[data-ok] { color: var(--dsw-alias-label-primary); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; overflow: hidden; }
+.tiles > div { display: grid; padding: 8px 10px; }
+.tiles > div + div { border-left: 1px solid var(--dsw-alias-border-l2); }
+.tiles small, .tiles span { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.tiles span { font-size: 11px; }
+.tiles b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.note { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.table { max-height: 17rem; overflow: auto; }
+.table table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.table caption { padding-bottom: 4px; color: var(--dsw-alias-label-secondary); text-align: start; }
+.table th, .table td { padding: 3px 6px; white-space: nowrap; text-align: start; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+.table th { position: sticky; top: 0; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); font-weight: 500; }
+.table tr[data-fail] td { font-weight: 600; }

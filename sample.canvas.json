@@ -1,0 +1,92 @@
+{
+  "schema_version": "canvas_graph.v1",
+  "graph_id": "graph_material_balance_minimal",
+  "name": "Material Balance Minimal",
+  "nodes": [
+    {
+      "id": "n_in",
+      "type": "input",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Influent",
+        "COD": 10.0,
+        "volume": 1
+      }
+    },
+    {
+      "id": "n_tank",
+      "type": "tank",
+      "position": {
+        "x": 240,
+        "y": 0
+      },
+      "data": {
+        "label": "Tank",
+        "volume": 10.0,
+        "COD": 0.0
+      }
+    },
+    {
+      "id": "n_out",
+      "type": "output",
+      "position": {
+        "x": 480,
+        "y": 0
+      },
+      "data": {
+        "label": "Effluent",
+        "COD": 0.0,
+        "volume": 1
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_in_tank",
+      "source": "n_in",
+      "target": "n_tank",
+      "data": {
+        "flow_rate": 100.0,
+        "concentration_transform": {
+          "COD": {
+            "a": 1,
+            "b": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "e_tank_out",
+      "source": "n_tank",
+      "target": "n_out",
+      "data": {
+        "flow_rate": 100.0,
+        "concentration_transform": {
+          "COD": {
+            "a": 1,
+            "b": 0
+          }
+        }
+      }
+    }
+  ],
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 1
+  },
+  "ui_state": {},
+  "exported_at": "2026-05-25T00:00:00Z",
+  "metadata": {
+    "calculationParameters": {
+      "hours": 4,
+      "steps_per_hour": 60,
+      "solver_method": "scipy_solver",
+      "tolerance": 1e-06
+    },
+    "template_source": "AutoWaterSimu 1af043a7 · material_balance_minimal.compute_job.v1"
+  }
+}

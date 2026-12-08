@@ -1,0 +1,41 @@
+/* Follows the host's tool summary row: [16 leading] 6 [title] 8 [dot] 8 [summary], 13/24. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 16px;
+}
+
+.title {
+  color: var(--dsw-alias-label-primary);
+}
+
+.sep {
+  flex: none;
+  width: 2px;
+  height: 2px;
+  margin: 0 2px;
+  border-radius: 1px;
+  background: var(--dsw-alias-label-caption);
+}
+
+.text {
+  min-width: 0;
+  margin-right: 2px;
+  overflow-wrap: anywhere;
+}
+
+.row[data-tone="error"] .text {
+  color: var(--dsw-alias-state-error-primary);
+}

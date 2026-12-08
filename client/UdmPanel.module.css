@@ -1,0 +1,760 @@
+/* The UDM reactor's model, docked along the bottom of the canvas with the diagram above. */
+.sheet {
+  --u-ink: var(--dsw-alias-label-primary, CanvasText);
+  --u-muted: var(--dsw-alias-label-secondary, GrayText);
+  --u-line: var(--dsw-alias-border-l2, GrayText);
+  --u-surface: var(--dsw-alias-bg-layer-1, Canvas);
+  --u-soft: var(--dsw-alias-interactive-bg-hover, Canvas);
+  --u-pos: var(--dsw-alias-state-business-primary, LinkText);
+  --u-neg: var(--dsw-alias-state-warn-primary, orange);
+  --u-ok: var(--dsw-alias-state-success-primary, green);
+  --u-err: var(--dsw-alias-state-error-primary, red);
+  --u-param: var(--dsw-alias-state-success-primary, green);
+  --u-fn: var(--dsw-alias-state-done-primary, purple);
+  /* Header, notices and the corners around the inner card: the host's chrome gray (layer-1/2/3
+     are all white in the light theme, so they cannot set the header apart). */
+  --u-tint: var(--dsw-alias-bg-module-platform, Canvas);
+  --u-radius: var(--aw-glass-radius, 20px);
+  --u-pad: 16px;
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+  max-height: clamp(280px, 60%, 540px);
+  color: var(--u-ink);
+  font-size: 13px;
+  animation: appear 140ms ease-out backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation-duration: 1ms;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 10px 6px 16px;
+  border-radius: var(--u-radius) var(--u-radius) 0 0;
+  background: var(--u-tint);
+}
+.title {
+  display: flex;
+  flex: 1 1 calc(100% - 44px);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.title strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.title small {
+  color: var(--u-muted);
+  white-space: nowrap;
+}
+.tabs {
+  order: 2;
+  flex: 0 1 340px;
+}
+/* The shared tabs' track uses the same chrome gray as this header; a translucent tint from the
+   shared SegmentedControl's track keeps it visible (darker in light, lighter in dark). */
+.head .tabs {
+  background: var(--dsw-alias-interactive-bg-hover, transparent);
+}
+.count {
+  color: var(--u-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.reviewCount {
+  order: 2;
+  color: var(--u-muted);
+  white-space: nowrap;
+}
+.actions {
+  order: 3;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.actions > :not(.issue) {
+  flex-shrink: 0;
+}
+.sheet button.close,
+.sheet button.remove,
+.sheet button.add,
+.sheet button.rateCell,
+.sheet button.issue,
+.formula .symbols button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.sheet button.close {
+  order: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--u-muted);
+}
+.sheet button.close:hover {
+  background: var(--u-soft);
+  color: var(--u-ink);
+}
+.close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.sheet button.issue {
+  flex: 0 1 auto;
+  min-width: 64px;
+  max-width: 440px;
+  overflow: hidden;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--u-err) 50%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--u-err) 8%, var(--u-surface));
+  color: var(--u-err);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 16px;
+  background: linear-gradient(color-mix(in srgb, var(--u-neg) 10%, transparent) 0 0), var(--u-tint);
+}
+.notice:last-child {
+  border-radius: 0 0 var(--u-radius) var(--u-radius);
+}
+
+/* The body is the inner card: it meets the sheet's sides and bottom, and the dock behind it
+   fills the two corners above its rounded top edge with the header's gray. */
+.dock {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0 0 var(--u-radius) var(--u-radius);
+  background: var(--u-tint);
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px var(--u-pad) 14px;
+  border-top: 1px solid var(--u-line);
+  border-radius: var(--u-radius);
+  background: var(--u-surface);
+}
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--u-line);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--u-surface);
+}
+/* Tables directly in the card run edge to edge, without a frame of their own. */
+.body > .scroll {
+  margin-inline: calc(-1 * var(--u-pad));
+  border-inline: 0;
+  border-radius: 0;
+}
+.body > .scroll:first-child {
+  margin-top: -12px;
+  border-top: 0;
+}
+:global(.aw-workspace) .sheet .body > .scroll tr > :first-child {
+  padding-left: calc(var(--u-pad) - 6px);
+}
+:global(.aw-workspace) .sheet .body > .scroll tr > th:first-child {
+  padding-left: var(--u-pad);
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+.sheet button.add {
+  padding: 5px 12px;
+  border: 1px dashed var(--dsw-alias-border-l3, GrayText);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--u-muted);
+}
+.sheet button.add:hover:not(:disabled) {
+  color: var(--u-ink);
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mono {
+  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+/* Tables: the workspace prefix outranks the generic cell rules still in panel.css. */
+.matrix,
+.grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+:global(.aw-workspace) .sheet :is(.matrix, .grid) :is(th, td) {
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--u-line);
+  color: var(--u-ink);
+  text-align: left;
+  vertical-align: middle;
+}
+:global(.aw-workspace) .sheet :is(.matrix, .grid) thead th {
+  padding: 6px 8px;
+  color: var(--u-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+:global(.aw-workspace) .sheet :is(.matrix, .grid) tbody tr:last-child > * {
+  border-bottom: 0;
+}
+:global(.aw-workspace) .sheet :is(.matrix, .grid) :is(input, select),
+:global(.aw-workspace) .sheet .field :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--dsw-radius-xs, 6px);
+  outline: none;
+  background: transparent;
+  color: var(--u-ink);
+  font: inherit;
+}
+:global(.aw-workspace) .sheet :is(.matrix, .grid) select {
+  min-height: 0;
+  padding-right: 20px;
+  background: transparent no-repeat right 6px center / 10px 6px var(--aw-chevron);
+}
+:global(.aw-workspace) .sheet :is(.matrix, .grid) :is(input, select):hover {
+  border-color: var(--u-line);
+}
+:global(.aw-workspace) .sheet :is(input, select, textarea):focus-visible {
+  border-color: var(--u-pos);
+  background: var(--u-surface);
+}
+:global(.aw-workspace) .sheet :is(input, select, textarea, button, td)[aria-invalid="true"] {
+  border-color: var(--u-err);
+  box-shadow: inset 0 0 0 1px var(--u-err);
+}
+
+.matrix .proc {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 112px;
+  border-right: 1px solid var(--u-line);
+  background: var(--u-surface);
+}
+.matrix th.var {
+  width: 72px;
+  min-width: 60px;
+  line-height: 1.15;
+  text-align: center;
+}
+.matrix th.var b {
+  display: block;
+  color: var(--u-ink);
+  font-size: 14px;
+}
+.matrix th.var small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+:global(.aw-workspace) .sheet .matrix .coef {
+  text-align: center;
+  font-weight: 600;
+}
+:global(.aw-workspace) .sheet .matrix .coef input {
+  text-align: center;
+  font-weight: 600;
+}
+.coef[data-sign="+"],
+.coef[data-sign="+"] input {
+  color: var(--u-pos) !important;
+}
+.coef[data-sign="-"],
+.coef[data-sign="-"] input {
+  color: var(--u-neg) !important;
+}
+.coef[data-sign="+"] input {
+  background: color-mix(in srgb, var(--u-pos) 9%, transparent) !important;
+}
+.coef[data-sign="-"] input {
+  background: color-mix(in srgb, var(--u-neg) 10%, transparent) !important;
+}
+.coef input::placeholder {
+  color: var(--dsw-alias-border-l3, GrayText);
+  font-weight: 400;
+}
+:global(.aw-workspace) .sheet .matrix .sum {
+  width: 48px;
+  border-left: 1px solid var(--u-line);
+  color: var(--u-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+:global(.aw-workspace) .sheet .matrix .sum[data-ok] {
+  color: var(--u-ok);
+}
+:global(.aw-workspace) .sheet .matrix .sum[data-off] {
+  color: var(--u-err);
+  font-weight: 600;
+}
+.matrix .rate {
+  width: 46%;
+  min-width: 200px;
+  border-left: 1px solid var(--u-line);
+}
+.matrix th.rate small {
+  font-size: 11px;
+}
+.sheet button.rateCell {
+  display: block;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--dsw-radius-xs, 6px);
+  background: transparent;
+  text-align: left;
+  white-space: nowrap;
+  cursor: text;
+}
+.sheet button.rateCell:hover:not(:disabled) {
+  border-color: var(--u-line);
+}
+.placeholder {
+  color: var(--u-muted);
+  font-family: inherit;
+}
+:is(.sheet, .formula) [data-role="component"] {
+  color: var(--u-pos);
+  font-weight: 600;
+}
+:is(.sheet, .formula) [data-role="parameter"] {
+  color: var(--u-param);
+  font-weight: 600;
+}
+:is(.sheet, .formula) [data-role="function"] {
+  color: var(--u-fn);
+}
+:is(.sheet, .formula) :is([data-role="operator"], [data-role="punctuation"]) {
+  color: var(--u-muted);
+}
+:is(.sheet, .formula) :is([data-role="unknownSymbol"], [data-role="unknownChar"]) {
+  color: var(--u-err);
+  text-decoration: wavy underline;
+  text-underline-offset: 3px;
+}
+.tool {
+  width: 32px;
+}
+.sheet button.remove {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-xs, 6px);
+  background: transparent;
+  color: var(--u-muted);
+  opacity: 0.45;
+}
+.sheet tr:hover button.remove,
+.sheet button.remove:focus-visible {
+  opacity: 1;
+}
+.sheet button.remove:hover:not(:disabled) {
+  background: var(--u-soft);
+  color: var(--u-err);
+}
+:global(.aw-workspace) .sheet td.empty {
+  padding: 16px;
+  color: var(--u-muted);
+  text-align: center;
+}
+
+/* Parameter and variable tables: columns keep their content width and an empty last cell takes
+   the rest. Inputs do not size a column, so unclassed input columns get a minimum width. */
+:global(.aw-workspace) .sheet .fit tr::after {
+  content: "";
+  display: table-cell;
+  width: 100%;
+  border-bottom: 1px solid var(--u-line);
+}
+:global(.aw-workspace) .sheet .fit tbody tr:last-child::after {
+  border-bottom: 0;
+}
+:global(.aw-workspace) .sheet .fit td:not([class]) {
+  min-width: 7rem;
+}
+.grid .symbol {
+  width: 88px;
+}
+.grid .value {
+  width: 92px;
+}
+.grid .unit {
+  width: 96px;
+}
+/* In a fitted table a plain width is not a floor, so the fixed columns also set a minimum. */
+.fit .symbol {
+  min-width: 88px;
+}
+.fit .value {
+  min-width: 92px;
+}
+.fit .unit {
+  min-width: 96px;
+}
+.initial {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+:global(.aw-workspace) .sheet .initial input,
+:global(.aw-workspace) .sheet .inline input {
+  box-sizing: border-box;
+  width: 80px;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--dsw-radius-xs, 6px);
+  outline: none;
+  background: transparent;
+  color: var(--u-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+:global(.aw-workspace) .sheet .inline input {
+  border-color: var(--u-line);
+  background: var(--u-surface);
+}
+:global(.aw-workspace) .sheet .initial input {
+  text-align: right;
+}
+.initial > small {
+  margin: 0;
+  line-height: 1;
+}
+.sheet button.projectUnit {
+  padding: 2px 6px;
+  border: 1px solid var(--u-err);
+  border-radius: var(--dsw-radius-xs, 6px);
+  background: var(--u-surface);
+  color: var(--u-err);
+  font: inherit;
+  cursor: pointer;
+}
+.sheet button.projectUnit:focus-visible {
+  outline: 2px solid var(--u-pos);
+  outline-offset: 1px;
+}
+:global(.aw-workspace) .sheet .initial input:hover {
+  border-color: var(--u-line);
+}
+.initial small,
+.inline small {
+  color: var(--u-muted);
+}
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: var(--u-muted);
+}
+:global(.aw-workspace) .sheet .inline input {
+  width: 96px;
+}
+.used {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.used span {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--dsw-alias-bg-module-platform, var(--u-soft));
+  font-size: 12px;
+  white-space: nowrap;
+}
+.used span[data-unused] {
+  background: color-mix(in srgb, var(--u-neg) 12%, transparent);
+  color: var(--u-ink);
+}
+
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  color: var(--u-muted);
+}
+:global(.aw-workspace) .sheet .field :is(input, textarea) {
+  border-color: var(--u-line);
+  background: var(--u-surface);
+  font-size: 14px;
+  resize: vertical;
+}
+.subhead {
+  margin: 0 0 4px;
+  color: var(--u-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.versions,
+.changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--u-line);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--u-surface);
+}
+.versions li,
+.changes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--u-line);
+}
+.versions li:first-child,
+.changes li:first-child {
+  border-top: 0;
+}
+.versions small {
+  color: var(--u-muted);
+}
+
+/* Review */
+.changes {
+  margin-top: 12px;
+}
+.changes li {
+  display: grid;
+  grid-template-columns: minmax(0, 12em) minmax(0, 1fr);
+}
+.changes li > span {
+  color: var(--u-muted);
+}
+.changes b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.changes b[data-mono] {
+  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+.changes s,
+.matrix s {
+  margin-right: 4px;
+  color: var(--u-muted);
+  font-weight: 400;
+}
+.matrix td.rate s {
+  display: block;
+}
+:global(.aw-workspace) .sheet .matrix [data-change="edit"] {
+  background: color-mix(in srgb, var(--u-pos) 10%, transparent);
+}
+:global(.aw-workspace) .sheet .matrix tr[data-change="new"] > * {
+  background: color-mix(in srgb, var(--u-ok) 9%, var(--u-surface));
+}
+:global(.aw-workspace) .sheet .matrix tr[data-change="gone"] > * {
+  color: var(--u-muted);
+  text-decoration: line-through;
+}
+.agent {
+  margin-top: 12px;
+}
+
+/* Rate expression editor */
+.formula {
+  position: absolute;
+  z-index: 8;
+  display: grid;
+  gap: 8px;
+  width: min(420px, calc(100% - 16px));
+  padding: 12px;
+  border: 1px solid var(--u-line);
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--u-surface);
+  box-shadow: var(--dsw-shadow-lv3, 0 8px 32px rgb(0 0 0 / 18%));
+}
+.formulaHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.formulaHead small,
+.formulaFoot small {
+  color: var(--u-muted);
+  font-size: 12px;
+}
+.formulaInput {
+  position: relative;
+  border: 1px solid var(--u-pos);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--u-surface);
+}
+.formulaInput pre,
+:global(.aw-workspace) .formula .formulaInput textarea {
+  box-sizing: border-box;
+  min-height: 64px;
+  margin: 0;
+  padding: 8px 10px;
+  font: 14px/1.5 var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+:global(.aw-workspace) .formula .formulaInput textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--u-ink);
+  resize: none;
+}
+.formulaHint {
+  margin: 0;
+  color: var(--u-err);
+  font-size: 12px;
+}
+.formulaHint[data-ok] {
+  color: var(--u-ok);
+}
+.symbols {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: center;
+  color: var(--u-muted);
+  font-size: 12px;
+}
+.symbols div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.formula .symbols button {
+  padding: 2px 8px;
+  border: 1px solid var(--u-line);
+  border-radius: var(--dsw-radius-xs, 6px);
+  background: var(--u-surface);
+  font: 13px var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+.formula .symbols button:hover {
+  background: var(--u-soft);
+}
+.formulaFoot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.formulaFoot small {
+  margin-right: auto;
+}
+
+@container (max-width: 640px) {
+  .sheet {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    max-height: calc(100% - 150px);
+  }
+  .head {
+    padding: 8px 8px 8px 12px;
+  }
+  .tabs {
+    flex: 1 1 100%;
+  }
+  .sheet {
+    --u-pad: 10px;
+  }
+  .body {
+    padding: 10px var(--u-pad);
+  }
+  .body > .scroll:first-child {
+    margin-top: -10px;
+  }
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kinetics { padding: 0.4rem 0.7rem; }
+.kinetics > summary { cursor: pointer; }
+.definitionTools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin-block: 0.5rem; }
+.definitionTools label { display: grid; gap: 0.2rem; }
+.quantities { min-width: 44rem; }
+.quantities .symbol { min-width: 6rem; }
+.quantities .unit { min-width: 8rem; }
+.quantities tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--u-surface); }
+
+.batch { margin: 6px 10px; }
+.batch summary { cursor: pointer; }
+.batch > label, .batch > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 5px; }
+.batch input:not([type="checkbox"]) { max-width: 10em; }

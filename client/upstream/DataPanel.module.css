@@ -1,0 +1,48 @@
+/* Spreadsheet-style editor: the cell is the field, so the input has no frame of its own.
+   The workspace prefix outranks the generic input rules that remain in panel.css. */
+:global(.aw-workspace) .table :is(th, td) input.cell {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  text-align: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+:global(.aw-workspace) .table :is(th, td) input.cell:focus {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-alias-state-business-primary, Highlight);
+  outline-offset: -2px;
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+}
+
+:global(.aw-workspace) .table :is(th, td) input.cell::placeholder {
+  color: var(--dsw-alias-label-caption, GrayText);
+}
+
+:global(.aw-workspace) .table :is(th, td) input.cell[data-ai-changed] {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+:global(.aw-workspace) .table :is(th, td) input.cell[data-ai-proposed] {
+  border-bottom: 2px dashed var(--dsw-alias-state-business-primary, Highlight);
+}
+
+:global(.aw-workspace) .table :is(th, td) input.cell[aria-invalid="true"] {
+  border-color: var(--dsw-alias-state-error-primary, red);
+}
+
+.error {
+  display: block;
+  max-width: 24ch;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--dsw-alias-state-error-primary, red);
+}

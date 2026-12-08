@@ -1,0 +1,6 @@
+/* The BSM1 canvas keeps its top pills in their own row above the diagram. */
+.diagramCanvas { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.diagramCanvas :global(.aw-canvas-top) {
+  grid-area: 1 / 1; position: relative; inset: auto; margin: 10px 12px 0;
+}
+.diagramViewport { grid-area: 2 / 1; min-width: 0; min-height: 0; }

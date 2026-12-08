@@ -1,0 +1,483 @@
+{
+  "version": 1,
+  "compiler": "6.0.3",
+  "scope": "Existing client TypeScript diagnostics; additions require explicit review. Host JS is linted, not typechecked.",
+  "diagnostics": [
+    {
+      "file": "client/api.ts",
+      "code": 7006,
+      "message": "Parameter 'grant' implicitly has an 'any' type.",
+      "source": "export async function call(operation, session, grant, change = {}, signal) {",
+      "count": 1
+    },
+    {
+      "file": "client/api.ts",
+      "code": 7006,
+      "message": "Parameter 'operation' implicitly has an 'any' type.",
+      "source": "export async function call(operation, session, grant, change = {}, signal) {",
+      "count": 1
+    },
+    {
+      "file": "client/api.ts",
+      "code": 7006,
+      "message": "Parameter 'session' implicitly has an 'any' type.",
+      "source": "export async function call(operation, session, grant, change = {}, signal) {",
+      "count": 1
+    },
+    {
+      "file": "client/api.ts",
+      "code": 7006,
+      "message": "Parameter 'signal' implicitly has an 'any' type.",
+      "source": "export async function call(operation, session, grant, change = {}, signal) {",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 2339,
+      "message": "Property 'model' does not exist on type 'never'.",
+      "source": "const model = state?.model;",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 2339,
+      "message": "Property 'prepare' does not exist on type 'never'.",
+      "source": "runControls.current?.prepare();",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 2345,
+      "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'.\n  Type 'undefined' is not assignable to type 'string'.",
+      "source": "![\"INPUT\", \"TEXTAREA\", \"SELECT\"].includes(document.activeElement?.tagName)",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 2554,
+      "message": "Expected 5 arguments, but got 3.",
+      "source": "const v = await call(\"read\", session, next);",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 2554,
+      "message": "Expected 5 arguments, but got 4.",
+      "source": "(await call(op, session, grant, body)).value",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 2554,
+      "message": "Expected 5 arguments, but got 4.",
+      "source": "await call(\"import\", session, next, {",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 7006,
+      "message": "Parameter 'body' implicitly has an 'any' type.",
+      "source": "async function act(op, body) {",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 7006,
+      "message": "Parameter 'ctx' implicitly has an 'any' type.",
+      "source": "export function apply(ctx) {",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 7006,
+      "message": "Parameter 'data' implicitly has an 'any' type.",
+      "source": "function accept(data, seq) {",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 7006,
+      "message": "Parameter 'op' implicitly has an 'any' type.",
+      "source": "async function act(op, body) {",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 7006,
+      "message": "Parameter 'props' implicitly has an 'any' type.",
+      "source": "(props) => (",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 7006,
+      "message": "Parameter 'seq' implicitly has an 'any' type.",
+      "source": "function accept(data, seq) {",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 7031,
+      "message": "Binding element 'sessionId' implicitly has an 'any' type.",
+      "source": "({ sessionId, useTabInfo }) => {",
+      "count": 1
+    },
+    {
+      "file": "client/index.tsx",
+      "code": 7031,
+      "message": "Binding element 'useTabInfo' implicitly has an 'any' type.",
+      "source": "({ sessionId, useTabInfo }) => {",
+      "count": 1
+    },
+    {
+      "file": "client/ProcessNode.tsx",
+      "code": 7031,
+      "message": "Binding element 'data' implicitly has an 'any' type.",
+      "source": "function ProcessNode({ id, data, selected, type }) {",
+      "count": 1
+    },
+    {
+      "file": "client/ProcessNode.tsx",
+      "code": 7031,
+      "message": "Binding element 'id' implicitly has an 'any' type.",
+      "source": "function ProcessNode({ id, data, selected, type }) {",
+      "count": 1
+    },
+    {
+      "file": "client/ProcessNode.tsx",
+      "code": 7031,
+      "message": "Binding element 'selected' implicitly has an 'any' type.",
+      "source": "function ProcessNode({ id, data, selected, type }) {",
+      "count": 1
+    },
+    {
+      "file": "client/ProcessNode.tsx",
+      "code": 7031,
+      "message": "Binding element 'type' implicitly has an 'any' type.",
+      "source": "function ProcessNode({ id, data, selected, type }) {",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2339,
+      "message": "Property 'error' does not exist on type '{}'.",
+      "source": "<Alert error={s.error} />",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2339,
+      "message": "Property 'error' does not exist on type '{}'.",
+      "source": "const { value, error } = useRequest(",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2339,
+      "message": "Property 'error' does not exist on type '{}'.",
+      "source": "const { value, error } = useRequest(request, \"run-result\", q);",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2339,
+      "message": "Property 'key' does not exist on type 'never'.",
+      "source": "if (state?.key !== key) return {};",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2339,
+      "message": "Property 'revision' does not exist on type 'never'.",
+      "source": "state.revision !== revision &&",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2339,
+      "message": "Property 'value' does not exist on type '{}'.",
+      "source": "const { value, error } = useRequest(",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2339,
+      "message": "Property 'value' does not exist on type '{}'.",
+      "source": "const { value, error } = useRequest(request, \"run-result\", q);",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2339,
+      "message": "Property 'value' does not exist on type '{}'.",
+      "source": "const v = s.value;",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2353,
+      "message": "Object literal may only specify known properties, and 'key' does not exist in type '(prevState: null) => null'.",
+      "source": "if (!c.signal.aborted) set({ key, revision, error: err.message });",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 2353,
+      "message": "Object literal may only specify known properties, and 'key' does not exist in type '(prevState: null) => null'.",
+      "source": "if (!c.signal.aborted) set({ key, revision, value });",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'args' implicitly has an 'any' type.",
+      "source": "function useRequest(request, op, args, allPages = false) {",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'c' implicitly has an 'any' type.",
+      "source": "v = JSON.parse(block.content?.find((c) => c.type === \"text\")?.text);",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'i' implicitly has an 'any' type.",
+      "source": "{rows.map((r, i) => (",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'i' implicitly has an 'any' type.",
+      "source": "{v.rows.map((r, i) => (",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'i' implicitly has an 'any' type.",
+      "source": "{v.sources.map((src, i) => (",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'i' implicitly has an 'any' type.",
+      "source": "{value?.rows.map((r, i) => (",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'n' implicitly has an 'any' type.",
+      "source": "const pretty = (n) =>",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'obj' implicitly has an 'any' type.",
+      "source": "const query = (obj) =>",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'op' implicitly has an 'any' type.",
+      "source": "function useRequest(request, op, args, allPages = false) {",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'r' implicitly has an 'any' type.",
+      "source": ": v.rows.filter((r) => Number.isInteger(r.index));",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'r' implicitly has an 'any' type.",
+      "source": "{rows.map((r, i) => (",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'r' implicitly has an 'any' type.",
+      "source": "{v.rows.map((r, i) => (",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'r' implicitly has an 'any' type.",
+      "source": "{value?.rows.map((r, i) => (",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'r' implicitly has an 'any' type.",
+      "source": "{value?.rows.map((r) => (",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'request' implicitly has an 'any' type.",
+      "source": "function useRequest(request, op, args, allPages = false) {",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7006,
+      "message": "Parameter 'src' implicitly has an 'any' type.",
+      "source": "{v.sources.map((src, i) => (",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'block' implicitly has an 'any' type.",
+      "source": "export function ResultCard({ phase, block, open }) {",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'error' implicitly has an 'any' type.",
+      "source": "function Alert({ error }) {",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'open' implicitly has an 'any' type.",
+      "source": "export function ResultCard({ phase, block, open }) {",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'phase' implicitly has an 'any' type.",
+      "source": "export function ResultCard({ phase, block, open }) {",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'request' implicitly has an 'any' type.",
+      "source": "function FrozenUdm({ request, src }) {",
+      "count": 1
+    },
+    {
+      "file": "client/ResultPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'src' implicitly has an 'any' type.",
+      "source": "function FrozenUdm({ request, src }) {",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2322,
+      "message": "Type '(rebase?: boolean) => Promise<void>' is not assignable to type 'FocusEventHandler<HTMLInputElement>'.\n  Types of parameters 'rebase' and 'event' are incompatible.\n    Type 'FocusEvent<HTMLInputElement, Element>' is not assignable to type 'boolean | undefined'.",
+      "source": "onBlur={finish}",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2339,
+      "message": "Property 'original' does not exist on type 'never'.",
+      "source": "if (draft.text === draft.original) {",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2339,
+      "message": "Property 'revision' does not exist on type 'never'.",
+      "source": "if (await onCommit(next, rebase === true ? revision : draft.revision)) {",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2339,
+      "message": "Property 'text' does not exist on type 'never'.",
+      "source": ": draft.text;",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2339,
+      "message": "Property 'text' does not exist on type 'never'.",
+      "source": ": Number(draft.text)",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2339,
+      "message": "Property 'text' does not exist on type 'never'.",
+      "source": "? draft.text.trim() === \"\"",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2339,
+      "message": "Property 'text' does not exist on type 'never'.",
+      "source": "if (draft.text === draft.original) {",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2339,
+      "message": "Property 'text' does not exist on type 'never'.",
+      "source": "value={draft?.text ?? String(value ?? \"\")}",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2345,
+      "message": "Argument of type '(prev: null) => { text: string; original: string; revision: any; }' is not assignable to parameter of type 'SetStateAction<null>'.\n  Type '{ text: string; original: string; revision: any; }' is not assignable to type 'null'.",
+      "source": "(prev) =>",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 2698,
+      "message": "Spread types may only be created from object types.",
+      "source": "setDraft((d) => ({ ...d, text: e.target.value }));",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'label' implicitly has an 'any' type.",
+      "source": "label,",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'onCommit' implicitly has an 'any' type.",
+      "source": "onCommit,",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'revision' implicitly has an 'any' type.",
+      "source": "revision,",
+      "count": 1
+    },
+    {
+      "file": "client/upstream/DataPanel.tsx",
+      "code": 7031,
+      "message": "Binding element 'value' implicitly has an 'any' type.",
+      "source": "value,",
+      "count": 1
+    }
+  ]
+}

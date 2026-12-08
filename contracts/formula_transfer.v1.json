@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "formula_transfer.v1.json",
+  "type": "object",
+  "properties": {
+    "boundary_exchange": { "const": "fixed_reservoir" },
+    "group_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "parameters": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+        "maxLength": 80
+      },
+      "additionalProperties": {
+        "type": "number"
+      },
+      "minProperties": 0,
+      "maxProperties": 64
+    },
+    "edge_parameters": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+        "maxLength": 80
+      },
+      "maxItems": 64,
+      "uniqueItems": true
+    },
+    "bindings": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+        "maxLength": 80
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "weights": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "additionalProperties": {
+              "type": "number"
+            },
+            "minProperties": 1,
+            "maxProperties": 64
+          }
+        },
+        "required": [
+          "at",
+          "weights"
+        ],
+        "additionalProperties": false
+      },
+      "minProperties": 0,
+      "maxProperties": 64
+    },
+    "definitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "maxLength": 80
+          },
+          "expr": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "name",
+          "expr"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 64
+    },
+    "flux_g_h": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      },
+      "minProperties": 1,
+      "maxProperties": 64
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "edge_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "source_node_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "target_node_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "parameters": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "maxLength": 80
+            },
+            "additionalProperties": {
+              "type": "number"
+            },
+            "minProperties": 0,
+            "maxProperties": 64
+          }
+        },
+        "required": [
+          "edge_id",
+          "source_node_id",
+          "target_node_id",
+          "parameters"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 256,
+      "minItems": 1
+    }
+  },
+  "required": [
+    "group_id",
+    "parameters",
+    "edge_parameters",
+    "bindings",
+    "definitions",
+    "flux_g_h",
+    "edges"
+  ],
+  "additionalProperties": false
+}

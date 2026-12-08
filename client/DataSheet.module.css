@@ -1,0 +1,300 @@
+/* Process data docked along the bottom of the canvas, with the diagram kept above it. */
+.sheet {
+  --d-ink: var(--dsw-alias-label-primary, CanvasText);
+  --d-muted: var(--dsw-alias-label-secondary, GrayText);
+  --d-line: var(--dsw-alias-border-l2, GrayText);
+  --d-surface: var(--dsw-alias-bg-layer-1, Canvas);
+  --d-accent: var(--dsw-alias-state-business-primary, LinkText);
+  /* Header and the corners around the inner card: the host's chrome gray (layer-1/2/3 are all
+     white in the light theme, so they cannot set the header apart). */
+  --d-tint: var(--dsw-alias-bg-module-platform, Canvas);
+  --d-radius: var(--aw-glass-radius, 20px);
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  min-height: 200px;
+  max-height: clamp(260px, 52%, 480px);
+  color: var(--d-ink);
+  font-size: 13px;
+  animation: appear 140ms ease-out backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation-duration: 1ms;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 10px 6px 16px;
+  border-radius: var(--d-radius) var(--d-radius) 0 0;
+  background: var(--d-tint);
+}
+.title {
+  margin-right: auto;
+  font-size: 15px;
+}
+.tabs {
+  flex: 0 1 440px;
+}
+/* The shared tabs' track uses the same chrome gray as this header; a translucent tint from the
+   shared SegmentedControl's track keeps it visible (darker in light, lighter in dark). */
+.head .tabs {
+  background: var(--dsw-alias-interactive-bg-hover, transparent);
+}
+.tabs [role="tab"] {
+  white-space: nowrap;
+}
+.count {
+  color: var(--d-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+:global(.aw-workspace) .sheet button.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--d-muted);
+  cursor: pointer;
+}
+:global(.aw-workspace) .sheet button.close:hover {
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+  color: var(--d-ink);
+}
+.close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  border-radius: 0 0 var(--d-radius) var(--d-radius);
+  background: var(--d-tint);
+}
+/* The inner card meets the sheet's sides and bottom; only its rounded top edge shows. */
+.scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  border-top: 1px solid var(--d-line);
+  border-radius: var(--d-radius);
+  background: var(--d-surface);
+  overscroll-behavior: contain;
+}
+
+/* The workspace prefix outranks the generic table rules that remain in panel.css. */
+:global(.aw-workspace) .sheet table.grid {
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+:global(.aw-workspace) .sheet .grid :is(th, td) {
+  min-width: 84px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--d-line);
+  background: var(--d-surface);
+  color: var(--d-ink);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+:global(.aw-workspace) .sheet .grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 7px 9px;
+  color: var(--d-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+:global(.aw-workspace) .sheet .grid thead th small {
+  margin-left: 4px;
+  font-size: 11px;
+}
+:global(.aw-workspace) .sheet .grid tbody tr:last-child > * {
+  border-bottom: 0;
+}
+:global(.aw-workspace) .sheet .grid td[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-state-error-primary, red);
+}
+.unitError {
+  display: block;
+  max-width: 32ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-state-error-primary, red);
+}
+/* Columns take their content width; an empty last cell takes the rest, so a few columns
+   stay next to each other and the row rules still run the full width. */
+:global(.aw-workspace) .sheet .grid tr::after {
+  content: "";
+  display: table-cell;
+  width: 100%;
+  border-bottom: 1px solid var(--d-line);
+  background: var(--d-surface);
+}
+:global(.aw-workspace) .sheet .grid thead tr::after {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+:global(.aw-workspace) .sheet .grid tbody tr:last-child::after {
+  border-bottom: 0;
+}
+/* The name column stays put while wide component tables scroll sideways. Its inputs do not
+   size the column, so it keeps room for about ten characters. */
+:global(.aw-workspace) .sheet .grid tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 12em;
+  border-right: 1px solid var(--d-line);
+}
+:global(.aw-workspace) .sheet .grid thead tr > :first-child {
+  z-index: 3;
+}
+:global(.aw-workspace) .sheet .grid tbody tr {
+  cursor: pointer;
+}
+:global(.aw-workspace) .sheet .grid tbody tr[aria-current="true"] > *,
+:global(.aw-workspace) .sheet .grid tbody tr[aria-current="true"]::after {
+  background: color-mix(in srgb, var(--d-accent) 8%, var(--d-surface));
+}
+:global(.aw-workspace) .sheet .grid tbody tr[aria-current="true"] > :first-child {
+  box-shadow: inset 3px 0 var(--d-accent);
+}
+:global(.aw-workspace) .sheet .grid .num {
+  text-align: right;
+}
+:global(.aw-workspace) .sheet .grid td.none {
+  padding: 0 9px;
+  color: var(--dsw-alias-label-caption, GrayText);
+  text-align: right;
+}
+:global(.aw-workspace) .sheet .grid .plain {
+  padding: 8px 9px;
+}
+:global(.aw-workspace) .sheet .grid td.kind {
+  --kind: var(--dsw-alias-label-tertiary, GrayText);
+  padding: 0 9px;
+  color: var(--d-muted);
+}
+.kind::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--kind);
+  vertical-align: -1px;
+}
+.kind[data-kind="input"] { --kind: var(--dsw-alias-state-warn-primary, orange); }
+.kind[data-kind="output"] { --kind: var(--dsw-alias-state-business-primary, LinkText); }
+.kind[data-kind="udm"] { --kind: var(--dsw-alias-state-done-primary, purple); }
+.kind[data-kind="asm1"] { --kind: var(--dsw-alias-state-success-primary, green); }
+
+:global(.aw-workspace) .sheet .grid th.link {
+  padding: 0 9px;
+}
+:global(.aw-workspace) .sheet .grid th.link button {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+:global(.aw-workspace) .sheet .grid th.link button:hover {
+  color: var(--d-accent);
+}
+.transfer {
+  margin-left: 6px;
+  color: var(--dsw-alias-state-done-primary, purple);
+  font-size: 11px;
+}
+:global(.aw-workspace) .sheet .grid td.formula {
+  padding: 0 9px;
+  color: var(--d-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.ab {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.ab i {
+  flex: none;
+  color: var(--d-muted);
+  font-size: 12px;
+  font-style: italic;
+  white-space: pre;
+}
+:global(.aw-workspace) .sheet .grid .ab input[aria-label] {
+  width: 64px;
+  text-align: right;
+}
+@container (max-width: 640px) {
+  .sheet {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    max-height: 62%;
+  }
+  .tabs {
+    order: 3;
+    flex: 1 1 100%;
+  }
+}
+.inputs { display: grid; gap: .5rem; padding: .5rem; }
+.inputs summary { cursor: pointer; color: var(--dsw-alias-label-primary); }
+.inputs form, .catalog { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; padding-block: .5rem; }
+.inputs label { display: grid; gap: .2rem; min-width: 0; }
+.inputs input { max-width: 100%; font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); }
+.inputs select { max-width: 100%; }
+.entry { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow: auto; margin: 0; }
+.edgeCounts { padding: 6px 9px; color: var(--d-muted); text-align: left; font-size: 12px; }
+/* Layers picked for the interface check, top first. */
+.order { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.order:empty { display: none; }
+.order li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: 9999px; background: var(--dsw-alias-bg-layer-3); font-size: 12.5px; }
+.order li > span { color: var(--d-muted); font-variant-numeric: tabular-nums; }
+:global(.aw-workspace) .order li button { display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-muted); font-size: 13px; line-height: 1; cursor: pointer; }
+:global(.aw-workspace) .order li button:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.missingRows {
+  display: grid;
+  gap: 4px;
+  max-height: 10rem;
+  overflow: auto;
+  margin-block: 6px;
+}
+.missingRows label { display: block; overflow-wrap: anywhere; }

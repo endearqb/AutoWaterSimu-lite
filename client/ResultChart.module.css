@@ -1,0 +1,360 @@
+/* Local aliases of host semantic tokens; the host owns the light and dark values. */
+.chart,
+.spark,
+.bars,
+.boxes,
+.tip {
+  --chart-a: var(--dsw-alias-state-business-primary);
+  /* Comparison run B, the same token the rest of the workspace uses for B. */
+  --chart-b: var(--dsw-alias-state-warn-primary);
+  --chart-neg: var(--dsw-alias-state-done-primary);
+  --chart-ink: var(--dsw-alias-label-primary);
+  --chart-muted: var(--dsw-alias-label-secondary);
+  --chart-faint: var(--dsw-alias-label-tertiary);
+  --chart-grid: var(--dsw-alias-border-l2);
+  --chart-axis: var(--dsw-alias-border-l4);
+  --chart-surface: var(--dsw-alias-bg-layer-1);
+  --chart-soft: var(--dsw-alias-bg-module-platform);
+}
+
+.chart {
+  position: relative;
+  margin: 0;
+}
+.chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+  color: var(--chart-muted);
+  font-size: 12px;
+}
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--chart-ink);
+}
+.unit {
+  margin-left: auto;
+  color: var(--chart-ink);
+}
+.zero {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.zero input {
+  margin: 0;
+}
+.chart svg,
+.boxes svg {
+  display: block;
+  overflow: visible;
+  border-radius: var(--dsw-alias-radius-xs, 2px);
+  outline-offset: 4px;
+}
+.chart svg {
+  cursor: crosshair;
+  touch-action: none;
+}
+.chart svg:focus-visible,
+.boxRow:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+}
+.chart text,
+.boxes text {
+  fill: var(--chart-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.axis {
+  stroke: var(--chart-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.line.a {
+  stroke: var(--chart-a);
+}
+.line.b {
+  stroke: var(--chart-b);
+  stroke-dasharray: 6 4;
+}
+.wash {
+  fill: var(--chart-a);
+  fill-opacity: 0.1;
+}
+.gap {
+  fill: var(--chart-ink);
+  fill-opacity: 0.06;
+}
+.bandFill {
+  fill: var(--chart-faint);
+  fill-opacity: 0.22;
+}
+.now line {
+  stroke: var(--chart-ink);
+  stroke-width: 1.5;
+}
+.now path {
+  fill: var(--chart-ink);
+}
+.cross {
+  stroke: var(--chart-ink);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+}
+.dot {
+  stroke: var(--chart-surface);
+  stroke-width: 2;
+}
+.dot.a {
+  fill: var(--chart-a);
+}
+.dot.b {
+  fill: var(--chart-b);
+}
+.brush {
+  fill: color-mix(in srgb, var(--chart-ink) 8%, transparent);
+  stroke: var(--chart-axis);
+}
+
+.key {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 0;
+  border-top: 2px solid var(--chart-a);
+}
+.key.a {
+  border-top-color: var(--chart-a);
+}
+.key.b {
+  border-top: 2px dashed var(--chart-b);
+}
+.key.band {
+  height: 8px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--chart-faint) 30%, transparent);
+}
+.key:not(.a):not(.b):not(.band) {
+  border-color: transparent;
+}
+
+.tip {
+  position: absolute;
+  top: 26px;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  min-width: 120px;
+  padding: 6px 9px;
+  border: 1px solid var(--chart-grid);
+  border-radius: var(--dsw-alias-radius-sm, 8px);
+  background: var(--chart-surface);
+  box-shadow: var(--dsw-alias-shadow-lv2);
+  color: var(--chart-ink);
+  font-size: 12px;
+  pointer-events: none;
+}
+.tip small {
+  color: var(--chart-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.tipRow {
+  display: grid;
+  grid-template-columns: 14px max-content auto;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.tipRow b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tipRow span {
+  color: var(--chart-muted);
+}
+.note {
+  margin: 0;
+  color: var(--chart-muted);
+  font-size: 12px;
+}
+
+.spark {
+  flex: none;
+  overflow: visible;
+}
+.spark path {
+  fill: none;
+  stroke: var(--chart-muted);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+.spark circle {
+  fill: var(--chart-ink);
+  stroke: var(--chart-surface);
+  stroke-width: 1.5;
+}
+
+.bars {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.barsHead {
+  display: flex;
+  justify-content: space-between;
+  color: var(--chart-muted);
+  font-size: 12px;
+}
+.barGroup {
+  display: grid;
+  gap: 2px;
+}
+.barGroup small {
+  color: var(--chart-muted);
+  font-size: 12px;
+}
+.barRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--dsw-alias-radius-xs, 4px);
+  background: transparent;
+  color: var(--chart-ink);
+  font: inherit;
+  text-align: left;
+}
+button.barRow {
+  cursor: pointer;
+}
+button.barRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.barName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar {
+  position: relative;
+  height: 16px;
+}
+.bar::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  border-left: 1px solid var(--chart-axis);
+}
+.bar i {
+  position: absolute;
+  top: 3px;
+  height: 10px;
+}
+.pos {
+  border-radius: 0 3px 3px 0;
+  background: var(--chart-a);
+}
+.neg {
+  border-radius: 3px 0 0 3px;
+  background: var(--chart-neg);
+}
+.sum {
+  top: 6px !important;
+  height: 4px !important;
+  border-radius: 2px;
+  background: var(--chart-ink);
+}
+.barValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.total {
+  padding-top: 8px;
+  border-top: 1px solid var(--chart-grid);
+  font-weight: 600;
+}
+
+.boxes {
+  min-width: 0;
+}
+.boxRow {
+  cursor: pointer;
+  outline: none;
+}
+.hit {
+  fill: transparent;
+}
+.boxRow:hover .hit {
+  fill: var(--dsw-alias-interactive-bg-hover);
+}
+.whisker {
+  stroke: var(--chart-axis);
+  stroke-width: 1.25;
+  fill: none;
+}
+.quart {
+  fill: color-mix(in srgb, var(--chart-a) 18%, transparent);
+  stroke: var(--chart-a);
+  stroke-width: 1;
+}
+.median {
+  stroke: var(--chart-ink);
+  stroke-width: 2.5;
+}
+.boxRow[data-selected] .quart {
+  fill: color-mix(in srgb, var(--chart-a) 34%, transparent);
+  stroke-width: 2;
+}
+.boxRow[data-selected] text {
+  fill: var(--chart-ink);
+  font-weight: 600;
+}
+
+/* Group lines (A–F): colour and pattern come from the group class. */
+.line[data-g] {
+  stroke: var(--g);
+  stroke-dasharray: var(--g-dash);
+}
+.dot[data-g] {
+  fill: var(--g);
+}
+.key[data-g] {
+  border-top: 2px solid var(--g);
+}
+.line.hl {
+  stroke-width: 3;
+}
+.dim {
+  opacity: 0.22;
+}
+.ends text {
+  fill: var(--chart-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.cap {
+  stroke: var(--g);
+  stroke-width: 2;
+}

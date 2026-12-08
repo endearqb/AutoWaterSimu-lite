@@ -1,0 +1,24 @@
+{
+  "case_sha256": "d92d41c12b9571d3d0d06774aa584b0762ee4ab019b3620f853c954966f364f2",
+  "dry_forcing_sha256": "5c6767a1d7e8051d3ff3c2fb4ec959d97911c5caf692253179d2cb1cc4bf4f8f",
+  "source": "https://github.com/wwtmodels/Benchmark-Simulation-Models/releases/download/BSM1_v1/BSM1.zip",
+  "c_sha256": {
+    "asm1": "30fa4bc84c648f5ed5aab3e848e3c239843f302df67f944e81986bdc802fa646",
+    "settler1dv4": "153827d1b1fb4ce1f934ba0216af4929e7834089298c7d69a6568ad0bd352d0d"
+  },
+  "solver": "LSODA",
+  "tolerance": 1e-10,
+  "max_step_h": 0.05,
+  "cases": {
+    "rain": {
+      "csv_sha256": "726d4daa3a1050fe8741438cfe59220e6d4d6e8bf9c334d15c2637b4f405fa46",
+      "forcing_sha256": "b2ffc6a2581aedd3c56fb98592c974b3d6678917a4b791b5e2426af54914dc6d"
+    },
+    "storm": {
+      "csv_sha256": "4f1c8a0dd360f5cf43529277a44b1c153bcfc89a57d88f25c81e11e27b9c2ad3",
+      "forcing_sha256": "b7e0322e487d04160b24d51ca3703b9dd5a5d3cba38b2229a1eb5b9b0f71c6fa"
+    }
+  },
+  "day100_sha256": "5874301522444c88b7377230de7b45d27dac7004f9d3e3febd3e4f2ca6d44f51",
+  "dry_end_state_sha256": "651d32d02bf8485806230144b38f7a304a669324f8bec2c7b90f3e1ccadcb3a0"
+}

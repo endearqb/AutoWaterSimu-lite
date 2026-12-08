@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "platform": "win32",
+  "arch": "x64",
+  "filename": "autowatersimu-lite-windows-x64.zip",
+  "python": "3.11.15",
+  "dependencies": {
+    "numpy": "1.26.4",
+    "scipy": "1.16.1"
+  },
+  "bytes": 74146924,
+  "expanded_bytes": 241636871,
+  "files": 2158,
+  "sha256": "2c026004f6f65adddcfc554addad79e1e2343eb5bbdb2569a8bfcef96a96f7d5",
+  "url": "https://github.com/endearqb/AutoWaterSimu-lite/releases/download/v0.1.0/autowatersimu-lite-windows-x64.zip"
+}

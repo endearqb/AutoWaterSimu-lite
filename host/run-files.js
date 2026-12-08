@@ -1,0 +1,258 @@
+import fs from "node:fs";
+import path from "node:path";
+import { digest, Fault, writeJson } from "./projects.js";
+import { canBranchFromDry } from "./bsm1-weather.js";
+import { bsm1Comparison, isBsm1 } from "./bsm1.js";
+import validators from "../lib/contracts.cjs";
+const { validateContract } = validators;
+export const uuid =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+export function checked(file) {
+  if (fs.realpathSync(file) !== file)
+    throw new Fault("ARTIFACT_INVALID", 422, "运行文件路径不安全");
+  return file;
+}
+export function readBytes(file, max) {
+  const stat = fs.statSync(checked(file));
+  if (!stat.isFile() || stat.size > max)
+    throw new Fault("ARTIFACT_INVALID", 422, "文件类型或大小无效");
+  return fs.readFileSync(file);
+}
+export function readJSON(file, max = 1048576) {
+  const bytes = readBytes(file, max);
+  try {
+    return JSON.parse(bytes);
+  } catch {
+    throw new Fault("ARTIFACT_INVALID", 422, path.basename(file) + " 无法解析");
+  }
+}
+export const jsonBytes = (value) =>
+  Buffer.from(JSON.stringify(value, null, 2) + "\n");
+export const saveRecord = (dir, rec) =>
+  writeJson(path.join(checked(dir), "run.json"), rec);
+function insist(value, message) {
+  if (!value) throw new Fault("ARTIFACT_INVALID", 422, message);
+}
+function frozenInputs(dir, record) {
+  const snapshot = readBytes(path.join(dir, "model.snapshot.json"), 8 * 1024 * 1024);
+  const input = readBytes(path.join(dir, "job.json"), 8 * 1024 * 1024);
+  insist(digest(snapshot) === record.model_sha256 && digest(input) === record.job_sha256, "冻结输入摘要错误");
+  return {snapshot, input};
+}
+function artifactBytes(dir, artifact) {
+  const raw = readBytes(path.join(dir, "artifacts", artifact.object_key), 64 * 1024 * 1024);
+  insist(raw.length === artifact.size_bytes && "sha256:" + digest(raw) === artifact.checksum, "产物大小或 SHA-256 不匹配");
+  return raw;
+}
+export function verifyResult(dir, record, result, includeSeries = false) {
+  return verifyFrozenResult(dir, record, result, includeSeries, frozenInputs(dir, record));
+}
+function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input}) {
+  const job = JSON.parse(input);
+  validateContract("compute_result", result);
+  insist(
+    result.job_id === job.job_id &&
+      job.job_id === record.job_id &&
+      result.job_type === job.job_type,
+    "回包任务身份错误",
+  );
+  const issue = result.summary.numerical_issue;
+  if (issue) {
+    const {nodes, parameters, component_schema: schema} = job.payload;
+    const volume = issue.component === null;
+    insist(result.status === "failed" && nodes.some(n => n.node_id === issue.node_id) &&
+      (volume || schema.components.includes(issue.component)) &&
+      issue.unit === (volume ? "m³" : schema.units?.[issue.component] ?? schema.unit) &&
+      issue.time_h <= parameters.hours && Math.abs(issue.index - issue.time_h * parameters.steps_per_hour) < 1e-7 &&
+      (issue.kind === "nonfinite" ? typeof issue.value === "string" && issue.threshold === null :
+       typeof issue.value === "number" && (volume ? issue.kind === "nonpositive_volume" && issue.threshold === 0 && issue.value <= 0 :
+       issue.kind === "negative_concentration" && issue.threshold < 0 && issue.value < issue.threshold)),
+      "数值异常位置与冻结输入或判据不符");
+  }
+  if (result.status !== "succeeded") return;
+  if (job.metadata?.engine || record.engine) {
+    const { engine, engine_version } = job.metadata ?? {};
+    const audit = result.runtime_audit;
+    insist(engine === record.engine && ["numpy", "worker"].includes(engine) &&
+      audit.worker_version === engine_version && audit.fallback_used === false &&
+      (engine === "worker" ? audit.engine !== "numpy" :
+        audit.engine === "numpy" && audit.device === "cpu" && audit.dtype === "float64"),
+      "引擎回执与冻结输入不符");
+  }
+  if (job.payload.formula_transfers?.length || job.job_type === "simulation.asm1.v1" && record.engine === "numpy") {
+    const family = job.payload.runtime_options.model_family ?? "material_balance";
+    insist(record.engine === "numpy" && result.runtime_audit.adapter_validation_mode === "strict" &&
+      result.runtime_audit.model_runs.some(m => m.model_key === family && m.job_id === job.job_id),
+      "缺少闭路或传质模型执行记录");
+  }
+  if (job.job_type === "simulation.udm.v1")
+    insist(
+      result.runtime_audit?.adapter_validation_mode === "strict" &&
+        result.runtime_audit?.fallback_used === false &&
+        result.runtime_audit?.model_runs?.some(
+          (m) => m.model_key === "udm" && m.job_id === job.job_id,
+        ),
+      "缺少严格 UDM 执行记录",
+    );
+  if (isBsm1(job.payload))
+    insist(job.metadata.solver === "BDF" && result.summary.solver_method === "BDF" && result.summary.nfev > 0,
+      "缺少 BSM1 开环积分记录");
+  insist(result.artifacts.length === 1, "需要唯一的时间序列");
+  const a = result.artifacts[0];
+  validateContract("artifact", a);
+  insist(
+    a.job_id === job.job_id &&
+      a.artifact_type === "material_balance.time_series" &&
+      a.content_type === "application/json" &&
+      a.storage_provider === "local_fs" &&
+      a.object_key === "jobs/" + job.job_id + "/time_series.json",
+    "产物身份、类型或路径无效",
+  );
+  const raw = artifactBytes(dir, a);
+  const series = JSON.parse(raw);
+  validateContract("material_balance_time_series", series);
+  const t = series.timestamps,
+    p = job.payload,
+    steps = p.parameters.steps_per_hour;
+  insist(
+    series.job_id === job.job_id &&
+      series.job_type === job.job_type &&
+      t.length === 1 + steps * p.parameters.hours &&
+      t.every(
+        (v, i) =>
+          Number.isFinite(v) &&
+          (!i || v > t[i - 1]) &&
+          // Upstream uses torch.linspace on a float32 grid.
+          Math.abs(v - i / steps) <=
+            Math.min(0.25 / steps, Math.max(1e-6, (2 ** -22 * i) / steps)),
+      ),
+    "时间轴或内部任务身份无效",
+  );
+  function checkRows(rows, ids, fields) {
+    insist(Object.keys(rows).length === ids.length, "对象数量不匹配");
+    for (const id of ids) {
+      const row = Object.hasOwn(rows, id) && rows[id];
+      insist(row, "缺少 " + id);
+      for (const k of fields)
+        insist(Object.hasOwn(row, k) && Array.isArray(row[k]), id + "." + k);
+      for (const v of Object.values(row))
+        if (Array.isArray(v))
+          insist(
+            v.length === t.length && v.every(Number.isFinite),
+            id + " 时间序列长度或值错误",
+          );
+    }
+  }
+  checkRows(
+    series.node_data,
+    p.nodes.map((n) => n.node_id),
+    ["volume", ...p.component_schema.components],
+  );
+  checkRows(
+    series.edge_data,
+    p.edges.map((e) => e.edge_id),
+    ["flow_rate"],
+  );
+  if (job.metadata?.continuation) {
+    for (const n of p.nodes.filter(n=>!n.is_outlet)) {
+      const row = series.node_data[n.node_id];
+      const near = (v,w)=>Math.abs(v-w)<=1e-12*Math.max(1,Math.abs(w));
+      insist(near(row.volume[0],n.initial_volume) && p.component_schema.components.every(k=>near(row[k][0],n.initial_concentrations[k])),
+        n.node_id + " 续算第 0 点与冻结输入不匹配");
+    }
+  }
+  const transferData = series.transfer_data ?? {};
+  const groups = p.formula_transfers ?? [];
+  insist(Object.keys(transferData).length === groups.reduce((n,g) => n+g.edges.length, 0), "传质边数量不匹配");
+  for (const group of groups) {
+    const fields = Object.keys(group.flux_g_h);
+    for (const {edge_id} of group.edges) {
+      insist(Object.hasOwn(transferData,edge_id) && Object.keys(transferData[edge_id]).length === fields.length,
+        edge_id + " 的通量组分不匹配");
+      checkRows({[edge_id]:transferData[edge_id]}, [edge_id], fields);
+    }
+  }
+  const replay = result.data?.transport_audit;
+  if (replay) insist(replay.job_sha256 === record.job_sha256 && replay.artifact_sha256 === a.checksum &&
+    replay.points === t.length && typeof replay.passed === "boolean", "传质重放与冻结任务或时间序列不符");
+  if (job.metadata?.transport_audit) insist(job.metadata.solver === result.summary.solver_method &&
+    result.summary.nfev > 0, "冻结积分方法与执行回执不符");
+  const weatherReference = result.data?.weather_reference;
+  if (weatherReference) insist((!record.reference_input_sha256 || weatherReference.input_sha256 === record.reference_input_sha256) &&
+    job.metadata?.continuation && weatherReference.parent_run_id === job.metadata.continuation.run_id &&
+    weatherReference.state_sha256 === job.metadata.continuation.state_sha256 && Array.isArray(weatherReference.curve) &&
+    weatherReference.curve.length === t.length && weatherReference.curve.every(row=>Array.isArray(row) && row.length===2 && row.every(Number.isFinite)),
+    "逐组分参考与冻结父点或实算时间轴不一致");
+  if (includeSeries)
+    return { ...(weatherReference && {weatherReference}), record, model: JSON.parse(snapshot), job, artifact: a, series, ...(replay && {replay}) };
+  return {
+    points: t.length,
+    ...(result.data?.weather_reference_error && {weather_reference_error:result.data.weather_reference_error}),
+    ...(replay && { transport_passed: replay.passed }),
+    ...(p.metadata?.benchmark === "bsm1_open_steady" ? { can_start_dry: bsm1Comparison({job, series}).benchmark.passed } : {}),
+    ...(p.metadata?.benchmark === "bsm1_open_dry" ? { can_start_wet: canBranchFromDry({job, series}) } : {}),
+    ...(["bsm1_open_rain", "bsm1_open_storm"].includes(p.metadata?.benchmark) ? { dry_parent_id: p.metadata.seed.run_id } : {}),
+    artifact_sha256: a.checksum,
+    object_key: a.object_key,
+  };
+}
+// Only read-only result queries share parsed data. A changed receipt or run record
+// takes the full verifier. Every hit still reads and hashes the four on-disk files.
+export class VerifiedResults {
+  constructor(limit = 192 * 1024 * 1024) {
+    this.limit = limit;
+    this.bytes = 0;
+    this.entries = new Map();
+  }
+  get(dir, record) {
+    const item = this.entries.get(dir);
+    if (!item) return;
+    this.entries.delete(dir);
+    if (item.identity !== JSON.stringify(record)) {
+      this.bytes -= item.size;
+      return;
+    }
+    this.entries.set(dir, item);
+    return item.value;
+  }
+  save(dir, record, value, metadataBytes) {
+    const {timestamps, node_data, edge_data, transfer_data, ...metadata} = value.series;
+    // Parsed numeric arrays stay resident; the file buffers do not. Charge a
+    // double plus headroom per value, array/object overhead and bounded indexes.
+    let size = 8192 + 4 * metadataBytes + 8 * Buffer.byteLength(JSON.stringify(metadata)) + 12 * timestamps.length;
+    for (const group of [node_data, edge_data, transfer_data ?? {}]) {
+      for (const [id, row] of Object.entries(group)) {
+        size += 192 + 4 * id.length;
+        for (const [key, column] of Object.entries(row))
+          size += 192 + 4 * key.length + (Array.isArray(column) ? 12 * column.length : 4 * String(column).length);
+      }
+    }
+    if (size > this.limit) return;
+    while (this.bytes + size > this.limit) {
+      const oldest = this.entries.keys().next().value;
+      this.bytes -= this.entries.get(oldest).size;
+      this.entries.delete(oldest);
+    }
+    this.entries.set(dir, { identity: JSON.stringify(record), value, size });
+    this.bytes += size;
+  }
+}
+export function verifySaved(dir, r, includeSeries = false, cache) {
+  const raw = readBytes(path.join(dir, "result.json"), 1048576);
+  if (digest(raw) !== r.result_sha256)
+    throw new Fault("ARTIFACT_INVALID", 422, "结果摘要错误");
+  const frozen = frozenInputs(dir, r);
+  const hit = includeSeries && cache?.get(dir, r);
+  if (hit) {
+    artifactBytes(dir, hit.artifact);
+    return { ...hit, record: r };
+  }
+  const result = JSON.parse(raw);
+  if (result.status !== "succeeded")
+    throw new Fault("ARTIFACT_INVALID", 422, "回包未成功");
+  const verified = verifyFrozenResult(dir, r, result, includeSeries, frozen);
+  if (r.transport_audit && !result.data?.transport_audit)
+    throw new Fault("ARTIFACT_INVALID", 422, "缺失已冻结的输运重放回执");
+  if (includeSeries) cache?.save(dir, r, verified, raw.length + frozen.input.length + frozen.snapshot.length);
+  return verified;
+}

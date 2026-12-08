@@ -1,0 +1,11 @@
+{
+  "source": "https://iwa-mia.org/wp-content/uploads/2019/04/BSM_TG_Tech_Report_no_1_BSM1_General_Description.pdf",
+  "files": {
+    "dry-layer.json.gz": "58034f7a44926f31b089ccec5009cc656651d20fda4fa388f943a8abdd56b9e9",
+    "rain-layer.json.gz": "7f074248d1beb3915767f701a7f7e3edef7239b33ebb89595b0302aa6665d84b",
+    "strm-layer.json.gz": "4b407592e7b5f97576cebf5f468c938b07c1c525ec583503c00e53d83a1ee37d",
+    "dry-ratio.json.gz": "cbc70fa597162c4b435de841bc0ef13f325a423ccbdc4fe3d7761bc0d4cadf1a",
+    "rain-ratio.json.gz": "b3825f098f0a55158d289b7436c5a84a6a31b69582086313467bb517d3e067eb",
+    "strm-ratio.json.gz": "5e8b9ca7e1e5cbd940bcf008be43ac73bb36e1941a133f7ea1d2ba18f6e7d6e1"
+  }
+}

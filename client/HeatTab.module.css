@@ -1,0 +1,196 @@
+/* Heat maps on the result card. Cells mix one host token into the surface; no static palette. */
+.pane {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.note {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.error {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+}
+.figure {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+.ramp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.ramp i {
+  width: 56px;
+  height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(90deg,
+    color-mix(in oklab, var(--dsw-alias-state-business-primary) 6%, var(--dsw-alias-bg-layer-1)),
+    var(--dsw-alias-state-business-primary));
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2);
+}
+/* A difference: lower than A in one hue, through the surface at zero, higher in another. */
+.ramp i.diverging {
+  background: linear-gradient(90deg,
+    var(--dsw-alias-state-business-primary),
+    var(--dsw-alias-bg-layer-1),
+    var(--dsw-alias-state-warn-primary));
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(48px, max-content) minmax(0, 1fr);
+  column-gap: 6px;
+}
+.rowName {
+  overflow: hidden;
+  max-width: 120px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 10px;
+  line-height: 1;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rowName:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.rowName[aria-current] {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 700;
+}
+.rowName:focus-visible,
+.cell:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+.time {
+  grid-column: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.missing {
+  fill: var(--dsw-alias-bg-module-platform);
+  background: var(--dsw-alias-bg-module-platform);
+}
+.selected {
+  fill: none;
+  stroke: var(--dsw-alias-label-primary);
+  stroke-width: 1.2;
+}
+.now {
+  stroke: var(--dsw-alias-label-primary);
+  stroke-width: 1.5;
+}
+.axis {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  padding-left: 54px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.axis output {
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+.matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 11px;
+}
+.matrix thead th {
+  height: 64px;
+  padding: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 500;
+  vertical-align: bottom;
+}
+.matrix thead th span {
+  display: block;
+  overflow: hidden;
+  max-height: 64px;
+  margin: 0 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.matrix thead th[data-current] {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 700;
+}
+.matrix tbody th {
+  width: 1%;
+  padding: 0 6px 0 0;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.matrix tbody th small {
+  margin-left: 4px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10px;
+}
+.matrix tbody tr[data-current] th {
+  font-weight: 700;
+}
+.matrix td {
+  padding: 0;
+}
+.cell {
+  display: block;
+  width: 100%;
+  min-width: 14px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.cell:hover {
+  box-shadow: inset 0 0 0 1.5px var(--dsw-alias-label-primary);
+}
+.readout {
+  min-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

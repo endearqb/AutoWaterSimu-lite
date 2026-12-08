@@ -1,0 +1,60 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.text {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  user-select: all;
+}
+.head {
+  flex: 0 1000 auto;
+  min-width: 1ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tail {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+:global(.aw-workspace) button.copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 5px;
+  border: 0;
+  border-radius: var(--dsw-radius-xs, 6px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:global(.aw-workspace) button.copy:hover {
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+}
+:global(.aw-workspace) button.copy[data-state="done"] {
+  color: var(--dsw-alias-state-success-primary, green);
+}
+:global(.aw-workspace) button.copy[data-state="failed"] {
+  color: var(--dsw-alias-state-error-primary, red);
+}
+.copy svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}

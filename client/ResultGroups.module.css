@@ -1,0 +1,87 @@
+/* Group readings on the result card: one row per run, letters first, numbers right-aligned. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.readings {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.readings th,
+.readings td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  text-align: right;
+  white-space: nowrap;
+}
+.readings thead th {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 500;
+}
+.readings :is(th, td):first-child {
+  text-align: left;
+}
+.readings tbody th {
+  font-weight: 500;
+}
+.run {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.readings tbody tr[data-hl] > * {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.tm {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+}
+.state {
+  color: var(--dsw-alias-label-secondary);
+  text-align: left !important;
+  white-space: normal !important;
+}
+.warn {
+  color: var(--dsw-alias-state-error-primary);
+}
+.wide :global(table) th:first-child,
+.wide :global(table) td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.wide :global(table) tr[data-selected] > td:first-child {
+  background: linear-gradient(var(--dsw-alias-interactive-bg-hover), var(--dsw-alias-interactive-bg-hover)), var(--dsw-alias-bg-layer-1);
+}
+.points ul {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.points li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.points code {
+  font-family: var(--dsw-font-mono, monospace);
+  font-size: 11px;
+}
+.points li span {
+  color: var(--dsw-alias-label-secondary);
+}
+.sha {
+  overflow: hidden;
+  margin-left: auto;
+  color: var(--dsw-alias-label-secondary);
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,318 @@
+/* Process nodes: a card tinted by kind, with the name centred as in AutoWaterSimu. */
+.node {
+  --kind: var(--dsw-alias-label-tertiary, GrayText);
+  position: relative;
+  box-sizing: border-box;
+  min-width: max(120px, var(--aw-port-width, 0px));
+  min-height: max(48px, var(--aw-port-height, 0px));
+  padding: 8px 14px 8px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  border-radius: var(--dsw-radius-sm, 8px);
+  border: 1px solid color-mix(in srgb, var(--kind) 40%, transparent);
+  background: color-mix(in srgb, var(--kind) 10%, var(--dsw-alias-bg-layer-1, Canvas));
+  color: var(--dsw-alias-label-primary, CanvasText);
+  box-shadow: var(--dsw-shadow-lv1, none);
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.node[data-pick="yes"] {
+  outline: 2px dashed var(--dsw-alias-state-business-primary, Highlight);
+  outline-offset: 3px;
+  cursor: pointer;
+}
+.node[data-pick="no"] {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+.node:hover {
+  box-shadow: var(--dsw-shadow-lv2, none);
+  border-color: color-mix(in srgb, var(--kind) 70%, transparent);
+}
+
+.node::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--kind);
+}
+
+.node[data-kind="input"] { --kind: var(--dsw-alias-state-warn-primary, orange); }
+.node[data-kind="output"] { --kind: var(--dsw-alias-state-business-primary, LinkText); }
+.node[data-kind="udm"] { --kind: var(--dsw-alias-state-done-primary, purple); }
+.node[data-kind="asm1"] { --kind: var(--dsw-alias-state-success-primary, green); }
+.node[data-kind="tank"] { --kind: var(--dsw-alias-label-tertiary, GrayText); }
+
+.selected,
+.selected:hover {
+  border-color: var(--dsw-alias-state-business-primary, Highlight);
+  box-shadow: 0 0 0 1px var(--dsw-alias-state-business-primary, Highlight), var(--dsw-shadow-lv2, none);
+}
+
+.name {
+  max-width: 180px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+}
+
+/* An imported inflow series: its flow curve across the foot of the inlet card. */
+.spark {
+  width: 100%;
+  min-width: 96px;
+  height: 14px;
+  margin-top: 3px;
+  overflow: visible;
+}
+.spark path {
+  fill: none;
+  stroke: var(--kind);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: sparkDraw 0.9s ease-out both;
+}
+@keyframes sparkDraw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark path { animation: none; }
+}
+
+/* The workspace prefix outranks the generic input rules that remain in panel.css. */
+:global(.aw-workspace) .node input.nameInput {
+  box-sizing: border-box;
+  width: 120px;
+  padding: 2px 6px;
+  border: 1px solid var(--dsw-alias-state-business-primary, Highlight);
+  border-radius: var(--dsw-radius-xs, 4px);
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+}
+
+:global(.aw-workspace) .node input.nameInput[aria-invalid="true"] {
+  border-color: var(--dsw-alias-state-error-primary, red);
+}
+
+/* Handles stay attached for edges but only show, and accept pointers, while the node is active. */
+.node :global(.react-flow__handle).handle {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--dsw-alias-bg-layer-1, Canvas);
+  background: var(--kind);
+  transition: opacity 0.2s ease;
+}
+
+.node[data-handles="off"] :global(.react-flow__handle).handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Result canvas: the value at the current saved point and its place on the run-wide scale. */
+.node[data-reading] {
+  min-width: max(132px, var(--aw-port-width, 0px));
+  cursor: pointer;
+}
+.reading {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.reading b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.reading small,
+.arrow {
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 11px;
+}
+.delta {
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.gauge {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-width: 96px;
+  margin-top: 2px;
+}
+.gauge::before {
+  content: "";
+  grid-area: 1 / 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--dsw-alias-border-l2, GrayText);
+}
+.gauge i {
+  grid-area: 1 / 1;
+  height: 4px;
+  border-radius: 2px;
+}
+.gaugeA {
+  background: var(--dsw-alias-state-business-primary, LinkText);
+}
+.gaugeB {
+  /* Run B sits on its own row under A so both stay readable. */
+  grid-area: 2 / 1 !important;
+  background: var(--dsw-alias-state-warn-primary, orange);
+}
+.gauge i.tick {
+  /* A comparison group's value on A's track: a short mark in the group colour, centred on it. */
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 8px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--g);
+  /* Halo in the card colour keeps neighbouring marks and the end of A's bar apart. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--kind) 10%, var(--dsw-alias-bg-layer-1, Canvas));
+}
+.badges {
+  position: absolute;
+  top: -9px;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+}
+.badge {
+  padding: 2px 6px;
+  border: 1px solid var(--dsw-alias-border-l3, GrayText);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.badge > i {
+  margin-left: 3px;
+  vertical-align: 1px;
+}
+.badge[data-badge="ref"] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, green) 55%, transparent);
+}
+
+/* Model canvas: a UDM reactor's matrix in miniature (blue produced, amber consumed). */
+.glyph {
+  display: grid;
+  gap: 2px;
+  margin-top: 3px;
+  padding: 3px;
+  border: 1px solid var(--dsw-alias-border-l2, GrayText);
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+}
+.glyph i {
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--dsw-alias-border-l2, GrayText);
+}
+.glyph i[data-sign="+"] {
+  background: var(--dsw-alias-state-business-primary, LinkText);
+}
+.glyph i[data-sign="-"] {
+  background: var(--dsw-alias-state-warn-primary, orange);
+}
+.glyph i[data-sign="expr"] {
+  border: 1px solid var(--dsw-alias-text-secondary, GrayText);
+}
+.glyphEmpty {
+  width: 24px;
+  height: 14px;
+  border-style: dashed;
+  background: transparent;
+}
+.badge[data-tone="ok"] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, green) 55%, transparent);
+  color: var(--dsw-alias-state-success-primary, green);
+}
+.badge[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, orange) 60%, transparent);
+}
+.badge[data-tone="err"] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, red) 60%, transparent);
+  color: var(--dsw-alias-state-error-primary, red);
+}
+.badge[data-tone="info"] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, LinkText) 60%, transparent);
+}
+.badge[data-tone="todo"] {
+  border-style: dashed;
+  color: var(--dsw-alias-label-secondary, GrayText);
+}
+
+/* A pending proposal on the canvas: what it adds is drawn dashed, what it changes is ringed,
+   and what it removes steps back. Proposed nodes are not edited until the proposal is applied. */
+.node[data-diff="add"] {
+  border: 1.5px dashed var(--dsw-alias-state-business-primary, Highlight);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, Highlight) 6%, var(--dsw-alias-bg-layer-1, Canvas));
+  box-shadow: none;
+  cursor: default;
+}
+.node[data-diff="add"] .name {
+  color: var(--dsw-alias-state-business-primary, LinkText);
+}
+.node[data-diff="mod"] {
+  outline: 2px solid var(--dsw-alias-state-warn-primary, orange);
+  outline-offset: 2px;
+}
+.node[data-diff="gone"] {
+  border-style: dashed;
+  border-color: var(--dsw-alias-state-error-primary, red);
+  opacity: 0.4;
+  cursor: default;
+}
+.node[data-diff="gone"] .name {
+  text-decoration: line-through;
+}
+.node[data-focus] {
+  outline: 2px solid var(--dsw-alias-state-business-primary, Highlight);
+  outline-offset: 4px;
+}
+.was {
+  margin-right: 4px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-weight: 400;
+}
+.diffTag {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, orange) 55%, transparent);
+  border-radius: var(--dsw-radius-xs, 4px);
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}

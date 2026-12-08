@@ -1,0 +1,110 @@
+{
+  "schema_version": "canvas_graph.v1",
+  "graph_id": "pg_udm_independent",
+  "name": "UDM 单池 · A → B",
+  "nodes": [
+    {
+      "id": "n_in",
+      "type": "input",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "进水",
+        "volume": 1.0,
+        "A": 10.0,
+        "B": 0.0
+      }
+    },
+    {
+      "id": "n_reactor",
+      "type": "udm",
+      "position": {
+        "x": 240,
+        "y": 0
+      },
+      "data": {
+        "label": "UDM 反应池",
+        "volume": 10.0,
+        "A": 8.0,
+        "B": 1.0
+      }
+    },
+    {
+      "id": "n_out",
+      "type": "output",
+      "position": {
+        "x": 480,
+        "y": 0
+      },
+      "data": {
+        "label": "排口",
+        "volume": 1.0,
+        "A": 0.0,
+        "B": 0.0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_in_reactor",
+      "source": "n_in",
+      "target": "n_reactor",
+      "data": {
+        "flow_rate": 10,
+        "concentration_transform": {
+          "A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "B": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "e_reactor_out",
+      "source": "n_reactor",
+      "target": "n_out",
+      "data": {
+        "flow_rate": 10,
+        "concentration_transform": {
+          "A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "B": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 1
+  },
+  "ui_state": {},
+  "exported_at": "2026-05-25T00:00:00Z",
+  "metadata": {
+    "component_schema": {
+      "component_schema_id": "udm_ab_components.v1",
+      "components": [
+        "A",
+        "B"
+      ],
+      "unit": "mg/L"
+    },
+    "calculationParameters": {
+      "hours": 0.5,
+      "steps_per_hour": 20,
+      "solver_method": "scipy_solver",
+      "tolerance": 1e-06
+    }
+  }
+}

@@ -1,0 +1,96 @@
+/* Zones sit behind edges and nodes: a negative layer within the flow viewport. */
+.layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.zone {
+  --zone: var(--dsw-alias-label-tertiary, GrayText);
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  border: 1.5px solid color-mix(in srgb, var(--zone) 45%, transparent);
+  border-radius: var(--dsw-radius-md, 12px);
+  background: color-mix(in srgb, var(--zone) 7%, transparent);
+  pointer-events: none;
+}
+
+.zone[data-color="blue"] { --zone: var(--dsw-alias-state-business-primary, LinkText); }
+.zone[data-color="green"] { --zone: var(--dsw-alias-state-success-primary, green); }
+.zone[data-color="amber"] { --zone: var(--dsw-alias-state-warn-primary, orange); }
+.zone[data-color="violet"] { --zone: var(--dsw-alias-state-done-primary, purple); }
+
+.zone[data-selected] {
+  border-color: var(--zone);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--zone) 18%, transparent);
+}
+.zone[data-diff="add"],
+.zone[data-diff="mod"] {
+  border-style: dashed;
+  border-color: var(--zone);
+}
+.zone[data-diff="gone"] {
+  border-style: dashed;
+  background: none;
+  opacity: 0.55;
+}
+
+/* The workspace prefix outranks the generic button rules that remain in panel.css. */
+:global(.aw-workspace) .zone button.tab {
+  position: absolute;
+  left: 10px;
+  top: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-xs, 6px);
+  background: color-mix(in srgb, var(--zone) 16%, var(--dsw-alias-bg-layer-1, Canvas));
+  color: color-mix(in srgb, var(--zone) 70%, var(--dsw-alias-label-primary, CanvasText));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: grab;
+  pointer-events: all;
+}
+:global(.aw-workspace) .zone button.tab:active { cursor: grabbing; }
+:global(.aw-workspace) .zone button.tab:disabled {
+  cursor: default;
+  opacity: 1;
+}
+:global(.aw-workspace) .zone button.tab:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary, Highlight);
+  outline-offset: 2px;
+}
+
+.tab span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tab small {
+  font-weight: 500;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+.tab s {
+  font-weight: 500;
+  opacity: 0.6;
+}
+.tab em {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--zone);
+  color: var(--dsw-alias-label-on-color, #fff);
+  font-size: 10px;
+  font-style: normal;
+  line-height: 16px;
+}

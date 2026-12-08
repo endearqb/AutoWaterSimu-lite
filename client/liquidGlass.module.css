@@ -1,0 +1,263 @@
+/*
+ * Token-driven Apple-style Liquid Glass material for floating canvas chrome.
+ *
+ * Optical stack:
+ * 1. ::before applies Chromium SVG convex-bezel refraction (--aw-liquid-filter, set on each element
+ *    by LiquidGlassDefs from a map built at its real size; falling back to crisp CSS blur+saturate
+ *    in non-Chromium engines, outside a canvas and during active pan/zoom), clipped
+ *    strictly to the capsule/panel curvature underneath a translucent tinted lens.
+ * 2. ::after draws a 1.5px prismatic specular bevel catchlight via mask-composite: exclude,
+ *    visible on both light and dark canvases without occluding foreground text.
+ * 3. Multi-layered contact + ambient shadow and recessed inner caustic bevel give glass depth.
+ * 4. All colors derive exclusively from DSH --dsw-alias-* tokens + color-mix() (no hardcoded white).
+ *    Specular light mixes the on-color token into the surface, so it is white on light themes and
+ *    a dimmer grey on dark ones instead of tinting highlights with the dark surface colour.
+ * 5. Handles @supports, prefers-reduced-transparency, prefers-contrast: more, forced-colors,
+ *    and prefers-reduced-motion.
+ */
+
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+:where(.capsule, .panel, .sheet) {
+  position: relative;
+}
+
+.capsule,
+.panel,
+.sheet {
+  --aw-glass-shine: color-mix(in srgb, var(--dsw-alias-label-on-color, Canvas) 50%, var(--dsw-alias-bg-layer-1, Canvas));
+  isolation: isolate;
+  background: transparent;
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+
+/* Primary floating pill bars & compact triggers: high-clarity liquid lens */
+.capsule {
+  --aw-glass-top: 28%;
+  --aw-glass-bottom: 18%;
+  --aw-glass-radius: 9999px;
+  --aw-glass-fallback-filter: blur(10px) saturate(185%) contrast(1.02);
+  --aw-glass-filter: var(--aw-liquid-filter, var(--aw-glass-fallback-filter));
+  border-radius: var(--aw-glass-radius);
+  box-shadow:
+    /* Crisp outer refractive silhouette (visible on light and dark alike) */
+    0 0 0 0.75px color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 42%, transparent),
+    /* Tight optical contact shadow + wide ambient float shadow */
+    0 2px 6px -1px color-mix(in srgb, var(--dsw-alias-bg-mask-1, CanvasText) 44%, transparent),
+    0 14px 34px -10px color-mix(in srgb, var(--dsw-alias-bg-mask-1, CanvasText) 62%, transparent),
+    /* Subtle convex glass rim catchlight + recessed bottom caustic thickness */
+    inset 0 1px 1px color-mix(in srgb, var(--aw-glass-shine) 78%, transparent),
+    inset 0 -2px 6px color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 22%, transparent),
+    inset 0 6px 14px -10px color-mix(in srgb, var(--dsw-alias-state-business-primary, LinkText) 12%, transparent);
+}
+
+/* Floating tool panels (palette): luminous thick glass body with rounded squircle curvature */
+.panel {
+  --aw-glass-top: 34%;
+  --aw-glass-bottom: 22%;
+  --aw-glass-radius: 22px;
+  --aw-glass-fallback-filter: blur(12px) saturate(180%) contrast(1.02);
+  --aw-glass-filter: var(--aw-liquid-filter, var(--aw-glass-fallback-filter));
+  border-radius: var(--aw-glass-radius);
+  box-shadow:
+    0 0 0 0.75px color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 44%, transparent),
+    0 2px 8px -2px color-mix(in srgb, var(--dsw-alias-bg-mask-1, CanvasText) 42%, transparent),
+    0 18px 40px -12px color-mix(in srgb, var(--dsw-alias-bg-mask-1, CanvasText) 64%, transparent),
+    inset 0 1px 1px color-mix(in srgb, var(--aw-glass-shine) 76%, transparent),
+    inset 0 -3px 8px color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 22%, transparent),
+    inset 0 8px 18px -12px color-mix(in srgb, var(--dsw-alias-state-business-primary, LinkText) 12%, transparent);
+}
+
+/* Data-dense popovers & inspector sheets: clear glass rim with stronger legibility floor */
+.sheet {
+  --aw-glass-top: 72%;
+  --aw-glass-bottom: 58%;
+  --aw-glass-radius: 20px;
+  --aw-glass-fallback-filter: blur(18px) saturate(180%);
+  --aw-glass-filter: var(--aw-glass-fallback-filter);
+  border-radius: var(--aw-glass-radius);
+  box-shadow:
+    0 0 0 0.75px color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 48%, transparent),
+    0 4px 12px -2px color-mix(in srgb, var(--dsw-alias-bg-mask-1, CanvasText) 40%, transparent),
+    0 18px 42px -12px color-mix(in srgb, var(--dsw-alias-bg-mask-1, CanvasText) 66%, transparent),
+    inset 0 1px 1px color-mix(in srgb, var(--aw-glass-shine) 68%, transparent),
+    inset 0 -2px 6px color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 18%, transparent);
+}
+
+.capsule::before,
+.panel::before,
+.sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  clip-path: inset(0 round var(--aw-glass-radius));
+  pointer-events: none;
+  /*
+   * Airy curved specular gloss along the upper arc + subtle cool optical glass carrier.
+   * Kept deliberately low-opacity so refracted nodes and edges shine cleanly through.
+   */
+  background:
+    /* Delicate upper specular reflection band (dimmer on dark surfaces via --aw-glass-shine) */
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--aw-glass-shine) 32%, transparent) 0%,
+      color-mix(in srgb, var(--aw-glass-shine) 10%, transparent) 34%,
+      transparent 54%,
+      color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 10%, transparent) 100%
+    ),
+    /* Soft directional light bloom at top-left */
+    radial-gradient(
+      110% 80% at 14% 0%,
+      color-mix(in srgb, var(--aw-glass-shine) 26%, transparent) 0%,
+      transparent 50%
+    ),
+    /* Gentle bottom-right ambient bounce */
+    radial-gradient(
+      95% 85% at 88% 100%,
+      color-mix(in srgb, var(--dsw-alias-state-business-primary, LinkText) 6%, transparent) 0%,
+      transparent 60%
+    ),
+    /* Ultra-translucent tinted glass body */
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) var(--aw-glass-top), transparent) 0%,
+      color-mix(
+        in srgb,
+        color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 84%, var(--dsw-alias-border-l3, GrayText) 16%)
+          var(--aw-glass-bottom),
+        transparent
+      )
+        100%
+    );
+  backdrop-filter: var(--aw-glass-filter);
+  -webkit-backdrop-filter: var(--aw-glass-filter);
+}
+
+/* Swap SVG displacement for lightweight CSS blur during active pan/zoom, then restore on stop. */
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+  :global(.aw-canvas[data-panning="true"]) :where(.capsule, .panel)::before {
+    backdrop-filter: var(--aw-glass-fallback-filter);
+    -webkit-backdrop-filter: var(--aw-glass-fallback-filter);
+  }
+}
+
+/* 1.5px prismatic specular bevel rim: luminous top-left, cool neutral flanks, crisp bottom-right bounce */
+.capsule::after,
+.panel::after,
+.sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--aw-glass-shine) 86%, var(--dsw-alias-border-l3, GrayText) 14%) 0%,
+    color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 44%, var(--dsw-alias-state-business-primary, LinkText) 12%) 26%,
+    color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 28%, transparent) 54%,
+    color-mix(in srgb, var(--aw-glass-shine) 56%, var(--dsw-alias-border-l3, GrayText) 26%) 80%,
+    color-mix(in srgb, var(--aw-glass-shine) 78%, var(--dsw-alias-border-l3, GrayText) 16%) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* Only directly clickable capsule triggers lift on hover; passive bar containers stay steady. */
+button.capsule:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 0.75px color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 54%, transparent),
+    0 3px 8px -1px color-mix(in srgb, var(--dsw-alias-bg-mask-1, CanvasText) 50%, transparent),
+    0 18px 40px -10px color-mix(in srgb, var(--dsw-alias-bg-mask-1, CanvasText) 70%, transparent),
+    inset 0 1px 1px color-mix(in srgb, var(--aw-glass-shine) 84%, transparent),
+    inset 0 -2px 6px color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 28%, transparent),
+    inset 0 6px 16px -10px color-mix(in srgb, var(--dsw-alias-state-business-primary, LinkText) 18%, transparent);
+}
+
+/*
+ * Press response for controls on capsule/panel glass: a quick squeeze on press and a damped
+ * spring (zeta 0.5) on release. Controls opt in by reading --aw-glass-scale and
+ * --aw-glass-press in their own module, so shared DSH components keep their own styling.
+ */
+.capsule,
+.panel {
+  --aw-glass-press: scale 560ms
+    linear(0, 0.094, 0.31, 0.565, 0.799, 0.981, 1.097, 1.153, 1.161, 1.139, 1.1, 1.059, 1.023, 0.996, 0.98, 0.974, 0.974, 0.979, 0.986, 0.992, 1);
+}
+
+:where(.capsule, .panel) button:not(:disabled):active {
+  --aw-glass-scale: 0.94;
+  --aw-glass-press: scale 90ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .capsule::before,
+  .panel::before,
+  .sheet::before {
+    background: var(--dsw-alias-bg-layer-1, Canvas);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .capsule,
+  .panel,
+  .sheet {
+    border: 1px solid var(--dsw-alias-border-l3, GrayText);
+  }
+  .capsule::before,
+  .panel::before,
+  .sheet::before {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--dsw-alias-bg-layer-1, Canvas);
+  }
+  .capsule::after,
+  .panel::after,
+  .sheet::after {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .capsule,
+  .panel,
+  .sheet {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .capsule::before,
+  .panel::before,
+  .sheet::before,
+  .capsule::after,
+  .panel::after,
+  .sheet::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capsule,
+  .panel,
+  .sheet {
+    transition: none;
+  }
+  :where(.capsule, .panel) button:not(:disabled):active {
+    --aw-glass-scale: 1;
+  }
+}

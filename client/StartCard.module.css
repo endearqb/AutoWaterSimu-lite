@@ -1,0 +1,487 @@
+/* A card on the empty canvas; colours are host semantic tokens. */
+.card {
+  --s-ink: var(--dsw-alias-label-primary, CanvasText);
+  --s-muted: var(--dsw-alias-label-secondary, GrayText);
+  --s-line: var(--dsw-alias-border-l2, GrayText);
+  --s-surface: var(--dsw-alias-bg-layer-1, Canvas);
+  --s-hover: var(--dsw-alias-interactive-bg-hover, Canvas);
+  --s-accent: var(--dsw-alias-state-business-primary, LinkText);
+  --s-error: var(--dsw-alias-state-error-primary, red);
+  --s-success: var(--dsw-alias-state-success-primary, green);
+  position: relative;
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 24px));
+  margin: clamp(32px, 12cqh, 96px) auto 32px;
+  padding: 18px 18px 12px;
+  color: var(--s-ink);
+  font-size: 13px;
+}
+@container (max-width: 480px) {
+  .card {
+    width: calc(100% - 12px);
+    margin-top: 12px;
+    padding: 16px 14px 10px;
+  }
+}
+.card h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  outline: none;
+}
+.lede {
+  margin: 4px 0 0;
+  color: var(--s-muted);
+}
+.code {
+  margin: 6px 0 0;
+  color: var(--s-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Two ways to start. The prefix outranks panel.css, which still styles bare buttons. */
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+}
+@container (max-width: 480px) {
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+:global(.aw-workspace) .card button.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--s-line);
+  border-radius: 14px;
+  background: var(--s-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms;
+}
+:global(.aw-workspace) .card button.tile:hover:not(:disabled),
+:global(.aw-workspace) .card button.tile[data-drag] {
+  border-color: color-mix(in srgb, var(--s-accent) 55%, var(--s-line));
+}
+:global(.aw-workspace) .card button.tile:disabled {
+  cursor: default;
+}
+:global(.aw-workspace) .card button.tile:disabled:not([aria-busy="true"]) {
+  opacity: 0.55;
+}
+.tile b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tile small {
+  display: block;
+  margin-top: 1px;
+  color: var(--s-muted);
+  font-size: 12px;
+}
+/* The sample's three nodes, drawn as on the canvas. */
+.mini {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 46px;
+  padding: 0 6px;
+  border: 1px solid var(--s-line);
+  border-radius: 10px;
+  background-color: var(--s-surface);
+  background-image: radial-gradient(var(--dsw-alias-border-l4, GrayText) 1px, transparent 1px);
+  background-size: 9px 9px;
+}
+.mini i {
+  --kind: var(--dsw-alias-label-tertiary, GrayText);
+  position: relative;
+  flex: 1;
+  height: 22px;
+  border: 1px solid color-mix(in srgb, var(--kind) 45%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--kind) 10%, var(--s-surface));
+}
+.mini i::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--kind);
+}
+.mini i[data-kind="input"] {
+  --kind: var(--dsw-alias-state-warn-primary, orange);
+}
+.mini i[data-kind="output"] {
+  --kind: var(--dsw-alias-state-business-primary, LinkText);
+}
+.mini u {
+  flex: 0 0 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--s-accent) 40%, transparent);
+}
+.drop {
+  display: grid;
+  place-items: center;
+  height: 46px;
+  border: 1.5px dashed var(--s-line);
+  border-radius: 10px;
+  color: var(--s-muted);
+  font-size: 12px;
+}
+.tile[data-drag] .drop {
+  border-color: var(--s-accent);
+  color: var(--s-accent);
+}
+.busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--s-accent);
+}
+.spin {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 3s;
+  }
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 12px;
+  color: var(--s-muted);
+}
+.choice {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2, var(--s-hover));
+}
+:global(.aw-workspace) .card .choice button {
+  min-height: 28px;
+  padding: 3px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--s-muted);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+:global(.aw-workspace) .card .choice button[aria-checked="true"] {
+  background: var(--s-surface);
+  color: var(--s-accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--s-error) 28%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--s-error) 7%, var(--s-surface));
+}
+.alert p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.alert .code {
+  margin-top: 3px;
+}
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--s-error);
+}
+.alertActions {
+  margin-top: 6px;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--s-line);
+}
+.credit {
+  color: var(--s-muted);
+  font-size: 12px;
+}
+:global(.aw-workspace) .card button.link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--s-accent);
+  font: inherit;
+  cursor: pointer;
+}
+:global(.aw-workspace) .card button.link:hover {
+  text-decoration: underline;
+}
+:global(.aw-workspace) .card button.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--s-muted);
+  cursor: pointer;
+}
+:global(.aw-workspace) .card button.back:hover {
+  background: var(--s-hover);
+  color: var(--s-ink);
+}
+.back svg,
+.remove svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+/* Recovery: a drop zone, then the file read as a ticket. */
+:global(.aw-workspace) .card button.zone {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 18px 12px;
+  border: 1.5px dashed var(--s-line);
+  border-radius: 14px;
+  background: var(--s-surface);
+  color: var(--s-muted);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+:global(.aw-workspace) .card button.zone:hover:not(:disabled),
+:global(.aw-workspace) .card button.zone[data-drag] {
+  border-color: var(--s-accent);
+}
+.zone b {
+  color: var(--s-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ticket {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  margin-top: 14px;
+  padding: 11px 8px 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--s-success) 35%, var(--s-line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--s-success) 6%, var(--s-surface));
+}
+.ticket[data-bad] {
+  border-color: color-mix(in srgb, var(--s-error) 35%, var(--s-line));
+  background: color-mix(in srgb, var(--s-error) 6%, var(--s-surface));
+}
+.ticket > svg {
+  grid-row: span 2;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--s-success);
+  stroke-width: 1.6;
+}
+.ticket[data-bad] > svg {
+  stroke: var(--s-error);
+}
+.ticket b {
+  overflow: hidden;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ticket small {
+  grid-column: 2;
+  color: var(--s-muted);
+  font-size: 12px;
+}
+:global(.aw-workspace) .card button.remove {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--s-muted);
+  cursor: pointer;
+}
+:global(.aw-workspace) .card button.remove:hover {
+  background: var(--s-hover);
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--s-muted);
+}
+:global(.aw-workspace) .card .pick select {
+  min-width: 0;
+  max-width: 100%;
+}
+.manual {
+  margin-top: 12px;
+}
+.manual summary {
+  width: max-content;
+  color: var(--s-muted);
+  cursor: pointer;
+}
+.fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+.fields label {
+  color: var(--s-muted);
+}
+:global(.aw-workspace) .card .fields input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--s-line);
+  border-radius: 8px;
+  background: var(--s-surface);
+  color: var(--s-ink);
+  font-size: 14px;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+/* While the project loads, the workbench chrome holds its place. */
+.loading {
+  position: absolute;
+  inset: 0;
+}
+.bone {
+  position: absolute;
+  height: 38px;
+  border-radius: 999px;
+}
+.bone[data-at="left"] {
+  top: 10px;
+  left: 10px;
+  width: 140px;
+}
+.bone[data-at="centre"] {
+  top: 10px;
+  left: 50%;
+  width: 210px;
+  transform: translateX(-50%);
+}
+.bone[data-at="right"] {
+  top: 10px;
+  right: 10px;
+  width: 170px;
+}
+.bone[data-at="dock"] {
+  bottom: 14px;
+  left: 50%;
+  width: 290px;
+  height: 46px;
+  transform: translateX(-50%);
+}
+@container (max-width: 560px) {
+  .bone[data-at="left"] {
+    width: 84px;
+  }
+  .bone[data-at="centre"] {
+    top: 56px;
+    width: 190px;
+  }
+  .bone[data-at="right"] {
+    width: 140px;
+  }
+  .bone[data-at="dock"] {
+    width: 250px;
+  }
+}
+.loadingText {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  transform: translate(-50%, -50%);
+}
+/* panel.css lays out bare forms as rows; this one stacks. */
+:global(.aw-workspace) .card form {
+  display: block;
+  margin: 0;
+}

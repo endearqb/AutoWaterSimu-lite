@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "filename": "autowatersimu-lite-macos-arm64.zip",
+  "python": "3.11.15",
+  "dependencies": {
+    "numpy": "1.26.4",
+    "scipy": "1.16.1"
+  },
+  "bytes": 57954806,
+  "expanded_bytes": 175838077,
+  "files": 2189,
+  "sha256": "aabe759fa1275da58a33f80e22e8c71be0258d6763b5d2036a04ba1d28887b8e",
+  "url": "https://github.com/endearqb/AutoWaterSimu-lite/releases/download/v0.1.0/autowatersimu-lite-macos-arm64.zip"
+}

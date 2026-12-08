@@ -1,0 +1,141 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1500
+    },
+    "components": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "公式中的局部符号，使用字母、数字或下划线，以字母或下划线开头。符号须唯一，并避开双下划线开头、函数和保留名称。"
+          },
+          "canonical": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "aw_read_model 返回的项目组分键。"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "局部浓度单位，与项目单位同基准且数值等值。项目 mg/L as CaCO₃ 可绑定局部 mg/L、basis=CaCO₃，原值照填。v1 支持质量浓度，v2 还支持 mmol/L 等摩尔浓度，以及项目登记的总量或每体积单位。"
+          },
+          "basis": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "局部报告基准，与项目组分一致。例如以 CaCO₃ 计的 Ca、Mg 或 Alk 均填 CaCO₃。"
+          }
+        },
+        "required": [
+          "name",
+          "canonical",
+          "unit",
+          "basis"
+        ],
+        "additionalProperties": false
+      },
+      "description": "每个项目组分恰好绑定一次，校验时该池各组分初值须为有限非负数。"
+    },
+    "parameters": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "与局部变量、中间量共用符号命名空间。"
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "按参数来源填写原单位。v1 可用 1、mg/L、1/h、1/d、mg/L/h、mg/L/d、h。v2 可写带基准的复合单位，如 g COD/g N 或项目自定义的 元/件。"
+          },
+          "default_value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "定义值以参数原单位填写。未知可用 null 保存草稿，审阅时须有有限数值。"
+          },
+          "override": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "本池覆盖值，使用与定义值相同的单位。省略或 null 时沿用定义值。"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "给出实际出处或已明确的假设。审阅时须填写，待定、待补、待标定会报错。"
+          }
+        },
+        "required": [
+          "name",
+          "unit",
+          "default_value",
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "processes": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "过程名称须非空，且在本表唯一。"
+          },
+          "rate_expr": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "使用已声明符号，速率量纲须为 mg/L/h，且在本池初值和全零浓度处有定义、结果有限。"
+          },
+          "stoich": {
+            "type": "object",
+            "maxProperties": 16,
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "键为局部变量名，值为数值系数。每个过程至少一个系数非零。"
+          }
+        },
+        "required": [
+          "name",
+          "rate_expr",
+          "stoich"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "conserve_mass": {
+      "type": "boolean",
+      "description": "v1 声明等质量守恒时填 true，逐行检查系数之和为零。"
+    }
+  },
+  "required": [
+    "name",
+    "components",
+    "parameters",
+    "processes"
+  ],
+  "additionalProperties": false,
+  "$id": "udm_draft.v1.json",
+  "description": "v1 单一质量基准。省略 schema_version，所有组分使用同一基准。"
+}

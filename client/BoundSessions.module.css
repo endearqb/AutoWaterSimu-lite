@@ -1,0 +1,105 @@
+/* A section of the 开始建模 card; the card supplies its colour variables (--s-*). */
+.sessions {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--s-line, var(--dsw-alias-border-l2));
+}
+
+/* On the card that offers nothing else, the section starts right under the title. */
+.sessions[data-primary] {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.head h3 {
+  margin: 0;
+  color: var(--s-muted, var(--dsw-alias-label-secondary));
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.list {
+  max-height: 228px;
+  margin: 6px -6px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+/* The prefix outranks panel.css, which still styles bare buttons. */
+:global(.aw-workspace) .list button.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "session time" "project time";
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:global(.aw-workspace) .list button.row:hover:not(:disabled) {
+  background: var(--s-hover, var(--dsw-alias-interactive-bg-hover));
+}
+
+:global(.aw-workspace) .list button.row[aria-current="true"] {
+  background: var(--dsw-alias-interactive-bg-active);
+  cursor: default;
+  opacity: 1;
+}
+
+:global(.aw-workspace) .list button.row:focus-visible {
+  outline: 2px solid var(--s-accent, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.session {
+  grid-area: session;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--s-ink, var(--dsw-alias-label-primary));
+}
+
+.project {
+  grid-area: project;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--s-muted, var(--dsw-alias-label-secondary));
+  font-size: 12px;
+}
+
+.time {
+  grid-area: time;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  margin: 8px 0 0;
+  color: var(--s-muted, var(--dsw-alias-label-secondary));
+}
+
+.failure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--s-error, var(--dsw-alias-state-error-primary));
+}

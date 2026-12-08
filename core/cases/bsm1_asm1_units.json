@@ -1,0 +1,33 @@
+{
+  "parameter_units": {
+    "muH": "1/d", "ks": "g COD/m3", "kOH": "g O2/m3", "kNO": "g N/m3",
+    "bH": "1/d", "etaG": "1", "etaH": "1", "kh": "1/d", "kx": "1",
+    "muA": "1/d", "kNH": "g N/m3", "bA": "1/d", "kOA": "g O2/m3", "ka": "m3/(g COD*d)",
+    "ya": "g COD/g N", "yh": "1", "fp": "1", "ixb": "g N/g COD", "ixp": "g N/g COD",
+    "satO": "g O2/m3", "kla_h": "1/h"
+  },
+  "constants": [
+    {"name":"o_per_cod","unit":"g O2/g COD","default_value":1},
+    {"name":"o_per_no3","unit":"g O2/g N","default_value":2.86},
+    {"name":"o_per_n","unit":"g O2/g N","default_value":4.57},
+    {"name":"alk_per_n","unit":"mol HCO3-/g N","default_value":0.07142857142857142},
+    {"name":"min_cod","unit":"g COD/m3","default_value":1e-12}
+  ],
+  "definitions": [
+    {"name":"sub","expr":"S_S/(ks+S_S)","unit":"1"},
+    {"name":"ox","expr":"S_O/(kOH+S_O)","unit":"1"},
+    {"name":"anox","expr":"kOH/(kOH+S_O)*S_NO/(kNO+S_NO)","unit":"1"},
+    {"name":"hyd","expr":"kh*X_BH*(ox+etaH*anox)/max(kx*X_BH+X_S,min_cod)","unit":"1/h"}
+  ],
+  "processes": [
+    {"name":"异养好氧生长","rate_expr":"muH*sub*ox*X_BH","rate_unit":"g COD/(m3*h)","stoich_expr":{"S_S":"-1/yh","X_BH":"1","S_O":"(1-1/yh)*o_per_cod","S_NH":"-ixb","S_ALK":"-ixb*alk_per_n"}},
+    {"name":"异养缺氧生长","rate_expr":"muH*sub*anox*etaG*X_BH","rate_unit":"g COD/(m3*h)","stoich_expr":{"S_S":"-1/yh","X_BH":"1","S_NO":"-(1-yh)*o_per_cod/(o_per_no3*yh)","S_NH":"-ixb","S_ALK":"((1-yh)*o_per_cod/(o_per_no3*yh)-ixb)*alk_per_n"}},
+    {"name":"自养好氧生长","rate_expr":"muA*S_NH/(kNH+S_NH)*S_O/(kOA+S_O)*X_BA","rate_unit":"g COD/(m3*h)","stoich_expr":{"X_BA":"1","S_O":"o_per_cod-o_per_n/ya","S_NO":"1/ya","S_NH":"-ixb-1/ya","S_ALK":"-(ixb+2/ya)*alk_per_n"}},
+    {"name":"异养衰减","rate_expr":"bH*X_BH","rate_unit":"g COD/(m3*h)","stoich_expr":{"X_BH":"-1","X_S":"1-fp","X_P":"fp","X_ND":"ixb-fp*ixp"}},
+    {"name":"自养衰减","rate_expr":"bA*X_BA","rate_unit":"g COD/(m3*h)","stoich_expr":{"X_BA":"-1","X_S":"1-fp","X_P":"fp","X_ND":"ixb-fp*ixp"}},
+    {"name":"氨化","rate_expr":"ka*S_ND*X_BH","rate_unit":"g N/(m3*h)","stoich_expr":{"S_ND":"-1","S_NH":"1","S_ALK":"alk_per_n"}},
+    {"name":"颗粒有机物水解","rate_expr":"hyd*X_S","rate_unit":"g COD/(m3*h)","stoich_expr":{"X_S":"-1","S_S":"1"}},
+    {"name":"颗粒有机氮水解","rate_expr":"hyd*X_ND","rate_unit":"g N/(m3*h)","stoich_expr":{"X_ND":"-1","S_ND":"1"}},
+    {"name":"氧传质","rate_expr":"kla_h*(satO-S_O)","rate_unit":"g O2/(m3*h)","stoich_expr":{"S_O":"1"}}
+  ]
+}

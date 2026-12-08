@@ -1,0 +1,364 @@
+.aw-workspace {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 14px;
+  color: inherit;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  overflow: auto;
+  color-scheme: inherit;
+}
+.aw-workspace header,
+.aw-workspace form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.aw-workspace header {
+  justify-content: space-between;
+}
+.aw-workspace header span,
+.aw-workspace footer {
+  font-size: 12px;
+  opacity: 0.72;
+}
+/* Shared DSH controls sit in or on a data-dsh-control element and keep their own styles; :where adds no specificity. */
+.aw-workspace form input,
+.aw-workspace button:where(:not([data-dsh-control], [data-dsh-control] *)) {
+  border: 1px solid var(--aw-line);
+  border-radius: 4px;
+  padding: 4px;
+  color: inherit;
+  background: var(--aw-surface);
+}
+.aw-canvas {
+  height: 240px;
+  border: 1px solid var(--aw-line);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--aw-surface);
+}
+.aw-workspace td input {
+  color: inherit;
+}
+.aw-workspace td input:not([readonly]) {
+  outline: 1px solid var(--aw-line);
+}
+.aw-workspace [role="status"] {
+  min-height: 1.5em;
+}
+.aw-workspace footer {
+  margin-top: 12px;
+}
+.aw-workspace th,
+.aw-workspace td,
+.aw-workspace input[readonly],
+.aw-workspace td input {
+  color: var(--dsw-alias-label-primary, CanvasText);
+}
+.aw-workspace a {
+  color: var(--dsw-alias-label-primary-bluish, LinkText);
+}
+.aw-workspace .react-flow__node-input,
+.aw-workspace .react-flow__node-output {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: auto;
+  color: inherit;
+}
+.aw-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.aw-tools button {
+  padding: 4px 7px;
+  border: 1px solid var(--aw-line);
+  border-radius: 4px;
+  color: inherit;
+  background: var(--aw-surface);
+}
+.aw-tools button:disabled {
+  opacity: 0.5;
+}
+.aw-links {
+  margin: 8px 0;
+}
+.aw-canvas:focus-visible {
+  outline: 2px solid var(--aw-accent);
+}
+.aw-edge-fields input {
+  max-width: 95px;
+}
+.aw-workspace pre {
+  max-height: 180px;
+  overflow: auto;
+}
+.aw-view-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--aw-line);
+  margin-block: 12px;
+}
+.aw-view-tabs button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 5px 12px;
+}
+.aw-view-tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--aw-accent);
+  font-weight: 650;
+}
+.aw-origin {
+  margin-top: 12px;
+  border-left: 3px solid var(--aw-accent);
+  padding: 0 10px;
+}
+.aw-origin code,
+.aw-diff code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.aw-operand {
+  display: grid;
+  gap: 3px;
+  margin-block: 8px;
+}
+.aw-result-card {
+  padding: 4px 0;
+}
+.aw-result-card button {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Local aliases of DSH semantic tokens; the host owns light and dark values. System colors cover the design preview. */
+.aw-workspace {
+  --aw-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a9099' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --aw-accent: var(--dsw-alias-state-business-primary, LinkText);
+  --aw-brand: var(--dsw-alias-button-primary-fill, CanvasText);
+  --aw-on-brand: var(--dsw-alias-label-primary-foreground, Canvas);
+  --aw-text: var(--dsw-alias-label-primary, CanvasText);
+  --aw-surface: var(--dsw-alias-bg-layer-1, Canvas);
+  --aw-bg: var(--dsw-alias-bg-base, Canvas);
+  --aw-tint: var(--dsw-alias-state-business-tertiary, Canvas);
+  --aw-line: var(--dsw-alias-border-l3, GrayText);
+  --aw-muted: var(--dsw-alias-label-secondary, GrayText);
+  --aw-error: var(--dsw-alias-state-error-primary, red);
+  /* Comparison run B must stay distinct from baseline A in every chart. */
+  --aw-compare: var(--dsw-alias-state-warn-primary, orange);
+  container-type: inline-size;
+  padding: clamp(12px, 2vw, 24px);
+  background: var(--aw-bg);
+  color: var(--aw-text);
+  min-width: 0;
+  font:
+    14px/1.55 Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    sans-serif;
+  accent-color: var(--aw-accent);
+}
+.aw-workspace > header.aw-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 0 10px;
+  border-bottom: 1px solid var(--aw-line);
+}
+.aw-workspace > header.aw-topbar .aw-view-tabs {
+  margin: 0;
+  border-bottom: 0;
+  gap: 18px;
+}
+.aw-workspace > header.aw-topbar [data-testid="revision"] {
+  font-size: 12px;
+  color: var(--aw-muted);
+  font-weight: 500;
+  opacity: 1;
+}
+.aw-workspace :is(button, input:not([type="checkbox"]), textarea):where(:not([data-dsh-control], [data-dsh-control] *)) {
+  border: 1px solid var(--aw-line);
+  border-radius: 7px;
+  background: var(--aw-surface);
+  color: var(--aw-text);
+  padding: 6px 9px;
+  max-width: 100%;
+}
+.aw-workspace button:where(:not([data-dsh-control], [data-dsh-control] *)) {
+  cursor: pointer;
+}
+/* Dropdowns follow DSH's own settings select: hairline border, layer-3 fill, one chevron.
+   Panels only size them; the capsule pickers and dense grid cells keep their own look.
+   Zero class specificity, and no data-dsh-control opt-out: sheets and cards carry that
+   attribute for their buttons, while their native selects still take this look. */
+:where(.aw-workspace) select {
+  appearance: none;
+  min-height: 30px;
+  padding: 5px 28px 5px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l4, var(--aw-line));
+  border-radius: var(--dsw-radius-md, 8px);
+  background: var(--dsw-alias-bg-layer-3, var(--aw-surface)) no-repeat right 10px center / 10px 6px var(--aw-chevron);
+  color: var(--dsw-alias-label-primary, var(--aw-text));
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+:where(.aw-workspace) select:where(:hover:not(:disabled)) {
+  border-color: var(--dsw-alias-border-l5, var(--aw-accent));
+}
+:where(.aw-workspace) select:where(:focus-visible) {
+  outline: 2px solid var(--dsw-alias-state-business-primary, var(--aw-accent));
+  outline-offset: 1px;
+}
+:where(.aw-workspace) select:where(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.aw-workspace button:where(:not([data-dsh-control], [data-dsh-control] *)):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.aw-workspace button:where(:not([data-dsh-control], [data-dsh-control] *)):not(:disabled):hover {
+  border-color: var(--aw-accent);
+}
+.aw-workspace :is(button, summary, input, textarea):where(:not([data-dsh-control], [data-dsh-control] *)):focus-visible {
+  outline: 2px solid var(--aw-accent);
+  outline-offset: 2px;
+}
+.aw-workspace summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.aw-workspace .aw-view-tabs {
+  gap: 20px;
+  margin: 12px 0 16px;
+  border-color: var(--aw-line);
+}
+.aw-workspace .aw-view-tabs button {
+  background: transparent;
+  color: var(--aw-muted);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 7px 0;
+}
+.aw-workspace .aw-view-tabs button[aria-pressed="true"] {
+  color: var(--aw-accent);
+  border-bottom-color: var(--aw-accent);
+}
+.aw-empty {
+  border: 1px solid var(--aw-line);
+  border-radius: 10px;
+  background: var(--aw-surface);
+  padding: 14px;
+  margin-block: 12px;
+  min-width: 0;
+}
+.aw-canvas {
+  border: 1px solid var(--aw-line);
+  background: var(--aw-surface);
+  border-radius: 10px;
+}
+.aw-workspace [role="status"]:empty {
+  display: none;
+}
+
+
+/* Model sheet: full-bleed edge-to-edge canvas with zero vertical scroll overflow; floating glass chrome sits over it. */
+.aw-workspace[data-view="model"] {position:relative;display:flex;flex-direction:column;height:100%;padding:0;overflow:hidden}
+/* The result canvas takes the same full-bleed frame; its status pill clears the taller time bar. */
+.aw-workspace[data-view="result"] {position:relative;display:flex;flex-direction:column;height:100%;padding:0;overflow:hidden}
+.aw-workspace[data-view="result"] > [role="status"]:not(:empty) {position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:7;margin:0;padding:4px 12px;border:1px solid var(--aw-line);border-radius:9999px;background:var(--aw-surface);font-size:12px;color:var(--aw-muted);box-shadow:var(--dsw-elevation-panel,none);max-width:calc(100% - 24px)}
+.aw-workspace[data-view="result"] > [role="status"]:empty {display:none}
+.aw-workspace[data-view="model"] > .aw-model-view {display:flex;flex-direction:column;flex:1;min-height:0}
+.aw-workspace[data-view="model"] > .aw-model-view > :not(.aw-model-sheet) {flex:none;margin-inline:clamp(12px,2vw,24px)}
+.aw-workspace[data-view="model"] > [role="status"]:not(:empty) {position:absolute;left:50%;bottom:68px;transform:translateX(-50%);z-index:7;display:inline-flex;align-items:flex-start;gap:8px;margin:0;padding:4px 12px;min-height:0;border:1px solid var(--aw-line);border-radius:9999px;background:var(--aw-surface);font-size:12px;color:var(--aw-muted);box-shadow:var(--dsw-elevation-panel,none);pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap}
+.aw-workspace[data-view="model"]:has(.aw-runs[data-open="true"]) > [role="status"]:not(:empty) {top:60px;bottom:auto}
+.aw-workspace[data-view="model"] > [role="status"][data-tone="alert"]:not(:empty) {border-radius:12px;padding:7px 10px 7px 12px;border-color:var(--aw-error);color:var(--aw-error);white-space:normal;overflow-wrap:anywhere;pointer-events:auto;user-select:text;max-width:min(520px,calc(100% - 24px));max-height:30%;overflow:auto}
+.aw-workspace > [role="status"] .aw-status-fault {display:flex;flex-direction:column;gap:2px;min-width:0}
+.aw-workspace > [role="status"] .aw-status-fault > span {color:var(--dsw-alias-label-primary,CanvasText);font-size:13px}
+.aw-workspace > [role="status"] .aw-status-fault code {color:var(--aw-muted);font-family:var(--dsw-font-mono,ui-monospace,monospace);font-size:11.5px}
+.aw-workspace > [role="status"] .aw-status-locate {flex:none;align-self:center;margin:0;padding:2px 10px;border:0.5px solid var(--dsw-alias-border-l4,currentColor);border-radius:9999px;background:transparent;color:var(--dsw-alias-label-primary,CanvasText);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.aw-workspace > [role="status"] .aw-status-locate:hover {background:var(--dsw-alias-interactive-bg-hover,Canvas)}
+.aw-workspace > [role="status"] .aw-status-close {flex:none;border:0;background:transparent;color:inherit;padding:0 4px;line-height:1.2;font-size:15px;cursor:pointer}
+@container (max-width:560px) {.aw-workspace[data-view="model"] > [role="status"] {bottom:102px}}
+/* A UDM model sheet covers the bottom of the canvas; status notes move above the diagram. */
+.aw-workspace[data-view="model"]:has([data-udm-sheet]) > [role="status"]:not(:empty) {top:64px;bottom:auto}
+.aw-model-sheet {min-width:0;margin:0}
+.aw-workspace[data-view="model"] .aw-model-sheet {display:flex;flex-direction:column;flex:1;min-height:0}
+.aw-canvas-top {position:absolute;top:12px;left:12px;right:12px;z-index:6;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+.aw-canvas-top-right {flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;gap:8px;pointer-events:none}
+@container (max-width:560px) {.aw-canvas-top {top:10px;left:10px;right:10px;gap:6px}.aw-canvas-top-right {gap:6px}}
+.aw-canvas-size {flex:1;min-height:0;min-width:0;position:relative}
+.aw-canvas-size .aw-canvas {height:100%;box-sizing:border-box;position:relative;container-type:inline-size;border:0;border-radius:0;overflow:hidden}
+.aw-inspector-fields {display:grid;gap:10px}
+.aw-inspector-fields label {display:grid;gap:4px;font-size:12px;color:var(--aw-muted)}
+.aw-inspector-fields input {width:100%;box-sizing:border-box;color:var(--aw-text)}
+.aw-inspector-actions {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.aw-workspace .aw-inspector-actions button[data-danger] {color:var(--aw-error)}
+.aw-workspace .aw-inspector-actions button[data-danger]:hover:not(:disabled) {background:color-mix(in srgb,var(--aw-error) 10%,transparent)}
+/* A node's connections in its inspector: start one here, then pick its end on the canvas. */
+.aw-node-links {display:grid;gap:6px;padding-top:10px;border-top:1px solid var(--aw-line)}
+.aw-node-links-head {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.aw-node-links-head > span {margin-right:auto;font-size:12px;color:var(--aw-muted)}
+.aw-node-links ul {list-style:none;margin:0;padding:0;font-size:13px}
+.aw-node-links li {display:flex;justify-content:space-between;gap:8px;padding:3px 0;color:var(--aw-muted)}
+.aw-workspace .aw-node-links li button {padding:0;border:0;background:none;color:var(--aw-text);font:inherit;cursor:pointer;text-align:left}
+.aw-workspace .aw-node-links li button:hover {color:var(--aw-accent)}
+.aw-connect-picker {position:absolute;top:60px;left:50%;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:5px 6px 5px 14px;border-radius:9999px;background:var(--dsw-alias-label-primary,CanvasText);color:var(--dsw-alias-bg-layer-1,Canvas);box-shadow:var(--dsw-shadow-lv2,0 4px 16px rgb(0 0 0/.2));font-size:13px;white-space:nowrap}
+.aw-connect-picker span {overflow:hidden;text-overflow:ellipsis}
+.aw-workspace .aw-connect-picker :is(select,button) {min-height:28px;padding:2px 10px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);border-radius:9999px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.aw-workspace .aw-connect-picker select {max-width:150px;padding-right:24px;background:transparent no-repeat right 9px center / 10px 6px var(--aw-chevron)}
+.aw-workspace .aw-connect-picker option {color:CanvasText;background:Canvas}
+@container (max-width:560px) {.aw-connect-picker {top:56px;padding-left:10px}.aw-connect-picker span {max-width:40cqi}}
+@media(max-height:620px){.aw-canvas-size{min-height:320px}}
+
+
+.aw-edge-inspector {width:100%;overflow-x:auto;min-width:0}
+.aw-rate-field {display:flex;align-items:center;gap:8px}
+.aw-workspace .aw-rate-field input {width:7em;text-align:right}
+.aw-edge-inspector table {width:100%;margin-top:8px;border-spacing:0;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.aw-edge-inspector caption {padding-bottom:5px;text-align:left;font-size:12px;color:var(--aw-muted)}
+.aw-edge-inspector :is(th,td) {padding:5px 8px;text-align:right;border:1px solid var(--aw-line);background:var(--aw-surface)}
+.aw-edge-inspector th {font-size:12px;font-weight:600}
+.aw-edge-inspector tr > :first-child {text-align:left;white-space:nowrap}
+.aw-edge-inspector th small {margin-left:4px;font-weight:400;color:var(--aw-muted)}
+.aw-edge-inspector :is(th,td):last-child {white-space:nowrap}
+.aw-workspace .aw-edge-inspector td input {box-sizing:border-box;width:100%;min-width:4ch;text-align:right;border:0;outline:0;background:transparent}
+.aw-workspace .aw-edge-inspector td input:focus {outline:2px solid var(--aw-accent);outline-offset:-2px}
+
+.aw-workspace .aw-run-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:8px 16px;margin:12px 0}
+.aw-run-facts dt {font-size:12px;color:var(--aw-muted)}
+.aw-run-facts dd {margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.aw-run-input {margin-block:8px}
+.aw-run-input code {overflow-wrap:anywhere}
+.aw-run-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;border-top:1px solid var(--aw-line);padding-top:10px}
+.aw-workspace .aw-run-actions button {margin:0}
+
+.aw-point-values dt {color:var(--aw-muted);font-size:12px}
+.aw-point-values div {display:grid;grid-template-columns:max-content 1fr;gap:12px;align-items:baseline;padding:4px 0}
+.aw-point-values dd {margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+
+.aw-workspace .aw-runs input[aria-invalid=true] {border-color:var(--aw-error)}
+.aw-workspace .aw-runs input[aria-invalid=true]:focus-visible {outline-color:var(--aw-error);outline-offset:0}
+.aw-stale-review {padding:7px 9px;border-left:3px solid var(--aw-accent);background:var(--aw-tint);border-radius:0 6px 6px 0}
+/* Before a project is open the panel is an empty canvas; StartCard and StartLoading sit on it. */
+.aw-workspace[data-view="start"] {position:relative;display:flex;flex-direction:column;height:100%;padding:0;overflow:auto;background-color:var(--dsw-alias-bg-layer-1,Canvas);background-image:radial-gradient(var(--dsw-alias-border-l4,GrayText) 1px,transparent 1px);background-size:20px 20px}
+.aw-workspace[data-view="start"] > [role="status"]:empty {display:none}
+.aw-workspace[data-view="start"] > [role="status"]:not(:empty) {position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:7;display:inline-flex;align-items:flex-start;gap:8px;margin:0;padding:7px 10px 7px 12px;border:1px solid var(--aw-error);border-radius:12px;background:var(--aw-surface);color:var(--aw-error);font-size:12px;box-shadow:var(--dsw-elevation-panel,none);max-width:min(520px,calc(100% - 24px));overflow-wrap:anywhere}
+.aw-pager {display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}

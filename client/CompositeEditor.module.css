@@ -1,0 +1,76 @@
+/* Composite quantities on the data sheet: a list, then one definition form at a time. */
+.root {
+  display: grid;
+  gap: 10px;
+  padding: 8px 0;
+  min-width: 0;
+  font-size: 12px;
+}
+.list th[scope="row"] {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.list tr[aria-current] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.formula {
+  font-family: var(--dsw-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+.error {
+  display: block;
+  margin-top: 2px;
+  color: var(--dsw-alias-state-error-primary);
+}
+.actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.form {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+}
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.head label {
+  display: grid;
+  gap: 4px;
+  color: var(--dsw-alias-label-secondary);
+}
+.terms select {
+  max-width: 100%;
+  font: inherit;
+}
+.terms td {
+  vertical-align: middle;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.problems {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--dsw-alias-state-error-primary);
+}
+.empty {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

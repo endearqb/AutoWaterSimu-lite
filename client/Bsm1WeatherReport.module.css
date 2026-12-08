@@ -1,0 +1,19 @@
+.report { display: grid; gap: 12px; min-width: 0; }
+.head, .indicator h5 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; }
+.indicator h5 { font-size: 12px; }
+.head em, .indicator h5 em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.head em[data-ok], .indicator h5 em[data-ok] { color: var(--dsw-alias-label-primary); }
+.indicator { display: grid; gap: 4px; }
+.note, .report details p, .report caption { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.switch { display: flex; gap: 4px; }
+.switch button { min-height: 26px; padding: 2px 10px; border: 1px solid var(--dsw-alias-border-l3); border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.switch button[aria-pressed="true"] { border-color: var(--dsw-alias-label-primary); background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); }
+.switch button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }
+.report table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.report th, .report td { text-align: end; padding: 3px 2px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+.report th:first-child, .report caption { text-align: start; }
+.report summary { cursor: pointer; font-size: 12px; }
+.report details { display: grid; min-width: 0; gap: 6px; }
+.weekTable { min-width: 0; max-width: 100%; overflow-x: auto; }
+.report code { overflow-wrap: anywhere; font-size: 11px; }

@@ -1,0 +1,319 @@
+/* Fate Sankey in the result card. Categories read host state tokens; the host has no chart
+   palette, so related categories are steps of one token rather than new colours. */
+.pane {
+  --f-in: color-mix(in oklab, var(--dsw-alias-label-secondary) 55%, var(--dsw-alias-bg-layer-1));
+  --f-out: var(--dsw-alias-state-business-primary);
+  --f-near: color-mix(in oklab, var(--dsw-alias-state-business-primary) 50%, var(--dsw-alias-bg-layer-1));
+  --f-bnd: var(--dsw-alias-state-done-primary);
+  --f-rx: color-mix(in oklab, var(--dsw-alias-state-error-primary) 70%, var(--dsw-alias-state-done-primary));
+  --f-st: var(--dsw-alias-label-tertiary);
+  --f-res: var(--dsw-alias-state-warn-primary);
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+.quantity select {
+  max-width: 160px;
+  font: inherit;
+  color: var(--dsw-alias-label-primary);
+}
+.note {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.error {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  padding: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  list-style: none;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.figure {
+  max-width: 980px;
+  margin: 0;
+  min-width: 0;
+}
+.figure svg {
+  display: block;
+  overflow: visible;
+}
+.in { --c: var(--f-in); }
+.mix { --c: var(--f-near); }
+.out { --c: var(--f-out); }
+.near { --c: var(--f-near); }
+.bnd { --c: var(--f-bnd); }
+.rx { --c: var(--f-rx); }
+.st { --c: var(--f-st); }
+.res { --c: var(--f-res); }
+.band {
+  fill: var(--c);
+  fill-opacity: 0.42;
+  cursor: default;
+  transition: fill-opacity 120ms ease-out;
+}
+.band:focus,
+.recycle path:focus,
+.loop path:focus {
+  outline: none;
+}
+.band:hover,
+.band:focus-visible {
+  fill-opacity: 0.78;
+  outline: none;
+}
+.band:focus-visible {
+  stroke: var(--dsw-alias-label-primary);
+  stroke-width: 1.2;
+}
+.dim {
+  fill-opacity: 0.16;
+}
+.bar {
+  fill: var(--c);
+}
+.res.band,
+.res.bar {
+  stroke: var(--f-res);
+  stroke-dasharray: 3 2;
+}
+.centre {
+  fill: var(--dsw-alias-label-secondary);
+}
+.centreLabel {
+  fill: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.label {
+  font-size: 11px;
+}
+.name {
+  fill: var(--dsw-alias-label-secondary);
+}
+.value {
+  fill: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.on .name {
+  fill: var(--dsw-alias-label-primary);
+}
+.readout {
+  min-height: 18px;
+  margin-top: 4px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.readout b {
+  color: var(--dsw-alias-label-primary);
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12px;
+}
+.facts div {
+  display: contents;
+}
+.facts dt {
+  color: var(--dsw-alias-label-secondary);
+}
+.facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+/* Process view: zones sit behind, recycles run dashed above the columns. */
+.flow {
+  max-width: none;
+}
+.scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+.zone {
+  --zone: var(--dsw-alias-label-tertiary);
+}
+.zone[data-color="blue"] { --zone: var(--dsw-alias-state-business-primary); }
+.zone[data-color="green"] { --zone: var(--dsw-alias-state-success-primary); }
+.zone[data-color="amber"] { --zone: var(--dsw-alias-state-warn-primary); }
+.zone[data-color="violet"] { --zone: var(--dsw-alias-state-done-primary); }
+.zone rect {
+  fill: color-mix(in srgb, var(--zone) 7%, transparent);
+  stroke: color-mix(in srgb, var(--zone) 40%, transparent);
+  stroke-width: 1;
+}
+.zone text {
+  fill: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+.loop path {
+  fill: none;
+  stroke: var(--dsw-alias-label-secondary);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+}
+.loop path:hover,
+.loop path:focus {
+  stroke: var(--dsw-alias-label-primary);
+  stroke-width: 2.4;
+  outline: none;
+}
+.recycle path {
+  fill: none;
+  stroke: var(--f-near);
+  stroke-opacity: 0.42;
+  stroke-linejoin: round;
+  transition: stroke-opacity 120ms ease-out;
+}
+.recycle path:hover,
+.recycle path:focus {
+  stroke-opacity: 0.78;
+  outline: none;
+}
+.recycle text,
+.loop text {
+  font-size: 11px;
+}
+.dimLoop {
+  opacity: 0.35;
+}
+.arrow {
+  fill: var(--dsw-alias-label-secondary);
+}
+.nodeName {
+  fill: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+.onBand {
+  pointer-events: none;
+  font-size: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .band {
+    transition: none;
+  }
+}
+/* Comparison: run B drawn as dashed outlines on A's layout, or each run in its own panel. */
+.ghost {
+  fill: none;
+  stroke: var(--dsw-alias-label-primary);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+.ghostValue {
+  fill: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.legend .ghostKey {
+  border: 1px dashed var(--dsw-alias-label-primary);
+  background: none;
+}
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 14px 18px;
+  min-width: 0;
+}
+.panel {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.panel > h4 {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.panel > h4 span {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 400;
+}
+.tableWrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+.table {
+  min-width: min(100%, 420px);
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.table :is(th, td) {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  text-align: end;
+  white-space: nowrap;
+}
+.table thead th {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 500;
+}
+.table :is(thead th:first-child, tbody th) {
+  text-align: start;
+  font-weight: 400;
+  white-space: normal;
+}
+.table .section th {
+  padding-top: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 600;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.tools > div {
+  display: flex;
+  gap: 4px;
+}

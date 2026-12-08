@@ -1,0 +1,247 @@
+{
+  "schema_version": "compute_job.v1",
+  "job_id": "job_udm_series",
+  "job_type": "simulation.udm.v1",
+  "queue": "simulation",
+  "request_id": "req_udm_series",
+  "idempotency_key": "udm_series",
+  "payload": {
+    "schema_version": "simulation_input.v1",
+    "simulation_input_id": "si_udm_series",
+    "process_graph_id": "pg_udm_series",
+    "process_graph_version": 1,
+    "job_type": "simulation.udm.v1",
+    "component_schema": {
+      "component_schema_id": "abc.v1",
+      "components": [
+        "A",
+        "B",
+        "C"
+      ],
+      "unit": "mg/L"
+    },
+    "nodes": [
+      {
+        "node_id": "feed",
+        "node_type": "input",
+        "initial_volume": 1.0,
+        "initial_concentrations": {
+          "A": 12,
+          "B": 0,
+          "C": 0
+        },
+        "is_inlet": true,
+        "is_outlet": false
+      },
+      {
+        "node_id": "R1",
+        "node_type": "udm",
+        "initial_volume": 10.0,
+        "initial_concentrations": {
+          "A": 6,
+          "B": 3,
+          "C": 1
+        },
+        "is_inlet": false,
+        "is_outlet": false,
+        "udm_component_names": [
+          "S",
+          "I",
+          "P"
+        ],
+        "udm_parameter_values": {
+          "k": 0.4,
+          "h": 0.1,
+          "yield_factor": 1
+        },
+        "udm_variable_bindings": [
+          {
+            "local_var": "S",
+            "canonical_var": "A"
+          },
+          {
+            "local_var": "I",
+            "canonical_var": "B"
+          },
+          {
+            "local_var": "P",
+            "canonical_var": "C"
+          }
+        ],
+        "udm_processes": [
+          {
+            "name": "first",
+            "rate_expr": "k*S",
+            "stoich": {
+              "S": -1
+            },
+            "stoich_expr": {
+              "I": "yield_factor"
+            }
+          },
+          {
+            "name": "second",
+            "rate_expr": "h*I",
+            "stoich": {
+              "I": -1,
+              "P": 1
+            }
+          }
+        ]
+      },
+      {
+        "node_id": "R2",
+        "node_type": "udm",
+        "initial_volume": 10.0,
+        "initial_concentrations": {
+          "A": 1,
+          "B": 2,
+          "C": 4
+        },
+        "is_inlet": false,
+        "is_outlet": false,
+        "udm_component_names": [
+          "S",
+          "I",
+          "P"
+        ],
+        "udm_parameter_values": {
+          "k": 0.25,
+          "h": 0.3,
+          "yield_factor": 1
+        },
+        "udm_variable_bindings": [
+          {
+            "local_var": "S",
+            "canonical_var": "C"
+          },
+          {
+            "local_var": "I",
+            "canonical_var": "B"
+          },
+          {
+            "local_var": "P",
+            "canonical_var": "A"
+          }
+        ],
+        "udm_processes": [
+          {
+            "name": "first",
+            "rate_expr": "k*S",
+            "stoich": {
+              "S": -1
+            },
+            "stoich_expr": {
+              "I": "yield_factor"
+            }
+          },
+          {
+            "name": "second",
+            "rate_expr": "h*I",
+            "stoich": {
+              "I": -1,
+              "P": 1
+            }
+          }
+        ]
+      },
+      {
+        "node_id": "out",
+        "node_type": "output",
+        "initial_volume": 1.0,
+        "initial_concentrations": {
+          "A": 0,
+          "B": 0,
+          "C": 0
+        },
+        "is_inlet": false,
+        "is_outlet": true
+      }
+    ],
+    "edges": [
+      {
+        "edge_id": "e0",
+        "source_node_id": "feed",
+        "target_node_id": "R1",
+        "flow_rate": 2,
+        "concentration_transform": {
+          "A": {
+            "a": 1,
+            "b": 0
+          },
+          "B": {
+            "a": 1,
+            "b": 0
+          },
+          "C": {
+            "a": 1,
+            "b": 0
+          }
+        }
+      },
+      {
+        "edge_id": "e1",
+        "source_node_id": "R1",
+        "target_node_id": "R2",
+        "flow_rate": 2,
+        "concentration_transform": {
+          "A": {
+            "a": 1,
+            "b": 0
+          },
+          "B": {
+            "a": 1,
+            "b": 0
+          },
+          "C": {
+            "a": 1,
+            "b": 0
+          }
+        }
+      },
+      {
+        "edge_id": "e2",
+        "source_node_id": "R2",
+        "target_node_id": "out",
+        "flow_rate": 2,
+        "concentration_transform": {
+          "A": {
+            "a": 1,
+            "b": 0
+          },
+          "B": {
+            "a": 1,
+            "b": 0
+          },
+          "C": {
+            "a": 1,
+            "b": 0
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "hours": 4,
+      "steps_per_hour": 12,
+      "solver_method": "scipy_solver",
+      "tolerance": 1e-10
+    },
+    "runtime_options": {
+      "model_family": "udm"
+    }
+  },
+  "context": {
+    "source_system": "autowatersimu",
+    "requested_by": "user:test",
+    "trace_id": "trace_udm_series"
+  },
+  "execution": {
+    "time_limit_sec": 600,
+    "priority": "normal",
+    "required_capabilities": [
+      "udm",
+      "ode"
+    ]
+  },
+  "created_at": "2026-05-30T00:00:00Z"
+}

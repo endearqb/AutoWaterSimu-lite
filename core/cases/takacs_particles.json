@@ -1,0 +1,576 @@
+{
+  "schema_version": "compute_job.v1",
+  "job_id": "job_takacs_particles",
+  "job_type": "simulation.material_balance.v1",
+  "queue": "simulation",
+  "request_id": "takacs10",
+  "idempotency_key": "takacs10",
+  "payload": {
+    "schema_version": "simulation_input.v1",
+    "simulation_input_id": "si_takacs_particles",
+    "process_graph_id": "graph_takacs10",
+    "process_graph_version": 1,
+    "job_type": "simulation.material_balance.v1",
+    "component_schema": {
+      "component_schema_id": "two_particles.v1",
+      "components": [
+        "P_A",
+        "P_B",
+        "S"
+      ],
+      "unit": "mg/L"
+    },
+    "nodes": [
+      {
+        "node_id": "feed",
+        "node_type": "input",
+        "initial_volume": 1.0,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 4870.666666666667,
+          "P_B": 1639.1666666666665
+        },
+        "is_inlet": true,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L1",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 233.33333333333334,
+          "P_B": 687.5
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L2",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 333.3333333333333,
+          "P_B": 625.0
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L3",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 433.33333333333326,
+          "P_B": 562.5
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L4",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 533.3333333333334,
+          "P_B": 500.0
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L5",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 633.3333333333334,
+          "P_B": 437.5
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L6",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 733.3333333333331,
+          "P_B": 375.00000000000006
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L7",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 833.3333333333334,
+          "P_B": 312.5
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L8",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 933.3333333333334,
+          "P_B": 250.00000000000006
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L9",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 1033.3333333333333,
+          "P_B": 187.50000000000009
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "L10",
+        "node_type": "tank",
+        "initial_volume": 45,
+        "initial_concentrations": {
+          "S": 30,
+          "P_A": 1133.3333333333333,
+          "P_B": 125.00000000000003
+        },
+        "is_inlet": false,
+        "is_outlet": false
+      },
+      {
+        "node_id": "effluent",
+        "node_type": "output",
+        "initial_volume": 1.0,
+        "initial_concentrations": {
+          "S": 0,
+          "P_A": 0.0,
+          "P_B": 0.0
+        },
+        "is_inlet": false,
+        "is_outlet": true
+      },
+      {
+        "node_id": "return",
+        "node_type": "output",
+        "initial_volume": 1.0,
+        "initial_concentrations": {
+          "S": 0,
+          "P_A": 0.0,
+          "P_B": 0.0
+        },
+        "is_inlet": false,
+        "is_outlet": true
+      },
+      {
+        "node_id": "waste",
+        "node_type": "output",
+        "initial_volume": 1.0,
+        "initial_concentrations": {
+          "S": 0,
+          "P_A": 0.0,
+          "P_B": 0.0
+        },
+        "is_inlet": false,
+        "is_outlet": true
+      }
+    ],
+    "edges": [
+      {
+        "edge_id": "feed_to_L6",
+        "source_node_id": "feed",
+        "target_node_id": "L6",
+        "flow_rate": 180,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "up_6",
+        "source_node_id": "L6",
+        "target_node_id": "L5",
+        "flow_rate": 120,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "up_5",
+        "source_node_id": "L5",
+        "target_node_id": "L4",
+        "flow_rate": 120,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "up_4",
+        "source_node_id": "L4",
+        "target_node_id": "L3",
+        "flow_rate": 120,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "up_3",
+        "source_node_id": "L3",
+        "target_node_id": "L2",
+        "flow_rate": 120,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "up_2",
+        "source_node_id": "L2",
+        "target_node_id": "L1",
+        "flow_rate": 120,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "down_6",
+        "source_node_id": "L6",
+        "target_node_id": "L7",
+        "flow_rate": 60,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "down_7",
+        "source_node_id": "L7",
+        "target_node_id": "L8",
+        "flow_rate": 60,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "down_8",
+        "source_node_id": "L8",
+        "target_node_id": "L9",
+        "flow_rate": 60,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "down_9",
+        "source_node_id": "L9",
+        "target_node_id": "L10",
+        "flow_rate": 60,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "effluent_edge",
+        "source_node_id": "L1",
+        "target_node_id": "effluent",
+        "flow_rate": 120,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "return_edge",
+        "source_node_id": "L10",
+        "target_node_id": "return",
+        "flow_rate": 54,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      },
+      {
+        "edge_id": "waste_edge",
+        "source_node_id": "L10",
+        "target_node_id": "waste",
+        "flow_rate": 6,
+        "concentration_transform": {
+          "P_A": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "P_B": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "hours": 10.0,
+      "steps_per_hour": 60,
+      "solver_method": "scipy_solver",
+      "tolerance": 1e-08
+    },
+    "runtime_options": {},
+    "transfer_edges": [
+      {
+        "edge_id": "settle_1_2",
+        "source_node_id": "L1",
+        "target_node_id": "L2",
+        "law": "takacs",
+        "settler_id": "clarifier"
+      },
+      {
+        "edge_id": "settle_2_3",
+        "source_node_id": "L2",
+        "target_node_id": "L3",
+        "law": "takacs",
+        "settler_id": "clarifier"
+      },
+      {
+        "edge_id": "settle_3_4",
+        "source_node_id": "L3",
+        "target_node_id": "L4",
+        "law": "takacs",
+        "settler_id": "clarifier"
+      },
+      {
+        "edge_id": "settle_4_5",
+        "source_node_id": "L4",
+        "target_node_id": "L5",
+        "law": "takacs",
+        "settler_id": "clarifier"
+      },
+      {
+        "edge_id": "settle_5_6",
+        "source_node_id": "L5",
+        "target_node_id": "L6",
+        "law": "takacs",
+        "settler_id": "clarifier"
+      },
+      {
+        "edge_id": "settle_6_7",
+        "source_node_id": "L6",
+        "target_node_id": "L7",
+        "law": "takacs",
+        "settler_id": "clarifier"
+      },
+      {
+        "edge_id": "settle_7_8",
+        "source_node_id": "L7",
+        "target_node_id": "L8",
+        "law": "takacs",
+        "settler_id": "clarifier"
+      },
+      {
+        "edge_id": "settle_8_9",
+        "source_node_id": "L8",
+        "target_node_id": "L9",
+        "law": "takacs",
+        "settler_id": "clarifier"
+      },
+      {
+        "edge_id": "settle_9_10",
+        "source_node_id": "L9",
+        "target_node_id": "L10",
+        "law": "takacs",
+        "settler_id": "clarifier"
+      }
+    ],
+    "settlers": [
+      {
+        "settler_id": "clarifier",
+        "layer_node_ids": [
+          "L1",
+          "L2",
+          "L3",
+          "L4",
+          "L5",
+          "L6",
+          "L7",
+          "L8",
+          "L9",
+          "L10"
+        ],
+        "feed_layer": 6,
+        "area_m2": 100,
+        "particulate_components": [
+          "P_A",
+          "P_B"
+        ],
+        "tss_factors": {
+          "P_A": 0.75,
+          "P_B": 1.2
+        },
+        "v0_m_h": 29.7,
+        "v_max_m_h": 16.6,
+        "r_h_L_mg": 0.000326,
+        "r_p_L_mg": 0.005,
+        "x_threshold_mg_L": 3000,
+        "f_ns": 0.00228
+      }
+    ]
+  },
+  "context": {
+    "source_system": "autowatersimu",
+    "requested_by": "user:test",
+    "trace_id": "trace_material_balance_minimal"
+  },
+  "execution": {
+    "time_limit_sec": 600,
+    "priority": "normal",
+    "required_capabilities": [
+      "material_balance",
+      "ode",
+      "mass_transfer.v1"
+    ]
+  },
+  "created_at": "2026-11-11T00:00:00Z"
+}

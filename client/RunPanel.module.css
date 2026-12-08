@@ -1,0 +1,762 @@
+/* Floating bottom simulation bar (after AutoWaterSimu's SimulationActionPlate). */
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 96px);
+  max-height: calc(100% - 24px);
+  pointer-events: none;
+}
+
+.dock[hidden] {
+  display: none;
+}
+
+/* Narrow canvases show the inspector as a bottom sheet; the bar returns when it closes. */
+@container (max-width: 640px) {
+  .dock[data-inspector="open"] {
+    display: none;
+  }
+}
+
+.dock[data-open="true"] {
+  z-index: 7;
+}
+.dock[data-dialog="open"] { z-index: 10; }
+
+/* On medium widths, centre the bar inside the canvas area left clear of the right inspector. */
+@container (min-width: 641px) and (max-width: 1120px) {
+  .dock[data-inspector="open"] {
+    left: 56px;
+    right: calc(min(340px, 45%) + 20px);
+    transform: none;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@container (max-width: 560px) {
+  .dock {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    max-height: calc(100% - 16px);
+    align-items: center;
+  }
+}
+
+/* Primary floating bar */
+.plate {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 10px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Match DSH controls inside the floating plate to liquid pill geometry */
+.plate :global(button[data-dsh-control]) {
+  border-radius: 9999px;
+}
+
+.plate button.glassOutline {
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 28%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 36%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 64%, transparent);
+}
+
+.plate button.glassOutline:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 48%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 54%, transparent);
+}
+
+.divider {
+  width: 1px;
+  height: 18px;
+  background: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 32%, transparent);
+  flex: 0 0 auto;
+}
+
+@container (max-width: 680px) {
+  .plate {
+    justify-content: center;
+    padding: 5px 7px;
+    gap: 4px;
+  }
+  :global(.aw-workspace) .dock button.chip {
+    padding: 4px 7px;
+  }
+  .divider {
+    display: none;
+  }
+}
+
+@container (max-width: 560px) {
+  .plate {
+    --aw-glass-radius: 22px;
+    border-radius: 22px;
+  }
+}
+
+@container (max-width: 440px) {
+  .plate {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 5px 6px;
+    gap: 4px 6px;
+  }
+  :global(.aw-workspace) .dock button.chip {
+    min-height: 26px;
+    padding: 3px 6px;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Ghost/outline trigger chips inside the bar; prefix outranks panel.css generic button rules. */
+:global(.aw-workspace) .dock button.chip,
+:global(.aw-workspace) .dock button.close {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, var(--aw-glass-press, scale 0s);
+  scale: var(--aw-glass-scale, 1);
+}
+
+:global(.aw-workspace) .dock button.chip {
+  min-height: 28px;
+  padding: 4px 10px;
+}
+
+:global(.aw-workspace) .dock button.chip:hover:not(:disabled),
+:global(.aw-workspace) .dock button.chip[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 38%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 32%, transparent);
+}
+
+:global(.aw-workspace) .dock button.chipError {
+  border-color: var(--dsw-alias-state-error-primary, red);
+  color: var(--dsw-alias-state-error-primary, red);
+}
+
+:global(.aw-workspace) .dock button.close {
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--dsw-alias-label-secondary, GrayText);
+}
+
+:global(.aw-workspace) .dock button.close:hover {
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+}
+
+.icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  flex: 0 0 auto;
+}
+
+/* Floating cards opening above the bar */
+.popover {
+  pointer-events: auto;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: min(520px, 100%);
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 12px 14px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.popoverBody {
+  overflow: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.settingsCard {
+  flex: 0 1 auto;
+  width: min(520px, 100%);
+  padding: 10px 12px;
+}
+
+@container (max-width: 640px) {
+  .popover,
+  .settingsCard {
+    width: 100%;
+  }
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2, GrayText);
+}
+
+.cardHead strong {
+  flex: none;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.fieldError {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--dsw-alias-state-error-primary, red);
+}
+
+.cardState {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  margin-left: 4px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+
+/* Run history: one row per run, the chosen one opens in place. */
+.runs {
+  display: grid;
+  gap: 2px;
+  margin: 0 -6px;
+  padding: 0;
+  list-style: none;
+}
+.runs li {
+  border-radius: var(--dsw-radius-md, 10px);
+}
+.runs li[aria-current="true"] {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, Highlight) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-business-primary, Highlight) 24%, transparent);
+}
+:global(.aw-workspace) .dock button.runRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--dsw-radius-md, 10px);
+  background: transparent;
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+:global(.aw-workspace) .dock button.runRow:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+}
+.runs li[aria-current="true"] .runRow {
+  cursor: default;
+}
+.runTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.runTitle strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.runTitle small,
+.runRow time {
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.runDetail {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 10px 28px;
+}
+.runError {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary, red);
+}
+.runActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.spacer {
+  flex: 1;
+}
+.checked {
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.ids {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: center;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.ids dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary, CanvasText);
+}
+@container (max-width: 560px) {
+  .runRow time {
+    display: none;
+  }
+  :global(.aw-workspace) .dock button.runRow {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .runDetail {
+    padding-left: 10px;
+  }
+}
+
+.udmNote {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+}
+
+/* Run confirmation: each UDM reactor's rates, parameters and bindings as short tables. */
+.reactor {
+  margin: 10px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--dsw-alias-border-l2, GrayText);
+}
+.reactor h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.reactor h4 small,
+.factTable small {
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+  font-weight: 400;
+}
+.factTable {
+  width: 100%;
+  margin: 4px 0 6px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.factTable caption {
+  padding-bottom: 2px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+  text-align: left;
+}
+.factTable th,
+.factTable td {
+  padding: 3px 0;
+  vertical-align: baseline;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.factTable th {
+  width: 30%;
+  padding-right: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.factTable tr + tr > * {
+  border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2, GrayText) 60%, transparent);
+}
+.mono {
+  font-family: var(--dsw-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.override {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, orange) 13%, transparent);
+  color: var(--dsw-alias-state-warn-primary, orange);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.bindings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 0;
+}
+.bindings span {
+  padding: 1px 7px;
+  border-radius: var(--dsw-radius-xs, 4px);
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+  font-family: var(--dsw-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
+/* Run settings: engine choice, then time, solver and limit as labelled fields with units. */
+.group {
+  margin: 12px 0 6px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.group:first-child {
+  margin-top: 2px;
+}
+/* A viewer preference, set apart from the run's own inputs as its own row. */
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dsw-alias-border-l2, GrayText);
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.engines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+:global(.aw-workspace) .dock button.engine {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--dsw-alias-border-l2, GrayText);
+  border-radius: var(--dsw-radius-md, 10px);
+  background: transparent;
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.engine b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.engine small {
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+:global(.aw-workspace) .dock button.engine:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+}
+:global(.aw-workspace) .dock button.engine[aria-checked="true"] {
+  border-color: var(--dsw-alias-state-business-primary, Highlight);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, Highlight) 8%, transparent);
+}
+.engine[aria-checked="true"] b {
+  color: var(--dsw-alias-state-business-primary, Highlight);
+}
+:global(.aw-workspace) .dock button.engine:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  align-items: start;
+}
+.field {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.solverMethod {
+  grid-column: 1 / -1;
+}
+.solverMethod [role="tab"] {
+  padding-inline: 6px;
+}
+.solverMethod button[role="tab"][aria-selected="true"] {
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+  font-weight: 600;
+}
+.solverMethod [aria-selected="true"]::before {
+  content: "✓" / "";
+  margin-inline-end: 0.35em;
+}
+.solverMethod [role="tab"]:focus-visible {
+  outline-offset: 1px;
+}
+.box {
+  position: relative;
+  display: grid;
+  gap: 3px;
+}
+:global(.aw-workspace) .dock .box input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid var(--dsw-alias-border-l2, GrayText);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+:global(.aw-workspace) .dock .box[data-unit] input,
+:global(.aw-workspace) .dock .field .box:has(> u) input {
+  padding-right: 30px;
+}
+:global(.aw-workspace) .dock .box input:focus {
+  border-color: var(--dsw-alias-state-business-primary, Highlight);
+  outline: none;
+}
+:global(.aw-workspace) .dock .box input[aria-invalid="true"] {
+  border-color: var(--dsw-alias-state-error-primary, red);
+}
+.box u {
+  position: absolute;
+  top: 0;
+  right: 9px;
+  height: 32px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+  line-height: 32px;
+  text-decoration: none;
+  pointer-events: none;
+}
+.box small {
+  color: var(--dsw-alias-state-error-primary, red);
+  font-size: 12px;
+}
+.fieldError {
+  color: var(--dsw-alias-state-error-primary, red);
+  font-size: 12px;
+}
+.derived {
+  margin: 6px 0 0;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.derived[data-invalid] {
+  color: var(--dsw-alias-state-error-primary, red);
+}
+.derived b {
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cardFoot {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--dsw-alias-border-l2, GrayText);
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+@container (max-width: 420px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A failed run or action rises from the bar: the reason first, the code beneath, the next step last. */
+.notice {
+  width: min(440px, 100%);
+}
+.noticeState {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: auto;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  color: var(--dsw-alias-state-error-primary, red);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, red) 10%, transparent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.noticeState:empty {
+  display: none;
+}
+.noticeState::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.noticeState[data-tone="warn"] {
+  color: var(--dsw-alias-state-warn-primary, orange);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, orange) 12%, transparent);
+}
+.why {
+  margin: 0;
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.code {
+  display: block;
+  margin-top: 4px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-family: var(--dsw-font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+.noticeFacts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 8px 0 0;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.noticeFacts dd {
+  margin: 0;
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-variant-numeric: tabular-nums;
+}
+.noticeActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dsw-alias-border-l2, GrayText);
+}
+
+/* A run that finished while the model was open: a passing note above the bar. */
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 4px 4px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.donePill {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  color: var(--dsw-alias-state-success-primary, green);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, green) 12%, transparent);
+  font-size: 12px;
+}
+.toastText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stop: outlined in the error colour. */
+.dock :global(button[data-danger]) {
+  color: var(--dsw-alias-state-error-primary, red);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, red) 40%, transparent);
+}
+.dock :global(button[data-danger]:hover:not(:disabled)) {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, red) 8%, transparent);
+}
+
+/* A live run: elapsed time and, beneath, the share of the run's time limit used. Not solver progress. */
+:global(.aw-workspace) .dock button.liveChip {
+  position: relative;
+  overflow: hidden;
+}
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+.gauge {
+  position: absolute;
+  right: 10px;
+  bottom: 2px;
+  left: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, Highlight) 18%, transparent);
+}
+.gauge i {
+  display: block;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--dsw-alias-state-business-primary, Highlight);
+  transition: width 0.9s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gauge i {
+    transition: none;
+  }
+}
+.count {
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow canvases, or a medium one beside the inspector: the bar keeps to one line with short labels. */
+@container (max-width: 560px) {
+  .long {
+    display: none;
+  }
+}
+@container (min-width: 641px) and (max-width: 1120px) {
+  .dock[data-inspector="open"] .long {
+    display: none;
+  }
+}
+.scenarios { margin-block: .5rem; min-width: 0; overflow-wrap: anywhere; }
+.scenarios summary { cursor: pointer; }
+.scenarios form, .scenarios label { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-block: .35rem; }
+.scenarios input, .scenarios select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); max-width: 100%; }

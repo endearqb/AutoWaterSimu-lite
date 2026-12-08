@@ -1,0 +1,2064 @@
+{
+  "schema_version": "aw_project.v1",
+  "project_id": "w_f515a778-e844-4132-82d1-856ef891aec6",
+  "revision": 57,
+  "model_family": "udm",
+  "editor": {
+    "schema_version": "canvas_graph.v1",
+    "graph_id": "graph_d21e9745-0ba7-4408-a5ac-eff56becb99e",
+    "name": "UDM开环BSM1项目",
+    "exported_at": "2026-12-04T07:37:39.286Z",
+    "nodes": [
+      {
+        "id": "feed",
+        "type": "input",
+        "position": {
+          "x": 710,
+          "y": -75
+        },
+        "data": {
+          "label": "进水 feed",
+          "volume": 1,
+          "S_I": 30,
+          "S_S": 69.5,
+          "X_I": 51.2,
+          "X_S": 202.32,
+          "X_BH": 28.17,
+          "X_BA": 0,
+          "X_P": 0,
+          "S_O": 0,
+          "S_NO": 0,
+          "S_NH": 31.56,
+          "S_ND": 6.95,
+          "X_ND": 10.59,
+          "S_ALK": 7
+        }
+      },
+      {
+        "id": "R1",
+        "type": "udm",
+        "position": {
+          "x": 715,
+          "y": 165
+        },
+        "data": {
+          "label": "R1 缺氧池1",
+          "volume": 1000,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "R2",
+        "type": "udm",
+        "position": {
+          "x": 960,
+          "y": 180
+        },
+        "data": {
+          "label": "R2 缺氧池2",
+          "volume": 1000,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "R3",
+        "type": "udm",
+        "position": {
+          "x": 1200,
+          "y": 175
+        },
+        "data": {
+          "label": "R3 好氧池1",
+          "volume": 1333,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "R4",
+        "type": "udm",
+        "position": {
+          "x": 1440,
+          "y": 170
+        },
+        "data": {
+          "label": "R4 好氧池2",
+          "volume": 1333,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "R5",
+        "type": "udm",
+        "position": {
+          "x": 1730,
+          "y": 170
+        },
+        "data": {
+          "label": "R5 好氧池3",
+          "volume": 1333,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L1",
+        "type": "tank",
+        "position": {
+          "x": 2010,
+          "y": -415
+        },
+        "data": {
+          "label": "L1 沉淀层1（上清）",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L2",
+        "type": "tank",
+        "position": {
+          "x": 2035,
+          "y": -235
+        },
+        "data": {
+          "label": "L2 沉淀层2",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L3",
+        "type": "tank",
+        "position": {
+          "x": 2035,
+          "y": -120
+        },
+        "data": {
+          "label": "L3 沉淀层3",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L4",
+        "type": "tank",
+        "position": {
+          "x": 2035,
+          "y": 25
+        },
+        "data": {
+          "label": "L4 沉淀层4",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L5",
+        "type": "tank",
+        "position": {
+          "x": 2004,
+          "y": 172
+        },
+        "data": {
+          "label": "L5 沉淀层5（进料层）",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L6",
+        "type": "tank",
+        "position": {
+          "x": 2035,
+          "y": 325
+        },
+        "data": {
+          "label": "L6 沉淀层6",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L7",
+        "type": "tank",
+        "position": {
+          "x": 2035,
+          "y": 445
+        },
+        "data": {
+          "label": "L7 沉淀层7",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L8",
+        "type": "tank",
+        "position": {
+          "x": 2040,
+          "y": 560
+        },
+        "data": {
+          "label": "L8 沉淀层8",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L9",
+        "type": "tank",
+        "position": {
+          "x": 2035,
+          "y": 685
+        },
+        "data": {
+          "label": "L9 沉淀层9",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "L10",
+        "type": "tank",
+        "position": {
+          "x": 2020,
+          "y": 830
+        },
+        "data": {
+          "label": "L10 沉淀层10（底流）",
+          "volume": 600,
+          "S_I": 30,
+          "S_S": 10,
+          "X_I": 900,
+          "X_S": 100,
+          "X_BH": 2200,
+          "X_BA": 100,
+          "X_P": 300,
+          "S_O": 1,
+          "S_NO": 5,
+          "S_NH": 5,
+          "S_ND": 2,
+          "X_ND": 7,
+          "S_ALK": 6
+        }
+      },
+      {
+        "id": "effluent",
+        "type": "output",
+        "position": {
+          "x": 2300,
+          "y": -410
+        },
+        "data": {
+          "label": "出水 effluent",
+          "volume": 1,
+          "S_I": 0,
+          "S_S": 0,
+          "X_I": 0,
+          "X_S": 0,
+          "X_BH": 0,
+          "X_BA": 0,
+          "X_P": 0,
+          "S_O": 0,
+          "S_NO": 0,
+          "S_NH": 0,
+          "S_ND": 0,
+          "X_ND": 0,
+          "S_ALK": 0
+        }
+      },
+      {
+        "id": "waste",
+        "type": "output",
+        "position": {
+          "x": 2050,
+          "y": 995
+        },
+        "data": {
+          "label": "排泥 waste",
+          "volume": 1,
+          "S_I": 0,
+          "S_S": 0,
+          "X_I": 0,
+          "X_S": 0,
+          "X_BH": 0,
+          "X_BA": 0,
+          "X_P": 0,
+          "S_O": 0,
+          "S_NO": 0,
+          "S_NH": 0,
+          "S_ND": 0,
+          "X_ND": 0,
+          "S_ALK": 0
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "in",
+        "source": "feed",
+        "target": "R1",
+        "data": {
+          "flow_rate": 768.5833333333334,
+          "flow_rule": "inlet"
+        },
+        "sourceHandle": "bottom-aw-auto-1-1",
+        "targetHandle": "top-aw-auto-1-2"
+      },
+      {
+        "id": "bio_1",
+        "source": "R1",
+        "target": "R2",
+        "data": {
+          "flow_rate": 3842.9166666666665,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "right-aw-auto-1-1",
+        "targetHandle": "left-aw-auto-1-1"
+      },
+      {
+        "id": "bio_2",
+        "source": "R2",
+        "target": "R3",
+        "data": {
+          "flow_rate": 3842.9166666666665,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "right-aw-auto-1-1",
+        "targetHandle": "left-aw-auto-1-1"
+      },
+      {
+        "id": "bio_3",
+        "source": "R3",
+        "target": "R4",
+        "data": {
+          "flow_rate": 3842.9166666666665,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "right-aw-auto-1-1",
+        "targetHandle": "left-aw-auto-1-1"
+      },
+      {
+        "id": "bio_4",
+        "source": "R4",
+        "target": "R5",
+        "data": {
+          "flow_rate": 3842.9166666666665,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "right-aw-auto-1-1",
+        "targetHandle": "left-aw-auto-1-1"
+      },
+      {
+        "id": "internal",
+        "source": "R5",
+        "target": "R1",
+        "data": {
+          "flow_rate": 2305.75,
+          "flow_rule": "fixed"
+        },
+        "sourceHandle": "top-aw-auto-1-1",
+        "targetHandle": "top-aw-auto-2-2"
+      },
+      {
+        "id": "clarifier_feed",
+        "source": "R5",
+        "target": "L5",
+        "data": {
+          "flow_rate": 1537.1666666666667,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "right-aw-auto-1-1",
+        "targetHandle": "left-aw-auto-2-2"
+      },
+      {
+        "id": "up_5",
+        "source": "L5",
+        "target": "L4",
+        "data": {
+          "flow_rate": 752.5416666666666,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "top-aw-auto-1-1",
+        "targetHandle": "bottom-aw-auto-1-1"
+      },
+      {
+        "id": "up_4",
+        "source": "L4",
+        "target": "L3",
+        "data": {
+          "flow_rate": 752.5416666666666,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "top-aw-auto-1-1",
+        "targetHandle": "bottom-aw-auto-1-1"
+      },
+      {
+        "id": "up_3",
+        "source": "L3",
+        "target": "L2",
+        "data": {
+          "flow_rate": 752.5416666666666,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "top-aw-auto-1-1",
+        "targetHandle": "bottom-aw-auto-1-1"
+      },
+      {
+        "id": "up_2",
+        "source": "L2",
+        "target": "L1",
+        "data": {
+          "flow_rate": 752.5416666666666,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "top-aw-auto-1-1",
+        "targetHandle": "bottom-aw-auto-1-1"
+      },
+      {
+        "id": "down_5",
+        "source": "L5",
+        "target": "L6",
+        "data": {
+          "flow_rate": 784.625,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "bottom-aw-auto-1-1",
+        "targetHandle": "top-aw-auto-1-1"
+      },
+      {
+        "id": "down_6",
+        "source": "L6",
+        "target": "L7",
+        "data": {
+          "flow_rate": 784.625,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "bottom-aw-auto-1-1",
+        "targetHandle": "top-aw-auto-1-1"
+      },
+      {
+        "id": "down_7",
+        "source": "L7",
+        "target": "L8",
+        "data": {
+          "flow_rate": 784.625,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "bottom-aw-auto-1-1",
+        "targetHandle": "top-aw-auto-1-1"
+      },
+      {
+        "id": "down_8",
+        "source": "L8",
+        "target": "L9",
+        "data": {
+          "flow_rate": 784.625,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "bottom-aw-auto-1-1",
+        "targetHandle": "top-aw-auto-1-1"
+      },
+      {
+        "id": "down_9",
+        "source": "L9",
+        "target": "L10",
+        "data": {
+          "flow_rate": 784.625,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "bottom-aw-auto-1-1",
+        "targetHandle": "top-aw-auto-1-1"
+      },
+      {
+        "id": "discharge",
+        "source": "L1",
+        "target": "effluent",
+        "data": {
+          "flow_rate": 752.5416666666666,
+          "flow_rule": "balance"
+        },
+        "sourceHandle": "right-aw-auto-1-2",
+        "targetHandle": "left-aw-auto-1-1"
+      },
+      {
+        "id": "RAS",
+        "source": "L10",
+        "target": "R1",
+        "data": {
+          "flow_rate": 768.5833333333334,
+          "flow_rule": "fixed"
+        },
+        "sourceHandle": "left-aw-auto-1-2",
+        "targetHandle": "bottom-aw-auto-1-1"
+      },
+      {
+        "id": "WAS",
+        "source": "L10",
+        "target": "waste",
+        "data": {
+          "flow_rate": 16.041666666666668,
+          "flow_rule": "fixed"
+        },
+        "sourceHandle": "bottom-aw-auto-1-1",
+        "targetHandle": "top-aw-auto-1-1"
+      },
+      {
+        "id": "settle_1",
+        "source": "L1",
+        "target": "L2",
+        "data": {
+          "kind": "transfer",
+          "group": "settling",
+          "parameters": {
+            "above_feed": 1
+          }
+        }
+      },
+      {
+        "id": "settle_2",
+        "source": "L2",
+        "target": "L3",
+        "data": {
+          "kind": "transfer",
+          "group": "settling",
+          "parameters": {
+            "above_feed": 1
+          }
+        }
+      },
+      {
+        "id": "settle_3",
+        "source": "L3",
+        "target": "L4",
+        "data": {
+          "kind": "transfer",
+          "group": "settling",
+          "parameters": {
+            "above_feed": 1
+          }
+        }
+      },
+      {
+        "id": "settle_4",
+        "source": "L4",
+        "target": "L5",
+        "data": {
+          "kind": "transfer",
+          "group": "settling",
+          "parameters": {
+            "above_feed": 1
+          }
+        }
+      },
+      {
+        "id": "settle_5",
+        "source": "L5",
+        "target": "L6",
+        "data": {
+          "kind": "transfer",
+          "group": "settling",
+          "parameters": {
+            "above_feed": 0
+          }
+        }
+      },
+      {
+        "id": "settle_6",
+        "source": "L6",
+        "target": "L7",
+        "data": {
+          "kind": "transfer",
+          "group": "settling",
+          "parameters": {
+            "above_feed": 0
+          }
+        }
+      },
+      {
+        "id": "settle_7",
+        "source": "L7",
+        "target": "L8",
+        "data": {
+          "kind": "transfer",
+          "group": "settling",
+          "parameters": {
+            "above_feed": 0
+          }
+        }
+      },
+      {
+        "id": "settle_8",
+        "source": "L8",
+        "target": "L9",
+        "data": {
+          "kind": "transfer",
+          "group": "settling",
+          "parameters": {
+            "above_feed": 0
+          }
+        }
+      },
+      {
+        "id": "settle_9",
+        "source": "L9",
+        "target": "L10",
+        "data": {
+          "kind": "transfer",
+          "group": "settling",
+          "parameters": {
+            "above_feed": 0
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "authoring_mode": "blank",
+      "component_schema": {
+        "components": [
+          "S_I",
+          "S_S",
+          "X_I",
+          "X_S",
+          "X_BH",
+          "X_BA",
+          "X_P",
+          "S_O",
+          "S_NO",
+          "S_NH",
+          "S_ND",
+          "X_ND",
+          "S_ALK"
+        ],
+        "unit": "mg/L"
+      },
+      "customParameters": [
+        {
+          "name": "S_I",
+          "label": "S_I",
+          "basis": "COD",
+          "unit": "mg COD/L"
+        },
+        {
+          "name": "S_S",
+          "label": "S_S",
+          "basis": "COD",
+          "unit": "mg COD/L"
+        },
+        {
+          "name": "X_I",
+          "label": "X_I",
+          "basis": "COD",
+          "unit": "mg COD/L"
+        },
+        {
+          "name": "X_S",
+          "label": "X_S",
+          "basis": "COD",
+          "unit": "mg COD/L"
+        },
+        {
+          "name": "X_BH",
+          "label": "X_BH",
+          "basis": "COD",
+          "unit": "mg COD/L"
+        },
+        {
+          "name": "X_BA",
+          "label": "X_BA",
+          "basis": "COD",
+          "unit": "mg COD/L"
+        },
+        {
+          "name": "X_P",
+          "label": "X_P",
+          "basis": "COD",
+          "unit": "mg COD/L"
+        },
+        {
+          "name": "S_O",
+          "label": "S_O",
+          "basis": "O₂",
+          "unit": "mg O₂/L"
+        },
+        {
+          "name": "S_NO",
+          "label": "S_NO",
+          "basis": "N",
+          "unit": "mg N/L"
+        },
+        {
+          "name": "S_NH",
+          "label": "S_NH",
+          "basis": "N",
+          "unit": "mg N/L"
+        },
+        {
+          "name": "S_ND",
+          "label": "S_ND",
+          "basis": "N",
+          "unit": "mg N/L"
+        },
+        {
+          "name": "X_ND",
+          "label": "X_ND",
+          "basis": "N",
+          "unit": "mg N/L"
+        },
+        {
+          "name": "S_ALK",
+          "label": "S_ALK",
+          "basis": "HCO₃⁻",
+          "unit": "mol HCO₃⁻/m³"
+        }
+      ],
+      "calculationParameters": {
+        "hours": 2400,
+        "solver_method": "bdf_sparse",
+        "steps_per_hour": 1,
+        "tolerance": 1e-8
+      },
+      "transfer_groups": {
+        "settling": {
+          "bindings": {
+            "Xd": {
+              "at": "target",
+              "weights": {
+                "X_BA": 0.75,
+                "X_BH": 0.75,
+                "X_I": 0.75,
+                "X_P": 0.75,
+                "X_S": 0.75
+              }
+            },
+            "Xin": {
+              "at": "R5",
+              "weights": {
+                "X_BA": 0.75,
+                "X_BH": 0.75,
+                "X_I": 0.75,
+                "X_P": 0.75,
+                "X_S": 0.75
+              }
+            },
+            "Xu": {
+              "at": "source",
+              "weights": {
+                "X_BA": 0.75,
+                "X_BH": 0.75,
+                "X_I": 0.75,
+                "X_P": 0.75,
+                "X_S": 0.75
+              }
+            },
+            "X_BA": {
+              "at": "source",
+              "weights": {
+                "X_BA": 1
+              }
+            },
+            "X_BH": {
+              "at": "source",
+              "weights": {
+                "X_BH": 1
+              }
+            },
+            "X_I": {
+              "at": "source",
+              "weights": {
+                "X_I": 1
+              }
+            },
+            "X_ND": {
+              "at": "source",
+              "weights": {
+                "X_ND": 1
+              }
+            },
+            "X_P": {
+              "at": "source",
+              "weights": {
+                "X_P": 1
+              }
+            },
+            "X_S": {
+              "at": "source",
+              "weights": {
+                "X_S": 1
+              }
+            }
+          },
+          "definitions": [
+            {
+              "expr": "max(Xu-fns*Xin,0)",
+              "name": "u"
+            },
+            {
+              "expr": "max(Xd-fns*Xin,0)",
+              "name": "d"
+            },
+            {
+              "expr": "Xu*clip(v0*(exp(-rh*u)-exp(-rp*u)),0,vmax)",
+              "name": "Ju"
+            },
+            {
+              "expr": "Xd*clip(v0*(exp(-rh*d)-exp(-rp*d)),0,vmax)",
+              "name": "Jd"
+            },
+            {
+              "expr": "area*where(above_feed*(Xd<=xt),Ju,min(Ju,Jd))",
+              "name": "F"
+            }
+          ],
+          "edge_parameters": [
+            "above_feed"
+          ],
+          "flux_g_h": {
+            "X_BA": "F*X_BA/max(Xu,1e-30)",
+            "X_BH": "F*X_BH/max(Xu,1e-30)",
+            "X_I": "F*X_I/max(Xu,1e-30)",
+            "X_ND": "F*X_ND/max(Xu,1e-30)",
+            "X_P": "F*X_P/max(Xu,1e-30)",
+            "X_S": "F*X_S/max(Xu,1e-30)"
+          },
+          "parameters": {
+            "area": 1500,
+            "fns": 0.00228,
+            "rh": 0.000576,
+            "rp": 0.00286,
+            "v0": 19.75,
+            "vmax": 10.416666666666666,
+            "xt": 3000
+          }
+        }
+      }
+    },
+    "ui_state": {
+      "layout_hints": {
+        "R1": null,
+        "feed": null,
+        "L6": null,
+        "L7": null,
+        "L8": null,
+        "L9": null,
+        "L10": null,
+        "waste": null,
+        "L4": null,
+        "L3": null,
+        "L2": null,
+        "L1": null,
+        "effluent": null,
+        "R5": null,
+        "R4": null,
+        "R3": null,
+        "R2": null
+      }
+    }
+  },
+  "udm_workspace": {
+    "schema_version": "aw_udm_workspace.v1",
+    "versions": [
+      {
+        "model_id": "8e659584-dbf0-4296-be9c-205fc9313bdb",
+        "version": 1,
+        "hash": "sha256:1555c9ece7c6a8f175de4d0c6aa28d5dbc0f96c179f558ed4b5e80e2e7e96f6b",
+        "definition": {
+          "name": "ASM1 · 开环曝气",
+          "conserve_mass": false,
+          "description": "https://iwa-mia.org/wp-content/uploads/2019/04/BSM_TG_Tech_Report_no_1_BSM1_General_Description.pdf",
+          "components": [
+            {
+              "name": "S_I",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "S_S",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_I",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_S",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_BH",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_BA",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_P",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "S_O",
+              "unit": "mg O₂/L",
+              "basis": "O₂"
+            },
+            {
+              "name": "S_NO",
+              "unit": "mg N/L",
+              "basis": "N"
+            },
+            {
+              "name": "S_NH",
+              "unit": "mg N/L",
+              "basis": "N"
+            },
+            {
+              "name": "S_ND",
+              "unit": "mg N/L",
+              "basis": "N"
+            },
+            {
+              "name": "X_ND",
+              "unit": "mg N/L",
+              "basis": "N"
+            },
+            {
+              "name": "S_ALK",
+              "unit": "mol HCO₃⁻/m³",
+              "basis": "HCO₃⁻"
+            }
+          ],
+          "parameters": [
+            {
+              "name": "muH",
+              "default_value": 4,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ks",
+              "default_value": 10,
+              "unit": "g COD/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kOH",
+              "default_value": 0.2,
+              "unit": "g O2/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kNO",
+              "default_value": 0.5,
+              "unit": "g N/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "bH",
+              "default_value": 0.3,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "etaG",
+              "default_value": 0.8,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "etaH",
+              "default_value": 0.8,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kh",
+              "default_value": 3,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kx",
+              "default_value": 0.1,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "muA",
+              "default_value": 0.5,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kNH",
+              "default_value": 1,
+              "unit": "g N/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "bA",
+              "default_value": 0.05,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kOA",
+              "default_value": 0.4,
+              "unit": "g O2/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ka",
+              "default_value": 0.05,
+              "unit": "m3/(g COD*d)",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ya",
+              "default_value": 0.24,
+              "unit": "g COD/g N",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "yh",
+              "default_value": 0.67,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "fp",
+              "default_value": 0.08,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ixb",
+              "default_value": 0.08,
+              "unit": "g N/g COD",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ixp",
+              "default_value": 0.06,
+              "unit": "g N/g COD",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "satO",
+              "default_value": 8,
+              "unit": "g O2/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kla_h",
+              "default_value": 0,
+              "unit": "1/h",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "o_per_cod",
+              "unit": "g O2/g COD",
+              "default_value": 1,
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "o_per_no3",
+              "unit": "g O2/g N",
+              "default_value": 2.86,
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "o_per_n",
+              "unit": "g O2/g N",
+              "default_value": 4.57,
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "alk_per_n",
+              "unit": "mol HCO3-/g N",
+              "default_value": 0.07142857142857142,
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "min_cod",
+              "unit": "g COD/m3",
+              "default_value": 1e-12,
+              "source": "IWA BSM1 · ASM1"
+            }
+          ],
+          "processes": [
+            {
+              "name": "异养好氧生长",
+              "rate_expr": "muH*sub*ox*X_BH",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "S_S": "-1/yh",
+                "X_BH": "1",
+                "S_O": "(1-1/yh)*o_per_cod",
+                "S_NH": "-ixb",
+                "S_ALK": "-ixb*alk_per_n"
+              }
+            },
+            {
+              "name": "异养缺氧生长",
+              "rate_expr": "muH*sub*anox*etaG*X_BH",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "S_S": "-1/yh",
+                "X_BH": "1",
+                "S_NO": "-(1-yh)*o_per_cod/(o_per_no3*yh)",
+                "S_NH": "-ixb",
+                "S_ALK": "((1-yh)*o_per_cod/(o_per_no3*yh)-ixb)*alk_per_n"
+              }
+            },
+            {
+              "name": "自养好氧生长",
+              "rate_expr": "muA*S_NH/(kNH+S_NH)*S_O/(kOA+S_O)*X_BA",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "X_BA": "1",
+                "S_O": "o_per_cod-o_per_n/ya",
+                "S_NO": "1/ya",
+                "S_NH": "-ixb-1/ya",
+                "S_ALK": "-(ixb+2/ya)*alk_per_n"
+              }
+            },
+            {
+              "name": "异养衰减",
+              "rate_expr": "bH*X_BH",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "X_BH": "-1",
+                "X_S": "1-fp",
+                "X_P": "fp",
+                "X_ND": "ixb-fp*ixp"
+              }
+            },
+            {
+              "name": "自养衰减",
+              "rate_expr": "bA*X_BA",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "X_BA": "-1",
+                "X_S": "1-fp",
+                "X_P": "fp",
+                "X_ND": "ixb-fp*ixp"
+              }
+            },
+            {
+              "name": "氨化",
+              "rate_expr": "ka*S_ND*X_BH",
+              "rate_unit": "g N/(m3*h)",
+              "stoich_expr": {
+                "S_ND": "-1",
+                "S_NH": "1",
+                "S_ALK": "alk_per_n"
+              }
+            },
+            {
+              "name": "颗粒有机物水解",
+              "rate_expr": "hyd*X_S",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "X_S": "-1",
+                "S_S": "1"
+              }
+            },
+            {
+              "name": "颗粒有机氮水解",
+              "rate_expr": "hyd*X_ND",
+              "rate_unit": "g N/(m3*h)",
+              "stoich_expr": {
+                "X_ND": "-1",
+                "S_ND": "1"
+              }
+            },
+            {
+              "name": "氧传质",
+              "rate_expr": "kla_h*(satO-S_O)",
+              "rate_unit": "g O2/(m3*h)",
+              "stoich_expr": {
+                "S_O": "1"
+              }
+            }
+          ],
+          "schema_version": "udm_draft.v2",
+          "time_conversion": "compile_to_hours",
+          "definitions": [
+            {
+              "name": "sub",
+              "expr": "S_S/(ks+S_S)",
+              "unit": "1"
+            },
+            {
+              "name": "ox",
+              "expr": "S_O/(kOH+S_O)",
+              "unit": "1"
+            },
+            {
+              "name": "anox",
+              "expr": "kOH/(kOH+S_O)*S_NO/(kNO+S_NO)",
+              "unit": "1"
+            },
+            {
+              "name": "hyd",
+              "expr": "kh*X_BH*(ox+etaH*anox)/max(kx*X_BH+X_S,min_cod)",
+              "unit": "1/h"
+            }
+          ]
+        }
+      },
+      {
+        "model_id": "8e659584-dbf0-4296-be9c-205fc9313bdb",
+        "version": 2,
+        "hash": "sha256:48038638ed9b453f4ab75aeb3af292f4f6716d2f221da0aa4697ded8cf744777",
+        "definition": {
+          "name": "ASM1 · 开环曝气",
+          "conserve_mass": false,
+          "description": "https://iwa-mia.org/wp-content/uploads/2019/04/BSM_TG_Tech_Report_no_1_BSM1_General_Description.pdf",
+          "components": [
+            {
+              "name": "S_I",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "S_S",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_I",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_S",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_BH",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_BA",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "X_P",
+              "unit": "mg COD/L",
+              "basis": "COD"
+            },
+            {
+              "name": "S_O",
+              "unit": "mg O₂/L",
+              "basis": "O₂"
+            },
+            {
+              "name": "S_NO",
+              "unit": "mg N/L",
+              "basis": "N"
+            },
+            {
+              "name": "S_NH",
+              "unit": "mg N/L",
+              "basis": "N"
+            },
+            {
+              "name": "S_ND",
+              "unit": "mg N/L",
+              "basis": "N"
+            },
+            {
+              "name": "X_ND",
+              "unit": "mg N/L",
+              "basis": "N"
+            },
+            {
+              "name": "S_ALK",
+              "unit": "mol HCO₃⁻/m³",
+              "basis": "HCO₃⁻"
+            }
+          ],
+          "parameters": [
+            {
+              "name": "muH",
+              "default_value": 4,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ks",
+              "default_value": 10,
+              "unit": "g COD/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kOH",
+              "default_value": 0.2,
+              "unit": "g O2/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kNO",
+              "default_value": 0.5,
+              "unit": "g N/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "bH",
+              "default_value": 0.3,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "etaG",
+              "default_value": 0.8,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "etaH",
+              "default_value": 0.8,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kh",
+              "default_value": 3,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kx",
+              "default_value": 0.1,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "muA",
+              "default_value": 0.5,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kNH",
+              "default_value": 1,
+              "unit": "g N/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "bA",
+              "default_value": 0.05,
+              "unit": "1/d",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kOA",
+              "default_value": 0.4,
+              "unit": "g O2/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ka",
+              "default_value": 0.05,
+              "unit": "m3/(g COD*d)",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ya",
+              "default_value": 0.24,
+              "unit": "g COD/g N",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "yh",
+              "default_value": 0.67,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "fp",
+              "default_value": 0.08,
+              "unit": "1",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ixb",
+              "default_value": 0.08,
+              "unit": "g N/g COD",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "ixp",
+              "default_value": 0.06,
+              "unit": "g N/g COD",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "satO",
+              "default_value": 8,
+              "unit": "g O2/m3",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "kla_h",
+              "default_value": 0,
+              "unit": "1/h",
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "o_per_cod",
+              "unit": "g O2/g COD",
+              "default_value": 1,
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "o_per_no3",
+              "unit": "g O2/g N",
+              "default_value": 2.86,
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "o_per_n",
+              "unit": "g O2/g N",
+              "default_value": 4.57,
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "alk_per_n",
+              "unit": "mol HCO3-/g N",
+              "default_value": 0.07142857142857142,
+              "source": "IWA BSM1 · ASM1"
+            },
+            {
+              "name": "min_cod",
+              "unit": "g COD/m3",
+              "default_value": 1e-12,
+              "source": "IWA BSM1 · ASM1"
+            }
+          ],
+          "processes": [
+            {
+              "name": "异养好氧生长",
+              "rate_expr": "muH*sub*ox*X_BH",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "S_S": "-1/yh",
+                "X_BH": "1",
+                "S_O": "(1-1/yh)*o_per_cod",
+                "S_NH": "-ixb",
+                "S_ALK": "-ixb*alk_per_n"
+              }
+            },
+            {
+              "name": "异养缺氧生长",
+              "rate_expr": "muH*sub*anox*etaG*X_BH",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "S_S": "-1/yh",
+                "X_BH": "1",
+                "S_NO": "-(1-yh)*o_per_cod/(o_per_no3*yh)",
+                "S_NH": "-ixb",
+                "S_ALK": "((1-yh)*o_per_cod/(o_per_no3*yh)-ixb)*alk_per_n"
+              }
+            },
+            {
+              "name": "自养好氧生长",
+              "rate_expr": "muA*S_NH/(kNH+S_NH)*S_O/(kOA+S_O)*X_BA",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "X_BA": "1",
+                "S_O": "o_per_cod-o_per_n/ya",
+                "S_NO": "1/ya",
+                "S_NH": "-ixb-1/ya",
+                "S_ALK": "-(ixb+2/ya)*alk_per_n"
+              }
+            },
+            {
+              "name": "异养衰减",
+              "rate_expr": "bH*X_BH",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "X_BH": "-1",
+                "X_S": "1-fp",
+                "X_P": "fp",
+                "X_ND": "ixb-fp*ixp"
+              }
+            },
+            {
+              "name": "自养衰减",
+              "rate_expr": "bA*X_BA",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "X_BA": "-1",
+                "X_S": "1-fp",
+                "X_P": "fp",
+                "X_ND": "ixb-fp*ixp"
+              }
+            },
+            {
+              "name": "氨化",
+              "rate_expr": "ka*S_ND*X_BH",
+              "rate_unit": "g N/(m3*h)",
+              "stoich_expr": {
+                "S_ND": "-1",
+                "S_NH": "1",
+                "S_ALK": "alk_per_n"
+              }
+            },
+            {
+              "name": "颗粒有机物水解",
+              "rate_expr": "hyd*X_S",
+              "rate_unit": "g COD/(m3*h)",
+              "stoich_expr": {
+                "X_S": "-1",
+                "S_S": "1"
+              }
+            },
+            {
+              "name": "颗粒有机氮水解",
+              "rate_expr": "hyd*X_ND",
+              "rate_unit": "g N/(m3*h)",
+              "stoich_expr": {
+                "X_ND": "-1",
+                "S_ND": "1"
+              }
+            },
+            {
+              "name": "氧传质",
+              "rate_expr": "0.5*kla_h*(satO-S_O)",
+              "rate_unit": "g O2/(m3*h)",
+              "stoich_expr": {
+                "S_O": "1"
+              }
+            }
+          ],
+          "schema_version": "udm_draft.v2",
+          "time_conversion": "compile_to_hours",
+          "definitions": [
+            {
+              "name": "sub",
+              "expr": "S_S/(ks+S_S)",
+              "unit": "1"
+            },
+            {
+              "name": "ox",
+              "expr": "S_O/(kOH+S_O)",
+              "unit": "1"
+            },
+            {
+              "name": "anox",
+              "expr": "kOH/(kOH+S_O)*S_NO/(kNO+S_NO)",
+              "unit": "1"
+            },
+            {
+              "name": "hyd",
+              "expr": "kh*X_BH*(ox+etaH*anox)/max(kx*X_BH+X_S,min_cod)",
+              "unit": "1/h"
+            }
+          ]
+        }
+      }
+    ],
+    "bindings": {
+      "R1": {
+        "model_id": "8e659584-dbf0-4296-be9c-205fc9313bdb",
+        "version": 1,
+        "hash": "sha256:1555c9ece7c6a8f175de4d0c6aa28d5dbc0f96c179f558ed4b5e80e2e7e96f6b",
+        "variable_bindings": [
+          {
+            "local_var": "S_I",
+            "canonical_var": "S_I"
+          },
+          {
+            "local_var": "S_S",
+            "canonical_var": "S_S"
+          },
+          {
+            "local_var": "X_I",
+            "canonical_var": "X_I"
+          },
+          {
+            "local_var": "X_S",
+            "canonical_var": "X_S"
+          },
+          {
+            "local_var": "X_BH",
+            "canonical_var": "X_BH"
+          },
+          {
+            "local_var": "X_BA",
+            "canonical_var": "X_BA"
+          },
+          {
+            "local_var": "X_P",
+            "canonical_var": "X_P"
+          },
+          {
+            "local_var": "S_O",
+            "canonical_var": "S_O"
+          },
+          {
+            "local_var": "S_NO",
+            "canonical_var": "S_NO"
+          },
+          {
+            "local_var": "S_NH",
+            "canonical_var": "S_NH"
+          },
+          {
+            "local_var": "S_ND",
+            "canonical_var": "S_ND"
+          },
+          {
+            "local_var": "X_ND",
+            "canonical_var": "X_ND"
+          },
+          {
+            "local_var": "S_ALK",
+            "canonical_var": "S_ALK"
+          }
+        ],
+        "parameter_overrides": {
+          "kla_h": 0
+        },
+        "applied_digest": "sha256:2dd67f8e12dbfbc708dc38712c76c40699ebac258281b830bc748926a112c789"
+      },
+      "R2": {
+        "model_id": "8e659584-dbf0-4296-be9c-205fc9313bdb",
+        "version": 1,
+        "hash": "sha256:1555c9ece7c6a8f175de4d0c6aa28d5dbc0f96c179f558ed4b5e80e2e7e96f6b",
+        "variable_bindings": [
+          {
+            "local_var": "S_I",
+            "canonical_var": "S_I"
+          },
+          {
+            "local_var": "S_S",
+            "canonical_var": "S_S"
+          },
+          {
+            "local_var": "X_I",
+            "canonical_var": "X_I"
+          },
+          {
+            "local_var": "X_S",
+            "canonical_var": "X_S"
+          },
+          {
+            "local_var": "X_BH",
+            "canonical_var": "X_BH"
+          },
+          {
+            "local_var": "X_BA",
+            "canonical_var": "X_BA"
+          },
+          {
+            "local_var": "X_P",
+            "canonical_var": "X_P"
+          },
+          {
+            "local_var": "S_O",
+            "canonical_var": "S_O"
+          },
+          {
+            "local_var": "S_NO",
+            "canonical_var": "S_NO"
+          },
+          {
+            "local_var": "S_NH",
+            "canonical_var": "S_NH"
+          },
+          {
+            "local_var": "S_ND",
+            "canonical_var": "S_ND"
+          },
+          {
+            "local_var": "X_ND",
+            "canonical_var": "X_ND"
+          },
+          {
+            "local_var": "S_ALK",
+            "canonical_var": "S_ALK"
+          }
+        ],
+        "parameter_overrides": {
+          "kla_h": 0
+        },
+        "applied_digest": "sha256:7fef0e730b914fa9a9513fb29dfe873e6d4fe4ec2b1a76f5281fda31b3e8ccaa"
+      },
+      "R3": {
+        "model_id": "8e659584-dbf0-4296-be9c-205fc9313bdb",
+        "version": 1,
+        "hash": "sha256:1555c9ece7c6a8f175de4d0c6aa28d5dbc0f96c179f558ed4b5e80e2e7e96f6b",
+        "variable_bindings": [
+          {
+            "local_var": "S_I",
+            "canonical_var": "S_I"
+          },
+          {
+            "local_var": "S_S",
+            "canonical_var": "S_S"
+          },
+          {
+            "local_var": "X_I",
+            "canonical_var": "X_I"
+          },
+          {
+            "local_var": "X_S",
+            "canonical_var": "X_S"
+          },
+          {
+            "local_var": "X_BH",
+            "canonical_var": "X_BH"
+          },
+          {
+            "local_var": "X_BA",
+            "canonical_var": "X_BA"
+          },
+          {
+            "local_var": "X_P",
+            "canonical_var": "X_P"
+          },
+          {
+            "local_var": "S_O",
+            "canonical_var": "S_O"
+          },
+          {
+            "local_var": "S_NO",
+            "canonical_var": "S_NO"
+          },
+          {
+            "local_var": "S_NH",
+            "canonical_var": "S_NH"
+          },
+          {
+            "local_var": "S_ND",
+            "canonical_var": "S_ND"
+          },
+          {
+            "local_var": "X_ND",
+            "canonical_var": "X_ND"
+          },
+          {
+            "local_var": "S_ALK",
+            "canonical_var": "S_ALK"
+          }
+        ],
+        "parameter_overrides": {
+          "kla_h": 10
+        },
+        "applied_digest": "sha256:b32303fcc0133673612edd3df62f07e5a09e0772c6c69ef721238091d895e423"
+      },
+      "R4": {
+        "model_id": "8e659584-dbf0-4296-be9c-205fc9313bdb",
+        "version": 1,
+        "hash": "sha256:1555c9ece7c6a8f175de4d0c6aa28d5dbc0f96c179f558ed4b5e80e2e7e96f6b",
+        "variable_bindings": [
+          {
+            "local_var": "S_I",
+            "canonical_var": "S_I"
+          },
+          {
+            "local_var": "S_S",
+            "canonical_var": "S_S"
+          },
+          {
+            "local_var": "X_I",
+            "canonical_var": "X_I"
+          },
+          {
+            "local_var": "X_S",
+            "canonical_var": "X_S"
+          },
+          {
+            "local_var": "X_BH",
+            "canonical_var": "X_BH"
+          },
+          {
+            "local_var": "X_BA",
+            "canonical_var": "X_BA"
+          },
+          {
+            "local_var": "X_P",
+            "canonical_var": "X_P"
+          },
+          {
+            "local_var": "S_O",
+            "canonical_var": "S_O"
+          },
+          {
+            "local_var": "S_NO",
+            "canonical_var": "S_NO"
+          },
+          {
+            "local_var": "S_NH",
+            "canonical_var": "S_NH"
+          },
+          {
+            "local_var": "S_ND",
+            "canonical_var": "S_ND"
+          },
+          {
+            "local_var": "X_ND",
+            "canonical_var": "X_ND"
+          },
+          {
+            "local_var": "S_ALK",
+            "canonical_var": "S_ALK"
+          }
+        ],
+        "parameter_overrides": {
+          "kla_h": 10
+        },
+        "applied_digest": "sha256:048fb240656359816703ebf4a258d6a5e4150fbc9343f15df06079cafa6c8fc8"
+      },
+      "R5": {
+        "model_id": "8e659584-dbf0-4296-be9c-205fc9313bdb",
+        "version": 1,
+        "hash": "sha256:1555c9ece7c6a8f175de4d0c6aa28d5dbc0f96c179f558ed4b5e80e2e7e96f6b",
+        "variable_bindings": [
+          {
+            "local_var": "S_I",
+            "canonical_var": "S_I"
+          },
+          {
+            "local_var": "S_S",
+            "canonical_var": "S_S"
+          },
+          {
+            "local_var": "X_I",
+            "canonical_var": "X_I"
+          },
+          {
+            "local_var": "X_S",
+            "canonical_var": "X_S"
+          },
+          {
+            "local_var": "X_BH",
+            "canonical_var": "X_BH"
+          },
+          {
+            "local_var": "X_BA",
+            "canonical_var": "X_BA"
+          },
+          {
+            "local_var": "X_P",
+            "canonical_var": "X_P"
+          },
+          {
+            "local_var": "S_O",
+            "canonical_var": "S_O"
+          },
+          {
+            "local_var": "S_NO",
+            "canonical_var": "S_NO"
+          },
+          {
+            "local_var": "S_NH",
+            "canonical_var": "S_NH"
+          },
+          {
+            "local_var": "S_ND",
+            "canonical_var": "S_ND"
+          },
+          {
+            "local_var": "X_ND",
+            "canonical_var": "X_ND"
+          },
+          {
+            "local_var": "S_ALK",
+            "canonical_var": "S_ALK"
+          }
+        ],
+        "parameter_overrides": {
+          "kla_h": 3.5
+        },
+        "applied_digest": "sha256:cc9c25c3c188ee827f356820635e1018bd2128d77d5d09f30371225e2b1245d5"
+      }
+    },
+    "receipt": {
+      "digest": "sha256:cc9c25c3c188ee827f356820635e1018bd2128d77d5d09f30371225e2b1245d5",
+      "base_revision": 13,
+      "draft_revision": 3,
+      "node_id": "R5"
+    }
+  },
+  "compute_revision": 17
+}

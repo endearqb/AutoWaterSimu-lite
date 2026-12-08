@@ -1,0 +1,160 @@
+{
+  "schema_version": "canvas_graph.v1",
+  "graph_id": "pg_udm_series",
+  "name": "UDM 双池 · S → I → P",
+  "nodes": [
+    {
+      "id": "feed",
+      "type": "input",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "进水",
+        "volume": 1.0,
+        "A": 12,
+        "B": 0,
+        "C": 0
+      }
+    },
+    {
+      "id": "R1",
+      "type": "udm",
+      "position": {
+        "x": 240,
+        "y": 0
+      },
+      "data": {
+        "label": "R1",
+        "volume": 10.0,
+        "A": 6,
+        "B": 3,
+        "C": 1
+      }
+    },
+    {
+      "id": "R2",
+      "type": "udm",
+      "position": {
+        "x": 480,
+        "y": 0
+      },
+      "data": {
+        "label": "R2",
+        "volume": 10.0,
+        "A": 1,
+        "B": 2,
+        "C": 4
+      }
+    },
+    {
+      "id": "out",
+      "type": "output",
+      "position": {
+        "x": 720,
+        "y": 0
+      },
+      "data": {
+        "label": "排口",
+        "volume": 1.0,
+        "A": 0,
+        "B": 0,
+        "C": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "source": "feed",
+      "target": "R1",
+      "data": {
+        "flow_rate": 2,
+        "concentration_transform": {
+          "A": {
+            "a": 1,
+            "b": 0
+          },
+          "B": {
+            "a": 1,
+            "b": 0
+          },
+          "C": {
+            "a": 1,
+            "b": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "e1",
+      "source": "R1",
+      "target": "R2",
+      "data": {
+        "flow_rate": 2,
+        "concentration_transform": {
+          "A": {
+            "a": 1,
+            "b": 0
+          },
+          "B": {
+            "a": 1,
+            "b": 0
+          },
+          "C": {
+            "a": 1,
+            "b": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "e2",
+      "source": "R2",
+      "target": "out",
+      "data": {
+        "flow_rate": 2,
+        "concentration_transform": {
+          "A": {
+            "a": 1,
+            "b": 0
+          },
+          "B": {
+            "a": 1,
+            "b": 0
+          },
+          "C": {
+            "a": 1,
+            "b": 0
+          }
+        }
+      }
+    }
+  ],
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 1
+  },
+  "ui_state": {},
+  "exported_at": "2026-05-25T00:00:00Z",
+  "metadata": {
+    "component_schema": {
+      "component_schema_id": "abc.v1",
+      "components": [
+        "A",
+        "B",
+        "C"
+      ],
+      "unit": "mg/L"
+    },
+    "calculationParameters": {
+      "hours": 4,
+      "steps_per_hour": 12,
+      "solver_method": "scipy_solver",
+      "tolerance": 1e-10
+    },
+    "template_source": "udm_series"
+  }
+}

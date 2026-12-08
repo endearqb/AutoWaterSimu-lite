@@ -1,0 +1,103 @@
+/* Beside the canvas on wide layouts (below the top-right nav pill); a bottom sheet once narrow. */
+.inspector {
+  position: absolute;
+  top: 60px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  width: min(340px, 45%);
+  overflow: hidden;
+  /* Appear after a double-click interval so the second click still reaches the node. */
+  animation: appear 140ms ease-out 300ms backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inspector {
+    animation-duration: 1ms;
+  }
+}
+
+@container (max-width: 640px) {
+  .inspector {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 50%;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 12px 8px 14px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2, GrayText);
+}
+
+.title {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.title strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.title small {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+}
+
+:global(.aw-workspace) .inspector button.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  cursor: pointer;
+}
+
+:global(.aw-workspace) .inspector button.close:hover {
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+}
+
+.close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.body {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  overflow: auto;
+}

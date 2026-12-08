@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hydraulics.v1.json",
+  "type": "object",
+  "properties": {
+    "inlets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "flow_rate": {
+            "type": "number",
+            "minimum": 0
+          },
+          "forcing": {
+            "type": "object",
+            "properties": {
+              "times_h": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minItems": 2,
+                "maxItems": 20001
+              },
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 2,
+                "maxItems": 17,
+                "uniqueItems": true
+              },
+              "units": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 2,
+                "maxItems": 17
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "minItems": 2,
+                  "maxItems": 17
+                },
+                "minItems": 2,
+                "maxItems": 20001
+              },
+              "interpolation": {
+                "const": "linear"
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "mapping": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "column": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "column",
+                        "unit"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 3,
+                    "maxItems": 18
+                  },
+                  "interval_h": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "name",
+                  "sha256",
+                  "mapping"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "times_h",
+              "columns",
+              "units",
+              "values",
+              "interpolation",
+              "source"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "node_id",
+          "flow_rate"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 128
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "edge_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "rule": {
+            "enum": [
+              "fixed",
+              "inlet",
+              "balance"
+            ]
+          },
+          "offset": {
+            "type": "number"
+          },
+          "coefficients": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 128
+          }
+        },
+        "required": [
+          "edge_id",
+          "rule",
+          "offset",
+          "coefficients"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 256
+    }
+  },
+  "required": [
+    "inlets",
+    "edges"
+  ],
+  "additionalProperties": false
+}

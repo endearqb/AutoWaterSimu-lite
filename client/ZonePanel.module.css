@@ -1,0 +1,74 @@
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+}
+
+.swatches {
+  display: flex;
+  gap: 6px;
+}
+
+/* The workspace prefix outranks the generic button rules that remain in panel.css. */
+:global(.aw-workspace) button.swatch {
+  --zone: var(--dsw-alias-label-tertiary, GrayText);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--dsw-alias-bg-layer-1, Canvas);
+  border-radius: 50%;
+  background: var(--zone);
+  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2, GrayText);
+  cursor: pointer;
+}
+:global(.aw-workspace) button.swatch[data-color="blue"] { --zone: var(--dsw-alias-state-business-primary, LinkText); }
+:global(.aw-workspace) button.swatch[data-color="green"] { --zone: var(--dsw-alias-state-success-primary, green); }
+:global(.aw-workspace) button.swatch[data-color="amber"] { --zone: var(--dsw-alias-state-warn-primary, orange); }
+:global(.aw-workspace) button.swatch[data-color="violet"] { --zone: var(--dsw-alias-state-done-primary, purple); }
+:global(.aw-workspace) button.swatch[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--zone);
+}
+:global(.aw-workspace) button.swatch:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary, Highlight);
+  outline-offset: 2px;
+}
+:global(.aw-workspace) button.swatch:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+:global(.aw-workspace) .members button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font: inherit;
+  cursor: pointer;
+}
+:global(.aw-workspace) .members button:hover {
+  color: var(--dsw-alias-state-business-primary, LinkText);
+}
+
+.create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+:global(.aw-workspace) .create input {
+  width: 100%;
+  box-sizing: border-box;
+}

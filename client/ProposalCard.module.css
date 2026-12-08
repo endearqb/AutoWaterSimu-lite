@@ -1,0 +1,433 @@
+/* Cards that wait for a decision on the canvas: model proposals, project previews, import notes.
+   They hang below the top pills, centred over the canvas, like the 示例提问 card. */
+.card {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, calc(100% - 24px));
+  max-height: calc(100% - 150px);
+  transform: translateX(-50%);
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 13px;
+  animation: enter 0.18s ease-out;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}
+@container (max-width: 560px) {
+  .card {
+    top: 54px;
+    width: calc(100% - 16px);
+    max-height: calc(100% - 120px);
+  }
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 10px 10px 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2, GrayText);
+}
+.heading {
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.meta {
+  margin: 2px 0 0;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.foot .meta {
+  flex: 1;
+  margin: 0;
+}
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pill[data-tone="plain"]::before {
+  display: none;
+}
+.pill[data-tone="pending"] {
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, orange) 13%, transparent);
+  color: var(--dsw-alias-state-warn-primary, orange);
+}
+.pill[data-tone="ok"] {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, green) 13%, transparent);
+  color: var(--dsw-alias-state-success-primary, green);
+}
+.pill[data-tone="bad"] {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, red) 11%, transparent);
+  color: var(--dsw-alias-state-error-primary, red);
+}
+:global(.aw-workspace) button.close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  cursor: pointer;
+}
+:global(.aw-workspace) button.close:hover {
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+}
+.close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px 8px 6px;
+}
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 10px 0 2px;
+  padding: 0 8px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.group b {
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 13px;
+  font-weight: 600;
+}
+:global(.aw-workspace) button.row {
+  display: grid;
+  /* The verb column fits the group's longest verb, set by the card as --verb. */
+  grid-template-columns: var(--verb, 26px) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 10px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+:global(.aw-workspace) button.row:hover,
+:global(.aw-workspace) button.row[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, Highlight) 9%, transparent);
+}
+.verb {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.verb[data-diff="add"] {
+  color: var(--dsw-alias-state-business-primary, LinkText);
+}
+.verb[data-diff="mod"] {
+  color: var(--dsw-alias-state-warn-primary, orange);
+}
+.verb[data-diff="gone"] {
+  color: var(--dsw-alias-state-error-primary, red);
+}
+.what {
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.what small {
+  display: block;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.sym {
+  margin-left: 5px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-family: var(--dsw-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.value {
+  max-width: 26ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.value del {
+  color: var(--dsw-alias-label-secondary, GrayText);
+  text-decoration: none;
+}
+.value i {
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-style: normal;
+}
+.value b {
+  font-weight: 600;
+}
+.value u {
+  margin-left: 3px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+  text-decoration: none;
+}
+.mono b {
+  font-family: var(--dsw-font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 500;
+}
+@container (max-width: 480px) {
+  :global(.aw-workspace) button.row {
+    grid-template-columns: var(--verb, 26px) minmax(0, 1fr);
+  }
+  .value {
+    grid-column: 2;
+    max-width: none;
+    text-align: left;
+  }
+}
+/* Detail folded under a row, aligned with the row's text column. */
+.more {
+  margin: 0 8px 4px calc(var(--verb, 26px) + 18px);
+  font-size: 12px;
+}
+.more[data-wide] {
+  margin: 10px 8px 4px;
+}
+.more summary {
+  width: max-content;
+  max-width: 100%;
+  padding: 2px 0;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  cursor: pointer;
+}
+.more summary:hover {
+  color: var(--dsw-alias-label-primary, CanvasText);
+}
+.more dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 2px 0 6px;
+}
+.more dt {
+  white-space: nowrap;
+}
+.more dd {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-family: var(--dsw-font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.source p {
+  margin: 4px 0 2px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  overflow-wrap: anywhere;
+}
+.keep {
+  margin: 6px 8px 4px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.note {
+  margin: 8px 8px 6px;
+  padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, orange) 30%, transparent);
+  border-radius: var(--dsw-radius-md, 10px);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, orange) 8%, transparent);
+  line-height: 1.5;
+}
+.note[data-tone="bad"] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, red) 28%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, red) 7%, transparent);
+}
+.code {
+  display: block;
+  margin-top: 2px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-family: var(--dsw-font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 12px 12px 16px;
+  border-top: 1px solid var(--dsw-alias-border-l2, GrayText);
+}
+/* A folded proposal or a passing note: one line under the top pills. */
+.folded,
+.toast {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 4px 4px 4px 12px;
+  transform: translateX(-50%);
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.toastText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 560px) {
+  .folded,
+  .toast {
+    top: 54px;
+    max-width: calc(100% - 16px);
+  }
+}
+/* Project preview diagrams and the read-only contents of a file that could not be imported. */
+.plan {
+  margin: 8px 8px 4px;
+  overflow-x: auto;
+  border: 1px solid var(--dsw-alias-border-l2, GrayText);
+  border-radius: var(--dsw-radius-md, 10px);
+  background-color: var(--dsw-alias-bg-base, Canvas);
+  background-image: radial-gradient(var(--dsw-alias-border-l3, GrayText) 0.8px, transparent 0.8px);
+  background-size: 10px 10px;
+}
+.plan svg {
+  display: block;
+  width: 100%;
+  min-width: 340px;
+  height: auto;
+}
+.plan text {
+  fill: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--dsw-alias-bg-base, Canvas);
+  stroke-width: 3px;
+}
+.plan .muted {
+  fill: var(--dsw-alias-label-secondary, GrayText);
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 8px 4px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-size: 12px;
+}
+.facts b {
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.raw {
+  margin: 4px 8px 6px;
+}
+.raw summary {
+  width: max-content;
+  max-width: 100%;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  cursor: pointer;
+}
+:global(.aw-workspace) .raw pre {
+  max-height: 160px;
+  margin: 8px 0 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: var(--dsw-radius-md, 10px);
+  background: var(--dsw-alias-interactive-bg-hover, Canvas);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+}
+/* Beside an open inspector the card keeps to the left of the canvas. */
+.card[data-beside],
+.folded[data-beside],
+.toast[data-beside] {
+  left: 12px;
+  transform: none;
+  animation-name: enterBeside;
+}
+.card[data-beside] {
+  width: min(460px, calc(100% - min(340px, 45%) - 36px));
+}
+.folded[data-beside],
+.toast[data-beside] {
+  max-width: calc(100% - min(340px, 45%) - 36px);
+}
+@keyframes enterBeside {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+/* Narrow canvases dock the inspector along the bottom; the card stays centred above it. */
+@container (max-width: 640px) {
+  .card[data-beside],
+  .folded[data-beside],
+  .toast[data-beside] {
+    left: 50%;
+    transform: translateX(-50%);
+    animation-name: enter;
+  }
+  .card[data-beside] {
+    width: calc(100% - 16px);
+    max-height: calc(50% - 72px);
+  }
+}

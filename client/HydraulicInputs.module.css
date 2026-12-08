@@ -1,0 +1,115 @@
+.panel {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  color: var(--dsw-alias-label-primary);
+}
+.block {
+  min-width: 0;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+.block:last-child {
+  border: 0;
+}
+.row,
+.curve figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.85rem;
+}
+.row + .row,
+.panel details[open] > table {
+  margin-top: 0.5rem;
+}
+.restoreButton {
+  --dsh-button-outline-color: var(--dsw-alias-label-tertiary);
+}
+.panel label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.panel select {
+  max-width: 100%;
+  min-width: 0;
+}
+.panel input {
+  max-width: 100%;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  border-radius: var(--dsw-radius-sm);
+  padding: 0.25rem;
+}
+.panel input[type="number"] {
+  width: 6rem;
+}
+.panel input[type="file"] {
+  width: 12rem;
+}
+.panel summary {
+  cursor: pointer;
+  padding: 0.25rem 0;
+}
+.panel :focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+.panel p {
+  margin: 0.45rem 0;
+  overflow-wrap: anywhere;
+}
+.panel [role="alert"] {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+.panel .table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.panel .table :is(td, th) {
+  text-align: left;
+  padding: 0.3rem;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+/* Columns keep their content width and an empty last cell takes the rest of the row. */
+.panel .table tr::after {
+  content: "";
+  display: table-cell;
+  width: 100%;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+.table input,
+.table select {
+  width: 9rem;
+  max-width: none;
+}
+/* Connection names stay on one line; a wide table scrolls inside the data sheet's card. */
+.panel .table :is(thead, tbody) th {
+  white-space: nowrap;
+}
+.panel .table tbody th {
+  font-weight: 400;
+}
+.curve {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+}
+.curve figcaption {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.curve svg {
+  display: block;
+  width: 100%;
+  height: 4rem;
+  color: var(--dsw-alias-state-business-primary);
+}

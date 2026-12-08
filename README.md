@@ -1,0 +1,54 @@
+# AutoWaterSimu Lite
+
+在 DeepSeek Harness（DSH）里画水处理流程、编写 UDM 反应模型，用 NumPy 和 SciPy 在本机运行计算，并在结果画布中查看各池、各组分的时间序列。
+
+## 在 DSH 安装
+
+1. 打开 DSH 的「插件」→「添加插件」，粘贴下面的仓库地址，安装后启用插件。Lite 和完整版使用相同的建模命令；在一个 profile 中启用其中一个即可。
+
+   ```text
+   https://github.com/endearqb/AutoWaterSimu-lite
+   ```
+
+2. 输入 `/开始建模`，选择「空白 UDM 项目」。也可以从左侧的 **AutoWaterSimu Lite** 进入工作台。
+3. 打开画布顶部的 **新建 → UDM开环BSM1项目 → 确认新建并切换**。每次确认都会创建独立的可编辑副本。示例含 5 个绑定反应模型的生化池、10 层二沉池和 28 条连线。[下载示例 JSON](examples/UDM开环BSM1项目.json)
+4. 首次计算时点 **准备计算环境**。插件按平台从当前版本的 GitHub Release 下载并校验 CPython、NumPy 和 SciPy。就绪后点 **预检运行 → 确认运行**。示例默认运行 100 天，每小时保存一次，共 2,401 个保存点。以后可离线运行。
+
+使用命令行安装到已有 web profile 时，也可以固定到首发版本。
+
+```sh
+dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.0
+```
+
+插件兼容范围为 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5` 或 `0.2.3-alpha.2` 至 `0.2.3-alpha.4`。仓库自带已构建的客户端和校验器。受管计算包支持 Apple Silicon Mac（macOS 12 或更高）和 Windows x64，使用 Python 3.11.15、NumPy 1.26.4 和 SciPy 1.16.1。网络受限时可从发布页取得本平台的 ZIP，在工作台选择「离线计算包」。[发布下载](https://github.com/endearqb/AutoWaterSimu-lite/releases/tag/v0.1.0)
+
+## 开发和验证
+
+使用 Node.js ≥24.9，在仓库根目录执行以下命令。常规检查涵盖 ESLint、已有 TypeScript 诊断基线、构建和示例项目创建回归。
+
+```sh
+npm ci
+npm run check
+```
+
+单独运行求解器时，在 Python 3.11 虚拟环境中执行以下命令。
+
+```sh
+python -m pip install -r core/requirements.txt
+cd core
+python -m unittest
+python -m numpy_core cases/udm_series.json udm.npz
+```
+
+维护者在仓库根目录执行以下命令可重建平台 ZIP 和计算清单。将目标参数换成 `windows-x64` 可构建 Windows 包。构建器从固定来源获取解释器和 wheel，并校验下载摘要。发布时提交同一版本的 `shared/compute-manifest*.json` 和 `lib/` 构建结果，将 ZIP 上传到对应标签的 GitHub Release。
+
+```sh
+python3.11 scripts/build-runtime.py macos-arm64 --cache .runtime/inputs --out .runtime/macos --tag v0.1.0
+node tests/runtime-smoke.mjs .runtime/macos/autowatersimu-lite-macos-arm64.zip
+```
+
+连接已有计算环境时，`AW_PYTHON` 可指向已装固定版 NumPy 和 SciPy 的 Python 3.11 解释器绝对路径。测试宿主请设置独立的 `DSH_HOME`。
+
+## 许可与来源
+
+Lite 自有代码及 AutoWaterSimu 衍生代码采用 Apache License 2.0。第三方 JavaScript 和科学计算库保留各自许可证，BSM1 数据的来源随文件记录。[许可证](LICENSE) · [来源](NOTICE) · [第三方声明](THIRD-PARTY-NOTICES.txt)

@@ -1,0 +1,143 @@
+/* Floating top project capsule inside .aw-canvas-top-right. */
+.bar {
+  position: relative;
+  flex: 0 1 auto;
+  order: 1;
+  margin-inline: auto;
+  pointer-events: auto;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 8px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.project {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:global(.aw-workspace) .bar select {
+  height: 28px;
+  min-height: 0;
+  padding: 0 26px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent no-repeat right 10px center / 10px 6px var(--aw-chevron);
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font-size: 13px;
+  font-weight: 550;
+  max-width: 170px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+:global(.aw-workspace) .bar select:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 36%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 30%, transparent);
+}
+
+/* The agent mode reads quieter than the project; 自动应用 keeps the business accent. */
+:global(.aw-workspace) .bar select.mode {
+  font-weight: 400;
+  color: var(--dsw-alias-label-secondary, GrayText);
+}
+
+:global(.aw-workspace) .bar select.mode[data-auto] {
+  color: var(--dsw-alias-state-business-primary, CanvasText);
+}
+
+/* The rename field takes the switcher's place and width. */
+.name {
+  width: 170px;
+  max-width: 100%;
+}
+
+.name input {
+  height: 28px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.name input[aria-invalid="true"] {
+  border-color: var(--dsw-alias-state-error-primary, red);
+}
+
+/* Blend the 新建 menu trigger into the liquid glass pill instead of an opaque rectangle */
+.bar :global(button[data-dsh-control]) {
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 28%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 36%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 64%, transparent);
+}
+
+.bar :global(button[data-dsh-control]:hover:not(:disabled)) {
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 48%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 54%, transparent);
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  background: var(--dsw-alias-border-l2, GrayText);
+  flex: 0 0 auto;
+}
+
+.summary {
+  padding: 0 4px 0 2px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, GrayText);
+  white-space: nowrap;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vertical-align: -2px;
+}
+
+/* Hide node/edge summary once the three top pills approach each other. */
+@container (max-width: 960px) {
+  .divider,
+  .summary {
+    display: none;
+  }
+}
+
+/* On narrow sidebars, yield row 1 to view switcher and wrap cleanly onto row 2 inside the right column. */
+@container (max-width: 560px) {
+  .bar {
+    order: 2;
+    margin-inline: 0;
+  }
+}
+
+@container (max-width: 440px) {
+  :global(.aw-workspace) .bar select {
+    max-width: 140px;
+    font-size: 12px;
+    padding: 0 22px 0 8px;
+    background-position: right 8px center;
+  }
+}

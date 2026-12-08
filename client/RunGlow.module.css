@@ -1,0 +1,93 @@
+/* Workspace edge light while a run is in progress. The time limit is a safety cap,
+   so most of a run stays calm: blue easing to green by half the limit, yellow by
+   four fifths, full red over the last tenth. */
+.glow {
+  --p: 0;
+  --blue: var(--dsw-alias-state-business-primary);
+  --green: var(--dsw-alias-state-success-primary);
+  --yellow: var(--dsw-alias-state-warn-primary, var(--dsw-alias-state-warn-label));
+  --red: var(--dsw-alias-state-error-primary);
+  --t1: clamp(0, var(--p) * 2, 1);
+  --t2: clamp(0, (var(--p) - 0.5) * 10 / 3, 1);
+  --t3: clamp(0, (var(--p) - 0.8) * 10, 1);
+  --c1: color-mix(in oklch, var(--green) calc(var(--t1) * 100%), var(--blue));
+  --c2: color-mix(in oklch, var(--yellow) calc(var(--t2) * 100%), var(--c1));
+  --tone: color-mix(in oklch, var(--red) calc(var(--t3) * 100%), var(--c2));
+  /* Urgency rises over the second half: a wider light and a deeper breath. */
+  --u: clamp(0, (var(--p) - 0.5) * 2, 1);
+  --reach: calc(22px + 18px * var(--u));
+
+  position: absolute;
+  inset: 0;
+  /* Over the canvases, under the run bar, canvas tools and result cards. */
+  z-index: 4;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+
+.glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in oklch, var(--tone) 75%, transparent),
+    inset 0 0 var(--reach) 2px color-mix(in oklch, var(--tone) 42%, transparent),
+    inset 0 0 calc(var(--reach) * 2.6) 6px color-mix(in oklch, var(--tone) 16%, transparent);
+  /* Progress arrives once a second; the colour eases between ticks. */
+  transition: box-shadow 1s linear;
+}
+
+.glow[data-state="running"] {
+  opacity: 1;
+}
+/* A resting breath, 5 s (about 12 a minute). The run speeds it up smoothly from
+   half the limit, to 1.2 s at the limit; never near three flashes a second. */
+.glow[data-state="running"]::before {
+  animation: breathe 5s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: calc(0.6 - 0.3 * var(--u));
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* A run seen to finish lights up once in its outcome colour, then goes out. */
+.glow[data-state="success"] {
+  --tone: var(--green);
+}
+.glow[data-state="failure"] {
+  --tone: var(--red);
+}
+.glow[data-state="success"],
+.glow[data-state="failure"] {
+  animation: settle 1.6s ease-out forwards;
+}
+.glow[data-state="success"]::before,
+.glow[data-state="failure"]::before {
+  transition: none;
+}
+
+@keyframes settle {
+  0%,
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow[data-state="running"]::before {
+    animation: none;
+    opacity: 0.8;
+  }
+}

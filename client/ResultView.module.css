@@ -1,0 +1,314 @@
+/* The result canvas fills the workspace like the model canvas; its controls float over it. */
+.view {
+  --rv-a: var(--dsw-alias-state-business-primary);
+  --rv-b: var(--dsw-alias-state-warn-primary);
+  --rv-ink: var(--dsw-alias-label-primary);
+  --rv-muted: var(--dsw-alias-label-secondary);
+  --rv-line: var(--dsw-alias-border-l2);
+  --rv-surface: var(--dsw-alias-bg-layer-1);
+  --rv-soft: var(--dsw-alias-bg-module-platform);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  container-type: inline-size;
+}
+.canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  container-type: inline-size;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden;
+}
+.idle {
+  background: var(--dsw-alias-bg-base);
+}
+
+.top {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: 12px;
+  z-index: 7;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.top > * {
+  pointer-events: auto;
+}
+.runs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 4px;
+}
+.runChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rv-ink);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.runChip:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.runChip:focus-visible {
+  outline: 2px solid var(--rv-a);
+  outline-offset: 1px;
+}
+.runChip span {
+  color: var(--rv-muted);
+  font-variant-numeric: tabular-nums;
+}
+.chevron {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.key {
+  display: inline-block;
+  width: 14px;
+  border-top: 2px solid var(--rv-a);
+}
+.key.b {
+  border-top: 2px dashed var(--rv-b);
+}
+
+.notice {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  z-index: 7;
+  max-width: min(520px, calc(100% - 24px));
+  margin: 0;
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--rv-line);
+  border-radius: 12px;
+  background: var(--rv-surface);
+  color: var(--rv-ink);
+  font-size: 13px;
+  box-shadow: var(--dsw-alias-shadow-lv2);
+}
+.notice[role="alert"] {
+  border-color: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.dock {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 64px;
+  z-index: 6;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.dock > * {
+  pointer-events: auto;
+}
+.timebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(820px, 100%);
+  padding: 6px 10px 6px 14px;
+  --aw-glass-radius: 18px;
+  border-radius: 18px;
+}
+.waiting,
+.empty {
+  width: auto;
+  justify-content: center;
+  color: var(--rv-muted);
+  font-size: 13px;
+}
+.empty {
+  gap: 12px;
+  border-radius: 999px;
+  --aw-glass-radius: 999px;
+}
+.lens {
+  display: grid;
+  flex: none;
+  gap: 0;
+}
+/* The component picker reads as the lens title: no box, just the chevron. */
+:global(.aw-workspace) .lens select {
+  max-width: 132px;
+  min-height: 0;
+  padding: 2px 18px 2px 0;
+  border: 0;
+  background-color: transparent;
+  background-position: right 2px center;
+  color: var(--rv-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lens small {
+  color: var(--rv-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 50%;
+  background: var(--rv-surface);
+  cursor: pointer;
+  transition: var(--aw-glass-press, scale 0s);
+  scale: var(--aw-glass-scale, 1);
+}
+.play svg {
+  width: 14px;
+  height: 14px;
+  fill: var(--rv-ink);
+}
+.play:focus-visible,
+.track:focus-visible {
+  outline: 2px solid var(--rv-a);
+  outline-offset: 2px;
+}
+.track {
+  flex: 1;
+  min-width: 0;
+  border-radius: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.track svg {
+  display: block;
+  overflow: visible;
+}
+.track text {
+  fill: var(--rv-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.rail {
+  fill: var(--rv-soft);
+}
+.win {
+  fill: var(--rv-surface);
+  stroke: var(--rv-line);
+}
+.trackLine {
+  fill: none;
+  stroke: var(--rv-a);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.trackLine.b {
+  stroke: var(--rv-b);
+  stroke-dasharray: 4 3;
+}
+.dim {
+  fill: var(--rv-soft);
+  fill-opacity: 0.78;
+}
+.grip {
+  cursor: col-resize;
+}
+.grip rect {
+  fill: var(--rv-surface);
+  stroke: var(--dsw-alias-border-l4);
+}
+.grip path {
+  stroke: var(--rv-muted);
+}
+.head {
+  stroke: var(--rv-ink);
+  stroke-width: 1.5;
+}
+.knob {
+  fill: var(--rv-ink);
+  stroke: var(--rv-surface);
+  stroke-width: 2;
+}
+.now {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+.now b {
+  font-size: 14px;
+}
+.now small {
+  color: var(--rv-muted);
+  font-size: 11px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container (max-width: 640px) {
+  .dock {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+  }
+  .timebar {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+  }
+  .track {
+    order: 4;
+    flex-basis: 100%;
+  }
+  .now {
+    margin-left: auto;
+  }
+  .empty {
+    flex-wrap: wrap;
+    border-radius: 18px;
+    --aw-glass-radius: 18px;
+  }
+}
+
+/* Comparison groups behind A on the time bar, and an empty letter slot in the comparison menu. */
+.trackLine[data-g] {
+  stroke: var(--g);
+  stroke-dasharray: var(--g-dash);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+}
+.slot {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 1px dashed var(--dsw-alias-border-l3);
+  border-radius: 4px;
+}

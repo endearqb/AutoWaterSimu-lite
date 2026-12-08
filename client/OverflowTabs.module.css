@@ -1,0 +1,20 @@
+/* A tab row and, when it does not fit, the 「更多」 menu button after it. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.more {
+  flex: none;
+  gap: 2px;
+}
+.more svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

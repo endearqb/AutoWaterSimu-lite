@@ -1,0 +1,82 @@
+.canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+/* React Flow reads its colors from these variables; bind them to DSH semantic tokens. */
+.canvas :global(.react-flow) {
+  --xy-node-boxshadow-selected: none;
+  --xy-node-border: none;
+  --xy-background-color: var(--dsw-alias-bg-layer-1, Canvas);
+  --xy-background-pattern-color: var(--dsw-alias-border-l4, GrayText);
+  --xy-edge-stroke: var(--dsw-alias-label-tertiary, GrayText);
+  --xy-edge-stroke-selected: var(--dsw-alias-state-business-primary, Highlight);
+  --xy-connectionline-stroke: var(--dsw-alias-state-business-primary, Highlight);
+  --xy-handle-background-color: var(--dsw-alias-label-secondary, GrayText);
+  --xy-handle-border-color: var(--dsw-alias-bg-layer-1, Canvas);
+  --xy-edge-label-background-color: var(--dsw-alias-bg-layer-1, Canvas);
+  --xy-edge-label-color: var(--dsw-alias-label-primary, CanvasText);
+  --xy-controls-box-shadow: none;
+  --xy-controls-button-background-color: var(--dsw-alias-bg-layer-1, Canvas);
+  --xy-controls-button-background-color-hover: var(--dsw-alias-interactive-bg-hover, Canvas);
+  --xy-controls-button-color: var(--dsw-alias-label-primary, CanvasText);
+  --xy-controls-button-color-hover: var(--dsw-alias-label-primary, CanvasText);
+  --xy-controls-button-border-color: var(--dsw-alias-border-l3, GrayText);
+  --xy-attribution-background-color: transparent;
+}
+
+.canvas :global(.react-flow__controls) {
+  border: 0.5px solid var(--dsw-alias-border-l3, GrayText);
+  border-radius: var(--dsw-radius-sm, 8px);
+  overflow: hidden;
+}
+
+.canvas :global(.react-flow__controls-button:focus-visible) {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-alias-state-business-primary, Highlight);
+  outline-offset: -2px;
+}
+
+.canvas :global(.react-flow__attribution a) {
+  color: var(--dsw-alias-label-caption, GrayText);
+}
+
+.canvas :global(.react-flow__controls-button) svg.strokeIcon {
+  width: 14px;
+  height: 14px;
+  max-width: 14px;
+  max-height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+/* The generic panel.css button padding would leave a 26px control with an 8px icon box. */
+.canvas :global(.react-flow__controls) :global(.react-flow__controls-button) {
+  padding: 4px;
+  border-radius: 0;
+}
+
+/* Edge selection and focus styles live with the edges in EditableEdge.module.css. */
+.canvas :global(.react-flow__edge:focus-visible) {
+  outline: none;
+}
+
+/* Keep the bottom-left zoom controls and attribution clear of the floating simulation bar on narrow sidebars. */
+@container (max-width: 640px) {
+  .canvas :global(.react-flow__panel.bottom.left) {
+    margin-bottom: 66px;
+  }
+}
+
+@container (max-width: 440px) {
+  .canvas :global(.react-flow__panel.bottom.left) {
+    margin-bottom: 94px;
+  }
+  .canvas :global(.react-flow__panel.react-flow__attribution) {
+    bottom: 84px;
+    right: 10px;
+    opacity: 0.55;
+  }
+}

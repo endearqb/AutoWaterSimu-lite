@@ -1,0 +1,13 @@
+AutoWaterSimu Lite
+Copyright 2026 endearqb
+
+Lite is derived from AutoWaterSimu by endearqb (https://github.com/endearqb/AutoWaterSimu).
+The copyright holder licenses the Lite code under Apache License 2.0.
+
+BSM1 reference values and influent series are attributed to the IWA Task Group on Benchmarking of Control Strategies for Wastewater Treatment Plants.
+https://iwa-mia.org/benchmarking/
+https://github.com/wwtmodels/Benchmark-Simulation-Models
+The reference data retain their source attribution. Computational comparisons are identified in the corresponding data files.
+
+Bundled JavaScript components retain the licenses collected in THIRD-PARTY-NOTICES.txt.
+The separately downloaded CPython, NumPy and SciPy distributions retain their respective licenses inside each runtime ZIP, including licenses for their bundled libraries.

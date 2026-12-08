@@ -1,0 +1,1347 @@
+{
+  "schema_version": "canvas_graph.v1",
+  "graph_id": "pg_asm1_takacs_recycle",
+  "name": "ASM1 十层二沉池闭路",
+  "nodes": [
+    {
+      "id": "feed",
+      "type": "input",
+      "position": {
+        "x": -600,
+        "y": 490
+      },
+      "data": {
+        "label": "原水",
+        "volume": 1.0,
+        "X_BH": 30,
+        "X_BA": 2,
+        "X_S": 350,
+        "X_i": 100,
+        "X_ND": 20,
+        "S_O": 0.5,
+        "S_S": 160,
+        "S_NO": 1,
+        "S_NH": 35,
+        "S_ND": 6,
+        "S_ALK": 8
+      }
+    },
+    {
+      "id": "L1",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 90
+      },
+      "data": {
+        "label": "L1",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "L2",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "data": {
+        "label": "L2",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "L3",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 270
+      },
+      "data": {
+        "label": "L3",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "L4",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 360
+      },
+      "data": {
+        "label": "L4",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "L5",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 450
+      },
+      "data": {
+        "label": "L5",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "L6",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 540
+      },
+      "data": {
+        "label": "L6",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "L7",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 630
+      },
+      "data": {
+        "label": "L7",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "L8",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 720
+      },
+      "data": {
+        "label": "L8",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "L9",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 810
+      },
+      "data": {
+        "label": "L9",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "L10",
+      "type": "tank",
+      "position": {
+        "x": 0,
+        "y": 900
+      },
+      "data": {
+        "label": "L10",
+        "volume": 45,
+        "X_BH": 266.66666666666663,
+        "X_BA": 13.333333333333332,
+        "X_S": 866.6666666666666,
+        "X_i": 186.66666666666666,
+        "X_ND": 53.33333333333333,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10
+      }
+    },
+    {
+      "id": "effluent",
+      "type": "output",
+      "position": {
+        "x": 280,
+        "y": 90
+      },
+      "data": {
+        "label": "上清",
+        "volume": 1.0,
+        "X_BH": 0.0,
+        "X_BA": 0.0,
+        "X_S": 0.0,
+        "X_i": 0.0,
+        "X_ND": 0.0,
+        "S_O": 0.0,
+        "S_S": 0.0,
+        "S_NO": 0.0,
+        "S_NH": 0.0,
+        "S_ND": 0.0,
+        "S_ALK": 0.0
+      }
+    },
+    {
+      "id": "waste",
+      "type": "output",
+      "position": {
+        "x": 280,
+        "y": 900
+      },
+      "data": {
+        "label": "排泥",
+        "volume": 1.0,
+        "X_BH": 0.0,
+        "X_BA": 0.0,
+        "X_S": 0.0,
+        "X_i": 0.0,
+        "X_ND": 0.0,
+        "S_O": 0.0,
+        "S_S": 0.0,
+        "S_NO": 0.0,
+        "S_NH": 0.0,
+        "S_ND": 0.0,
+        "S_ALK": 0.0
+      }
+    },
+    {
+      "id": "reactor",
+      "type": "asm1",
+      "position": {
+        "x": -300,
+        "y": 540
+      },
+      "data": {
+        "label": "ASM1 生化池",
+        "volume": 500,
+        "X_BH": 400,
+        "X_BA": 20,
+        "X_S": 1300,
+        "X_i": 280,
+        "X_ND": 80,
+        "S_O": 2,
+        "S_S": 30,
+        "S_NO": 3,
+        "S_NH": 28,
+        "S_ND": 5,
+        "S_ALK": 10,
+        "asm1_parameters": [
+          6.0,
+          20.0,
+          0.2,
+          0.5,
+          0.8,
+          0.62,
+          0.8,
+          1.0,
+          0.4,
+          0.1,
+          0.67,
+          0.24,
+          0.08,
+          0.06,
+          0.08,
+          0.4,
+          0.08,
+          3.0,
+          0.03
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "feed_to_L6",
+      "source": "reactor",
+      "target": "L6",
+      "data": {
+        "flow_rate": 180,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "up_6",
+      "source": "L6",
+      "target": "L5",
+      "data": {
+        "flow_rate": 120,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "up_5",
+      "source": "L5",
+      "target": "L4",
+      "data": {
+        "flow_rate": 120,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "up_4",
+      "source": "L4",
+      "target": "L3",
+      "data": {
+        "flow_rate": 120,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "up_3",
+      "source": "L3",
+      "target": "L2",
+      "data": {
+        "flow_rate": 120,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "up_2",
+      "source": "L2",
+      "target": "L1",
+      "data": {
+        "flow_rate": 120,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "down_6",
+      "source": "L6",
+      "target": "L7",
+      "data": {
+        "flow_rate": 60,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "down_7",
+      "source": "L7",
+      "target": "L8",
+      "data": {
+        "flow_rate": 60,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "down_8",
+      "source": "L8",
+      "target": "L9",
+      "data": {
+        "flow_rate": 60,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "down_9",
+      "source": "L9",
+      "target": "L10",
+      "data": {
+        "flow_rate": 60,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "effluent_edge",
+      "source": "L1",
+      "target": "effluent",
+      "data": {
+        "flow_rate": 120,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "return_edge",
+      "source": "L10",
+      "target": "reactor",
+      "data": {
+        "flow_rate": 54,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "waste_edge",
+      "source": "L10",
+      "target": "waste",
+      "data": {
+        "flow_rate": 6,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "fresh_to_reactor",
+      "source": "feed",
+      "target": "reactor",
+      "data": {
+        "flow_rate": 126,
+        "concentration_transform": {
+          "X_BH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_BA": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_i": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "X_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_O": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_S": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NO": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_NH": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ND": {
+            "a": 1.0,
+            "b": 0.0
+          },
+          "S_ALK": {
+            "a": 1.0,
+            "b": 0.0
+          }
+        }
+      }
+    },
+    {
+      "id": "settle_1_2",
+      "source": "L1",
+      "target": "L2",
+      "data": {
+        "kind": "transfer",
+        "group": "takacs",
+        "parameters": {
+          "above_feed": 1
+        }
+      }
+    },
+    {
+      "id": "settle_2_3",
+      "source": "L2",
+      "target": "L3",
+      "data": {
+        "kind": "transfer",
+        "group": "takacs",
+        "parameters": {
+          "above_feed": 1
+        }
+      }
+    },
+    {
+      "id": "settle_3_4",
+      "source": "L3",
+      "target": "L4",
+      "data": {
+        "kind": "transfer",
+        "group": "takacs",
+        "parameters": {
+          "above_feed": 1
+        }
+      }
+    },
+    {
+      "id": "settle_4_5",
+      "source": "L4",
+      "target": "L5",
+      "data": {
+        "kind": "transfer",
+        "group": "takacs",
+        "parameters": {
+          "above_feed": 1
+        }
+      }
+    },
+    {
+      "id": "settle_5_6",
+      "source": "L5",
+      "target": "L6",
+      "data": {
+        "kind": "transfer",
+        "group": "takacs",
+        "parameters": {
+          "above_feed": 1
+        }
+      }
+    },
+    {
+      "id": "settle_6_7",
+      "source": "L6",
+      "target": "L7",
+      "data": {
+        "kind": "transfer",
+        "group": "takacs",
+        "parameters": {
+          "above_feed": 0
+        }
+      }
+    },
+    {
+      "id": "settle_7_8",
+      "source": "L7",
+      "target": "L8",
+      "data": {
+        "kind": "transfer",
+        "group": "takacs",
+        "parameters": {
+          "above_feed": 0
+        }
+      }
+    },
+    {
+      "id": "settle_8_9",
+      "source": "L8",
+      "target": "L9",
+      "data": {
+        "kind": "transfer",
+        "group": "takacs",
+        "parameters": {
+          "above_feed": 0
+        }
+      }
+    },
+    {
+      "id": "settle_9_10",
+      "source": "L9",
+      "target": "L10",
+      "data": {
+        "kind": "transfer",
+        "group": "takacs",
+        "parameters": {
+          "above_feed": 0
+        }
+      }
+    }
+  ],
+  "exported_at": "2026-11-24T00:00:00Z",
+  "metadata": {
+    "asm1_variant": "autowatersimu_19",
+    "component_schema": {
+      "component_schema_id": "asm1_components.v1",
+      "components": [
+        "X_BH",
+        "X_BA",
+        "X_S",
+        "X_i",
+        "X_ND",
+        "S_O",
+        "S_S",
+        "S_NO",
+        "S_NH",
+        "S_ND",
+        "S_ALK"
+      ],
+      "unit": "mg/L"
+    },
+    "calculationParameters": {
+      "hours": 10.0,
+      "steps_per_hour": 60,
+      "solver_method": "scipy_solver",
+      "tolerance": 1e-10
+    },
+    "transfer_groups": {
+      "takacs": {
+        "parameters": {
+          "area_m2": 100,
+          "f_ns": 0.00228,
+          "r_h_L_mg": 0.000326,
+          "r_p_L_mg": 0.005,
+          "v0_m_h": 29.7,
+          "v_max_m_h": 16.6,
+          "x_threshold_mg_L": 3000
+        },
+        "edge_parameters": [
+          "above_feed"
+        ],
+        "bindings": {
+          "Xup": {
+            "at": "source",
+            "weights": {
+              "X_BH": 0.75,
+              "X_BA": 0.75,
+              "X_S": 0.75,
+              "X_i": 0.75
+            }
+          },
+          "Xdown": {
+            "at": "target",
+            "weights": {
+              "X_BH": 0.75,
+              "X_BA": 0.75,
+              "X_S": 0.75,
+              "X_i": 0.75
+            }
+          },
+          "Xin": {
+            "at": "reactor",
+            "weights": {
+              "X_BH": 0.75,
+              "X_BA": 0.75,
+              "X_S": 0.75,
+              "X_i": 0.75
+            }
+          },
+          "X_BH": {
+            "at": "source",
+            "weights": {
+              "X_BH": 1
+            }
+          },
+          "X_BA": {
+            "at": "source",
+            "weights": {
+              "X_BA": 1
+            }
+          },
+          "X_S": {
+            "at": "source",
+            "weights": {
+              "X_S": 1
+            }
+          },
+          "X_i": {
+            "at": "source",
+            "weights": {
+              "X_i": 1
+            }
+          },
+          "X_ND": {
+            "at": "source",
+            "weights": {
+              "X_ND": 1
+            }
+          }
+        },
+        "definitions": [
+          {
+            "name": "star_up",
+            "expr": "max(Xup-f_ns*Xin,0)"
+          },
+          {
+            "name": "J_up",
+            "expr": "Xup*clip(v0_m_h*(exp(-r_h_L_mg*star_up)-exp(-r_p_L_mg*star_up)),0,v_max_m_h)"
+          },
+          {
+            "name": "star_down",
+            "expr": "max(Xdown-f_ns*Xin,0)"
+          },
+          {
+            "name": "J_down",
+            "expr": "Xdown*clip(v0_m_h*(exp(-r_h_L_mg*star_down)-exp(-r_p_L_mg*star_down)),0,v_max_m_h)"
+          },
+          {
+            "name": "F",
+            "expr": "area_m2*where(above_feed*(Xdown <= x_threshold_mg_L),J_up,min(J_up,J_down))"
+          }
+        ],
+        "flux_g_h": {
+          "X_BH": "F*(X_BH/max(Xup,1e-30))",
+          "X_BA": "F*(X_BA/max(Xup,1e-30))",
+          "X_S": "F*(X_S/max(Xup,1e-30))",
+          "X_i": "F*(X_i/max(Xup,1e-30))",
+          "X_ND": "F*(X_ND/max(Xup,1e-30))"
+        }
+      }
+    }
+  }
+}
