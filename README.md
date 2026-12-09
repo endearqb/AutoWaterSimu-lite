@@ -6,6 +6,8 @@
 
 ## 在 DSH 安装
 
+在社区市场 DSH Market 搜索 `AutoWaterSimu` 即可找到插件。[市场详情页](https://dsh.market/?plugin=endearqb%2FAutoWaterSimu-lite)
+
 1. 打开 DSH 的「插件」→「添加插件」，粘贴下面的仓库地址，安装后启用插件。Lite 和完整版使用相同的建模命令；在一个 profile 中启用其中一个即可。
 
    ```text
@@ -69,3 +71,5 @@ node tests/runtime-smoke.mjs .runtime/macos/autowatersimu-lite-macos-arm64.zip
 ## 许可与来源
 
 Lite 自有代码及 AutoWaterSimu 衍生代码采用 Apache License 2.0。第三方 JavaScript 和科学计算库保留各自许可证，BSM1 数据的来源随文件记录。[许可证](LICENSE) · [来源](NOTICE) · [第三方声明](THIRD-PARTY-NOTICES.txt)
+
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
