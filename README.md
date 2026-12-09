@@ -18,7 +18,17 @@
 3. 打开画布顶部的 **新建 → UDM开环BSM1项目 → 确认新建并切换**。每次确认都会创建独立的可编辑副本。示例含 5 个绑定反应模型的生化池、10 层二沉池和 28 条连线。[下载示例 JSON](examples/UDM开环BSM1项目.json)
 4. 首次计算时点 **准备计算环境**。插件按平台从 GitHub Releases 下载计算清单指定的 CPython、NumPy 和 SciPy，并校验 SHA-256。就绪后点 **预检运行 → 确认运行**。示例默认运行 100 天，每小时保存一次，共 2,401 个保存点。以后可离线运行。
 
-使用命令行安装到已有 web profile 时，也可以固定插件版本。
+### 从 npm 安装
+
+在已有的 `web` profile 中运行以下命令即可从 [npm](https://www.npmjs.com/package/dsh-autowatersimu-lite) 安装，无需添加自定义索引。
+
+```sh
+dsh plugin --profile web add dsh-autowatersimu-lite
+```
+
+已启用 DSH Plugin Hub 的用户可在「插件中心」搜索 `AutoWaterSimu`。看到发布仓库为 `endearqb/AutoWaterSimu-lite` 的条目后，点击「安装」并启用。[查看收录进度](https://github.com/dshplugin/dsh-plugin-hub/issues/1067)
+
+如果目录尚未同步或 npm 新版本仍在等待期内，可以用 GitHub 标签安装同一版本。
 
 ```sh
 dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1

@@ -10,6 +10,7 @@ import css from "./Manual.module.css";
 
 const DSH = "0.2.2-rc.2–rc.5 / 0.2.3-alpha.2–alpha.4";
 const repo = "https://github.com/endearqb/AutoWaterSimu-lite";
+const npmInstall = "dsh plugin --profile web add dsh-autowatersimu-lite";
 const pluginIndex = "https://endearqb.github.io/AutoWaterSimu-lite/index.json";
 
 const chapters = [
@@ -189,6 +190,8 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               <li><strong>准备计算环境</strong>点底部运行条的「计算环境 → 准备计算环境」。使用离线 ZIP 时点「选择离线计算包…」，导入后等待自检显示「已就绪」。</li>
               <li><strong>预检并运行</strong>「预检运行」核对冻结输入，点「确认运行」开始求解，完成后进入「结果」。</li>
             </ol>
+            <p>使用 <a href="https://www.npmjs.com/package/dsh-autowatersimu-lite">npm 包</a>安装到已有的 <code>web</code> 配置时，无需添加索引。<code>{npmInstall}</code> <CopyButton text={npmInstall} label="安装命令" /></p>
+            <p>已启用 DSH Plugin Hub 时，可在「插件中心」搜索 <b>AutoWaterSimu</b>，核对仓库为 <code>endearqb/AutoWaterSimu-lite</code> 后点击「安装」。如果尚未搜到，请使用上面的 GitHub 地址。<a href="https://github.com/dshplugin/dsh-plugin-hub/issues/1067">查看收录进度</a></p>
             <p>也可以从「发现」安装。先在「插件 → 实验性插件」打开「自定义插件索引」，再到「发现 → 添加索引源」粘贴<a href={pluginIndex}>本项目的索引地址</a>。搜索 <b>BSM1</b> 即可找到 AutoWaterSimu Lite。<CopyButton text={pluginIndex} label="索引地址" /></p>
             <aside className={css.note}>
               <strong>已安装完整版时</strong>
