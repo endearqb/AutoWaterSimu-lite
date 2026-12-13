@@ -17,6 +17,7 @@ const chapters = [
   ["overview", "概览"],
   ["install", "安装与计算环境"],
   ["entry", "打开工作台"],
+  ["examples", "示例项目"],
   ["tour", "认识工作台"],
   ["canvas", "工艺画布"],
   ["agent", "与 Agent 协作"],
@@ -34,12 +35,30 @@ const tour: Callout[] = [
   { selector: 'select[aria-label="当前项目"]', label: "当前项目", detail: "切换项目；右侧「新建」收纳新建、导入、导出、恢复" },
   { selector: 'select[aria-label="Agent 模式"]', label: "Agent 模式", detail: "每次确认 · 自动应用 · 全自动（含运行）" },
   { selector: 'nav[aria-label="工作区视图"]', label: "模型 / 结果", detail: "切换工艺画布与结果画布" },
-  { selector: '[data-testid="revision"]', label: "修订号", detail: "每次保存递增，提案与预检都绑定修订" },
-  { selector: '[aria-label^="计算环境 ·"]', label: "计算环境", detail: "准备、自检、选择离线包、导出诊断" },
+  { selector: '[aria-label^="计算环境 ·"]', label: "计算环境", detail: "准备、自检、导入离线计算包、导出脱敏诊断" },
   { selector: '[aria-label="运行设置"]', label: "运行设置", detail: "时长、步数、积分方法、命名工况" },
   { selector: '[aria-label="预检运行"]', label: "预检运行", detail: "生成冻结输入和确认单，确认后才求解" },
   { selector: ".react-flow__controls", label: "缩放与适配全图", detail: "视口只存在本机浏览器，不产生修订" },
 ];
+
+const legacyInstall = "dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1";
+
+const examples = [
+  { name: "UDM开环BSM1项目", shows: "五池、十层二沉池、内回流和污泥回流", run: "100 天", points: "2,401" },
+  { name: "一维沉淀池（十层 Takács）", shows: "L5 进泥、垂向浓度与九个沉降界面", run: "24 小时", points: "289" },
+  { name: "二维沉淀池（3×3）", shows: "九格配水、沉降和弥散的合成算例", run: "24 小时", points: "2,881" },
+  { name: "混合槽", shows: "进水、混合槽和排口的物料衡算", run: "4 小时", points: "241" },
+];
+
+const skills = [
+  ["aw-udm-authoring", "编写、批量写入、校验和绑定 UDM"],
+  ["aw-clarifier-setup", "沉淀池选型、颗粒分流与库存核算、一维预跑标定三区"],
+  ["aw-bsm1-benchmark", "BSM1 五池流程与 IWA 参考值核验"],
+  ["aw-run-compare", "多工况运行、命名工况与结果比较"],
+  ["aw-udm-daily-rates", "日制动力学参数与时间换算"],
+  ["aw-softening-basis", "以 CaCO₃ 计的软化池计量"],
+  ["aw-custom-quantities", "件、吨、元、kWh 等非水处理计量与用词"],
+] as const;
 
 const families = [
   { value: "material_balance", label: "物料衡算" },
@@ -112,6 +131,13 @@ function GuideSpecimen() {
 export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dark: boolean) => void }) {
   const proposalSession = "manual-proposal";
   const [current, setCurrent] = useState<string>("overview");
+  const tocList = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = tocList.current;
+    const link = list?.querySelector<HTMLElement>('[aria-current]');
+    if (!list || !link || list.scrollWidth <= list.clientWidth) return;
+    list.scrollTo({ left: link.offsetLeft - (list.clientWidth - link.offsetWidth) / 2, behavior: "smooth" });
+  }, [current]);
   useEffect(() => {
     const io = new IntersectionObserver(
       (entries) => {
@@ -144,7 +170,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
 
       <div className={css.body}>
         <nav className={css.toc} aria-label="目录">
-          <ol>
+          <ol ref={tocList}>
             {chapters.map(([id, title], i) => (
               <li key={id}>
                 <a href={"#" + id} aria-current={current === id ? "location" : undefined}>
@@ -163,12 +189,12 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               AutoWaterSimu Lite 是 DeepSeek Harness 的水处理建模插件。你可以在会话右栏画工艺流程图、编写自定义反应模型（UDM），用 NumPy/SciPy 在本机计算并对照多个工况。
               默认模式下，Agent 的修改经你确认后按修订保存。
             </p>
-            <Live id="bsm1" scene="bsm1" pane="main" height={600}
+            <Live id="bsm1" scene="bsm1" pane="main" height={600} compact={440}
               caption="UDM开环BSM1项目含 R1–R5 五个反应池和十层二沉池。在图中可以拖动、缩放和点选节点。" />
             <ul className={css.features}>
               <li><strong>工艺画布</strong><span>拖拽建图、表格联动、多选分区，「整理流程图」保留手动摆位与手选端口。</span></li>
               <li><strong>通用 UDM</strong><span>Petersen 矩阵、速率公式、逐池参数覆盖与量纲校验，支持公式传质边。</span></li>
-              <li><strong>UDM 开环 BSM1 示例</strong><span>18 个节点、28 条连线，5 个反应池已绑定模型。默认运行 100 天，按小时保存 2,401 个点。</span></li>
+              <li><strong>四个示例</strong><span>开环 BSM1、一维与二维沉淀池、混合槽。先预览流程和计算规模，再新建独立副本。</span></li>
               <li><strong>时变进水与变容</strong><span>标准或自定义 CSV/TSV 进水序列，水量平衡预检，逐池「变容」。</span></li>
               <li><strong>六组同屏对照</strong><span>基准 A 与对照 B–F，曲线、质量账、物料去向、桑基图、热力图。</span></li>
               <li><strong>可追溯</strong><span>读数回到冻结运行的原始保存点，对话回执可直接打开。</span></li>
@@ -176,19 +202,19 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
           </section>
 
           <Section id="install" title="安装与计算环境">
-            <p>本版适配 DSH <code>{DSH}</code>。使用 Web CLI 时需要 Node.js <code>^24.22.3 || &gt;=26.13.1</code>。在 DSH 中安装插件后，首次计算会按平台下载并校验 CPython、NumPy 和 SciPy。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载插件 tgz 和相应的离线计算包。</p>
+            <p>本版 {BUILD} 适配 DSH <code>{DSH}</code>，提供开环建模和 NumPy/SciPy CPU 计算。桌面版 DSH 自带 Node.js；使用 Web CLI 时需要 Node.js <code>^24.22.3 || &gt;=26.13.1</code>。首次计算时，插件从 GitHub Releases 下载本平台的 CPython 3.11、NumPy 和 SciPy，并校验 SHA-256，之后可离线运行。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载离线计算包。</p>
             <table className={css.table}>
-              <thead><tr><th>平台</th><th>计算引擎</th><th>离线组件</th></tr></thead>
+              <thead><tr><th>平台</th><th>离线计算包</th></tr></thead>
               <tbody>
-                <tr><td>Windows x64</td><td>NumPy / SciPy（CPU）</td><td><code>autowatersimu-lite-windows-x64.zip</code></td></tr>
-                <tr><td>Apple Silicon Mac</td><td>NumPy / SciPy（CPU）</td><td><code>autowatersimu-lite-macos-arm64.zip</code></td></tr>
+                <tr><td>Windows x64</td><td><code>autowatersimu-lite-windows-x64.zip</code></td></tr>
+                <tr><td>Apple Silicon Mac（macOS 12+）</td><td><code>autowatersimu-lite-macos-arm64.zip</code></td></tr>
               </tbody>
             </table>
             <ol className={css.steps}>
               <li><strong>添加插件</strong>打开 DSH「插件 → 添加插件」，粘贴 <code>{repo}</code>，安装后点「立即启用」。<CopyButton text={repo} label="仓库地址" /></li>
               <li><strong>打开工作台</strong>在聊天框输入 <code>/开始建模</code>，或点左侧栏 <b>AutoWaterSimu Lite</b>。先选「空白 UDM 项目」，再点「新建 → 示例 → UDM开环BSM1项目 → 确认新建并切换」。</li>
-              <li><strong>准备计算环境</strong>点底部运行条的「计算环境 → 准备计算环境」。使用离线 ZIP 时点「选择离线计算包…」，导入后等待自检显示「已就绪」。</li>
-              <li><strong>预检并运行</strong>「预检运行」核对冻结输入，项目快照与任务文件各限 8 MiB。点「确认运行」开始求解，完成后进入「结果」。</li>
+              <li><strong>准备计算环境</strong>点底部运行条的「计算环境 → 准备计算环境」。使用离线 ZIP 时点「选择离线计算包…」，再点「确认导入计算包」，等待自检显示「已就绪」。</li>
+              <li><strong>预检并运行</strong>「预检运行」核对冻结输入，项目快照与计算输入各限 8 MiB。点「确认运行」开始求解，完成后进入「结果」。</li>
             </ol>
             <p>使用 <a href="https://www.npmjs.com/package/dsh-autowatersimu-lite">npm 包</a>安装到已有的 <code>web</code> 配置时，无需添加索引。<code>{npmInstall}</code> <CopyButton text={npmInstall} label="安装命令" /></p>
             <p>已启用 DSH Plugin Hub 时，可在「插件中心」搜索 <b>AutoWaterSimu</b>，核对仓库为 <code>endearqb/AutoWaterSimu-lite</code> 后点击「安装」。如果尚未搜到，请使用上面的 GitHub 地址。<a href="https://github.com/dshplugin/dsh-plugin-hub/issues/1067">查看收录进度</a></p>
@@ -197,6 +223,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               <strong>已安装完整版时</strong>
               Lite 与完整版共用建模命令，请在同一个 DSH 配置中只启用一版。
             </aside>
+            <p className={css.muted}>仍在使用 DSH 0.2.2 / 0.2.3 测试版时，安装旧版 Lite 0.1.1：<code>{legacyInstall}</code> <CopyButton text={legacyInstall} label="旧版安装命令" /></p>
           </Section>
 
           <Section id="entry" title="打开工作台">
@@ -214,7 +241,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               <div className={css.side}>
                 <h3>开始建模卡</h3>
                 <ul className={css.list}>
-                  <li><b>用混合槽示例开始</b>：进水 → 混合槽 → 排口，三节点物料衡算。</li>
+                  <li><b>用混合槽示例开始</b>：进水 → 混合槽 → 排口，三节点物料衡算。其他示例在工作台「新建 → 示例」。</li>
                   <li><b>空白 UDM 项目</b>：从空图搭建，自定义组分和反应。</li>
                   <li><b>导入模型</b>：拖入 AutoWaterSimu 导出的 <code>.json</code>，4 MiB 以内。</li>
                   <li><b>保存到</b>：默认位置，或「选择文件夹…」，插件在其中新建独立的 <code>w_&lt;UUID&gt;/</code>，模型、运行结果和「恢复项目.json」都在里面。</li>
@@ -234,9 +261,35 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
             </div>
           </Section>
 
+          <Section id="examples" title="示例项目">
+            <p>「新建 → 示例」列出四个示例。选中后先在画布上预览流程和计算规模，点「确认新建并切换」才创建独立的可编辑副本；「拒绝」则留在原项目。</p>
+            <table className={css.table}>
+              <thead><tr><th>示例</th><th>适合查看</th><th>默认运行 · 保存点</th></tr></thead>
+              <tbody>
+                {examples.map((e) => (
+                  <tr key={e.name}><td>{e.name}</td><td>{e.shows}</td><td className={css.num}><span className={css.nowrap}>{e.run}</span><br /><span className={css.points}>{e.points} 点</span></td></tr>
+                ))}
+              </tbody>
+            </table>
+            <div className={css.pair}>
+              <Live id="example" scene="example" height={640} compact={560} resettable
+                caption="二维沉淀池的预览卡：九格布局、水流方向与连线数。点「确认新建并切换」打开新项目。" />
+              <Live id="layers" scene="layers" height={640} compact={560}
+                caption="一维十层 Takács 示例从 L5 进泥，L1 排上清，L10 排底流。每 5 分钟保存一次。" />
+            </div>
+            <p>查看分层浓度时选一维，需要比较沿程与水深分布时再选二维。沉淀池示例采用合成工况，配水、沉速和弥散需要用现场数据校准。</p>
+            <h3>随插件提供的技能</h3>
+            <p>插件自带以下 Agent 技能，对话中提到相关任务时 Agent 会按需读取。</p>
+            <dl className={css.skills}>
+              {skills.map(([name, use]) => (
+                <React.Fragment key={name}><dt><code>{name}</code></dt><dd>{use}</dd></React.Fragment>
+              ))}
+            </dl>
+          </Section>
+
           <Section id="tour" title="认识工作台">
-            <p>模型页的工艺画布铺满工作区，控件浮在画布四周。将鼠标移到下方编号上，可在画面中定位对应控件。</p>
-            <Live id="mixed" scene="mixed" pane="main" height={520} callouts={tour}
+            <p>模型页的工艺画布铺满工作区，控件浮在画布四周。将鼠标移到或轻点下方编号，可在画面中定位对应控件。</p>
+            <Live id="mixed" scene="mixed" pane="main" height={520} compact={420} callouts={tour}
               caption="在「开始建模」卡选择「用混合槽示例开始」后显示的三节点物料衡算项目。" />
           </Section>
 
@@ -298,7 +351,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
             <p className={css.muted}>「全自动」只能由你在工作台为本会话的当前项目开启，切换项目或重启宿主后恢复为之前的模式。</p>
 
             <div className={css.pair}>
-              <Live id="proposal" scene="proposal" height={700} resettable
+              <Live id="proposal" scene="proposal" height={700} compact={620} resettable
                 caption="提案卡：按对象分组列出旧值、新值和单位。点「确认并继续」看画布更新。" />
               <div className={css.side}>
                 <h3>一次修改的经过</h3>
@@ -344,7 +397,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
 
           <Section id="udm" title="UDM 反应模型">
             <div className={css.pair}>
-              <Live id="udm" scene="udm" height={620} caption="导入的 UDM 单池练习项目。组分为 A 和 B，反应池待绑定。" />
+              <Live id="udm" scene="udm" height={620} compact={480} caption="导入的 UDM 单池练习项目。组分为 A 和 B，反应池待绑定。" />
               <div className={css.side}>
                 <ol className={css.steps}>
                   <li><strong>选中反应池</strong>运行条提示「请先绑定反应模型」，点「核对 UDM 配置」打开该池的模型。</li>
@@ -364,7 +417,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
             <ol className={css.steps}>
               <li><strong>预检运行</strong>冻结当前修订的计算输入，生成确认单「项目 · 时长」：起点、进水、计算、工艺和评价；校验信息里有输入摘要与环境版本。</li>
               <li><strong>确认运行</strong>开始求解。运行记录胶囊显示已用时间和占超时上限的比例，「停止」可中止。</li>
-              <li><strong>查看结果</strong>完成后进入「结果」画布。在运行记录中可核验结果，或复制运行 ID 与结果路径。</li>
+              <li><strong>查看结果</strong>完成后进入「结果」画布。运行记录列出每次运行所基于的修订，可核验状态，或复制运行 ID 与结果文件路径。</li>
             </ol>
             <table className={css.table}>
               <thead><tr><th>限制</th><th>数值</th></tr></thead>
@@ -372,10 +425,11 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
                 <tr><td>单次计算的图规模</td><td className={css.num}>128 个节点 · 256 条边（水力边与传质边合计）</td></tr>
                 <tr><td>单次运行保存的数值</td><td className={css.num}>2,560,000</td></tr>
                 <tr><td>保存点数</td><td className={css.num}>时长 (h) × 每小时步数 + 1（含初始点）</td></tr>
+                <tr><td>项目快照 / 计算输入</td><td className={css.num}>各 8 MiB</td></tr>
                 <tr><td>运行超时</td><td className={css.num}>1–600 秒</td></tr>
               </tbody>
             </table>
-            <p>超限时仍可编辑模型，降低每小时步数或缩短时长后重新预检。例如每点 106 个数值、保存 5,041 点时共 534,346 个数值，可以通过。</p>
+            <p>超限时仍可编辑模型，降低每小时步数或缩短时长后重新预检；快照或计算输入超过 8 MiB 时，减少进水等时序数据。例如每点 106 个数值、保存 5,041 点时共 534,346 个数值，可以通过。</p>
             <div className={css.cols}>
               <div>
                 <h3>运行设置</h3>
@@ -392,25 +446,20 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
           <Section id="results" title="结果与对照">
             <ul className={css.list}>
               <li><b>六组同屏</b>：基准 A 与最多五组对照 B–F，节点色条标出各组位置，卡片逐组给出读数。</li>
-              <li><b>结果卡片</b>：线性 / 对数曲线、质量账、按 UDM 过程分项的物料去向、全流程桑基图（可按分区成图、叠加或并排对照、切换表格并导出 SVG/PNG）。</li>
+              <li><b>结果卡片</b>：线性 / 对数曲线（近乎恒定的序列画成平线）、质量账、按 UDM 过程分项的物料去向、全流程桑基图（可按分区成图、叠加或并排对照、切换表格并导出 SVG/PNG）。</li>
               <li><b>热力图</b>：节点 × 时间、组分 × 节点，可切到对照组或看差值。</li>
-              <li><b>原始证据</b>：每个读数可展开到原始保存点；时间窗就地校验，「恢复全部时间」回到全程。</li>
+              <li><b>原始证据</b>：每个读数可展开到原始保存点；选定时间窗后就地校验，点「全部时间」回到全程。</li>
               <li><b>对话追溯</b>：<code>aw_read_result</code> 回执的「查看原始数据」回到对应运行和原始行。</li>
             </ul>
           </Section>
 
           <Section id="projects" title="项目与恢复">
-            <h3>新建 → 示例 → 沉淀池</h3>
-            <p>两份示例都可独立运行 24 小时。查看分层浓度时选一维，需要比较沿程与水深分布时再选二维。示例采用合成工况，配水、沉速和弥散需要用现场数据校准。</p>
-            <div className={css.cols}>
-              <Live id="layers" scene="layers" height={520} caption="一维十层 Takács 示例从 L5 进泥，L1 排上清，L10 排底流。每 5 分钟保存一次。" />
-              <Live id="grid" scene="grid" height={520} caption="二维 3×3 示例有 15 条水力边、18 条传质边。每 30 秒保存一次。" />
-            </div>
             <div className={css.cols}>
               <div>
                 <h3>「新建」菜单</h3>
                 <ul className={css.list}>
-                  <li>选择「空白 UDM 项目」从头搭建，或在「示例」中预览开环 BSM1、一维沉淀池、二维沉淀池和混合槽。确认后创建独立副本。</li>
+                  <li>「空白 UDM 项目」从头搭建；「示例」先预览再新建，见<a href="#examples">示例项目</a>。</li>
+                  <li>转为 UDM 副本：单池三节点物料衡算项目另建一份 UDM 项目，混合槽换成 UDM 反应池</li>
                   <li>导入副本：<code>aw_project.v1</code>、<code>canvas_graph.v1</code> 与受支持的旧版导出</li>
                   <li>导出项目：下载 <code>项目名.json</code>，非法文件名字符替换为下划线</li>
                   <li>重命名、复制、归档、恢复当前项目或其他项目</li>
@@ -434,10 +483,14 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               <dd>切换项目或宿主重启后会恢复为「每次确认」或「自动应用」，需要时重新开启。</dd>
               <dt>预检提示数值总量超限</dt>
               <dd>降低每小时步数或缩短时长；总量 = 保存点数 × 每点记录的数值个数，上限 2,560,000。</dd>
+              <dt>预检提示超过 8 MiB</dt>
+              <dd>项目快照或计算输入过大，通常来自很长的进水时序。减少时序数据后重新预检。</dd>
               <dt>工作区在移动硬盘上</dt>
               <dd>重开原会话前，把硬盘挂载到原来的位置。展开「计算环境」可看到完整路径。</dd>
               <dt>宿主不支持文件夹选择器</dt>
               <dd>开始建模卡会提示，一键改用默认位置即可。</dd>
+              <dt>DSH 是 0.2.x 测试版</dt>
+              <dd>Lite 0.2.0 需要 DSH {DSH}。旧版 DSH 请安装 <code>#v0.1.1</code> 标签，见「安装与计算环境」末尾。</dd>
             </dl>
           </Section>
 

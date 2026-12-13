@@ -56,6 +56,16 @@ export function recordScenes() {
     const rejected = proposal("reject");
     rejected.ws.projects.decide(rejected.ws.entry, rejected.p.proposal_id, "reject", rejected.p.digest);
     const after = { approve: state(approved.ws), reject: state(rejected.ws) };
+    // 「新建 → 示例 → 二维沉淀池」的预览卡：确认新建并切换，或拒绝后留在原项目。
+    const example = (session) => {
+      const ws = workspace(session);
+      const p = ws.projects.previewProject(ws.entry, { ...base(ws), action: "create", template_id: "clarifier_3x3" });
+      return { ws, p, pending: state(ws) };
+    };
+    const exampleYes = example("example-approve");
+    exampleYes.ws.projects.decide(exampleYes.ws.entry, exampleYes.p.proposal_id, "approve", exampleYes.p.digest);
+    const exampleNo = example("example-reject");
+    exampleNo.ws.projects.decide(exampleNo.ws.entry, exampleNo.p.proposal_id, "reject", exampleNo.p.digest);
     const single = workspace("udm");
     const initial = single.projects.read(single.entry);
     single.projects.import(single.entry, {
@@ -69,7 +79,7 @@ export function recordScenes() {
       // The same editable UDM example that the Lite workbench offers under 新建.
       bsm1: { read: state(create(workspace("bsm1"), "udm_bsm1_example")) },
       layers: { read: state(create(workspace("layers"), "clarifier_1d")) },
-      grid: { read: state(create(workspace("grid"), "clarifier_3x3")) },
+      example: { read: exampleYes.pending, decide: { approve: state(exampleYes.ws), reject: state(exampleNo.ws) } },
       // 等待确认的流程修改；三个按钮各对应宿主的一次决定。
       proposal: { read: approved.pending, decide: { approve: after.approve, approve_and_continue: after.approve, reject: after.reject } },
       // UDM 单池：自定义反应单元，尚未绑定反应模型。

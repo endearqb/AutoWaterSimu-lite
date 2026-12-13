@@ -27,6 +27,19 @@ function useNear(ref: React.RefObject<HTMLElement | null>) {
   return near;
 }
 
+/** True on touch-first screens, where a drag over the canvas would pan it instead of the page. */
+function useCoarse() {
+  const query = "(pointer: coarse)";
+  const [coarse, setCoarse] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const on = () => setCoarse(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return coarse;
+}
+
 function useBoxes(frame: React.RefObject<HTMLElement | null>, callouts: readonly Callout[], on: boolean) {
   const [boxes, setBoxes] = useState<Box[]>([]);
   useEffect(() => {
@@ -61,6 +74,7 @@ export default function Live({
   scene,
   pane = "sidebar",
   height,
+  compact = height,
   caption,
   callouts = [],
   resettable,
@@ -70,6 +84,8 @@ export default function Live({
   /** sidebar: the DSH right sidebar tab; main: the full-size page from the left sidebar. */
   pane?: "sidebar" | "main";
   height: number;
+  /** Frame height on phone-width screens. */
+  compact?: number;
   caption: React.ReactNode;
   callouts?: readonly Callout[];
   resettable?: boolean;
@@ -81,6 +97,18 @@ export default function Live({
   const [active, setActive] = useState<number | null>(null);
   const [flash, setFlash] = useState(false);
   const boxes = useBoxes(frame, callouts, near);
+  // On touch screens the frame lets the page scroll until the reader taps it, and locks again once
+  // it scrolls out of view, so a long manual never traps a swipe inside a canvas.
+  const coarse = useCoarse();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el || !armed) return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => !e.isIntersecting) && setArmed(false));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [armed]);
+  const guarded = coarse && !armed;
   // A chat receipt's 查看预览 / 打开工作台 brings this frame into view.
   useLayoutEffect(() => {
     const onOpen = (e: Event) => {
@@ -95,7 +123,7 @@ export default function Live({
   const box = active === null ? null : boxes[active];
   return (
     <figure className={clsx(css.figure, pane === "main" && css.wide)} data-live={id}>
-      <div ref={frame} className={css.frame} data-pane={pane} data-flash={flash || undefined} style={{ height }}>
+      <div ref={frame} className={css.frame} data-pane={pane} data-flash={flash || undefined} style={{ "--h": height + "px", "--h-compact": compact + "px" } as React.CSSProperties}>
         {pane === "sidebar" && (
           <div className={css.tabbar} aria-hidden>
             <span className={css.tab}>水处理建模</span>
@@ -103,6 +131,11 @@ export default function Live({
         )}
         <div className={css.pane}>
           {near && <WorkbenchTab key={mount} sessionId={sessionId} useTabInfo={noNavigation} />}
+          {guarded && near && (
+            <button type="button" className={css.guard} onClick={() => setArmed(true)}>
+              <span>轻点以操作</span>
+            </button>
+          )}
         </div>
         {callouts.length > 0 && (
           <div className={css.marks} aria-hidden>
@@ -121,6 +154,11 @@ export default function Live({
       </div>
       <figcaption className={css.caption}>
         <span>{caption}</span>
+        {coarse && armed && (
+          <Button variant="outline" size="sm" onClick={() => setArmed(false)}>
+            完成
+          </Button>
+        )}
         {resettable && (
           <Button variant="outline" size="sm" onClick={() => {
             resetSession(sessionId);

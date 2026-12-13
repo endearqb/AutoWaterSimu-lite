@@ -13,6 +13,7 @@
 /* The DSH pane: a base surface with the host's layer border. */
 .frame {
   position: relative;
+  height: var(--h);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -50,6 +51,30 @@
   min-height: 0;
 }
 
+/* Touch screens: a clear sheet over the canvas passes swipes to the page until it is tapped. */
+.guard {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 0 72px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  touch-action: pan-x pan-y pinch-zoom;
+  cursor: pointer;
+}
+.guard span {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-base) 92%, transparent);
+  box-shadow: 0 2px 10px var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
 .marks {
   position: absolute;
   inset: 0;
@@ -84,11 +109,13 @@
 .caption > :global(button) {
   flex: none;
 }
+.caption > span:first-child {
+  flex: 1;
+}
 .caption {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
 }
@@ -134,4 +161,16 @@
   grid-column: 2;
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
+}
+
+@media (max-width: 560px) {
+  .frame {
+    height: var(--h-compact);
+  }
+  .legend {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .legend li {
+    padding: 4px 6px;
+  }
 }
