@@ -1,13 +1,14 @@
-// Floating top-right Liquid Glass view switcher & revision status pill for the full-bleed
+// Floating top-right Liquid Glass view switcher for the full-bleed
 // model canvas, with an inline topbar mode when viewing non-canvas tabs (Results / UDM).
 import React from "react";
 import clsx from "clsx";
+import { IconGaugeOutlineRegular, IconLayersOutlineRegular } from "@deepseek-ai/dsh-client-ui-primitives";
 import glass from "./liquidGlass.module.css";
 import css from "./WorkspaceNav.module.css";
 
 export interface WorkspaceNavTab {
   key: string;
-  label: string;
+  label: React.ReactNode;
   active: boolean;
 }
 
@@ -48,23 +49,31 @@ export default function WorkspaceNav({
   return (
     <div className={clsx(glass.capsule, css.pill)}>
       <nav className={css.tabs} aria-label="工作区视图">
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            className={css.tab}
-            aria-pressed={tab.active}
-            onClick={() => onSelect(tab.key)}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {tabs.map((tab) => {
+          const label = typeof tab.label === "string" ? tab.label : undefined;
+          const Icon = tab.key === "model" ? IconLayersOutlineRegular
+            : tab.key === "result" ? IconGaugeOutlineRegular : null;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              className={css.tab}
+              aria-label={label}
+              title={label}
+              aria-pressed={tab.active}
+              onClick={() => onSelect(tab.key)}
+            >
+              {label && Icon ? (
+                <>
+                  <Icon size={16} className={css.icon} />
+                  <span className={css.label}>{label}</span>
+                </>
+              ) : tab.label}
+            </button>
+          );
+        })}
       </nav>
-      <span className={css.divider} aria-hidden="true" />
-      <span className={css.revision} data-testid="revision" title={fullRevision} aria-label={fullRevision}>
-        {modelName && <span className={css.srOnly}>{modelName} · </span>}
-        <span>修订 {revision}</span>
-      </span>
+      <span className={css.srOnly} data-testid="revision">{fullRevision}</span>
     </div>
   );
 }

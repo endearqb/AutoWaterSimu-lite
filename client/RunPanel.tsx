@@ -9,7 +9,7 @@ import { Cell } from "./upstream/DataPanel";
 import CopyText from "./CopyText";
 import RunGlow, { useRunGlowPreference } from "./RunGlow";
 import RunReviewCard, { type RunReview } from "./RunReview";
-import { numText } from "./readable";
+import { num, numText } from "./readable";
 import { RunScenarios, SaveScenario } from "./RunScenarios";
 import type { HostError } from "./api";
 import type { Graph } from "./canvasGraph";
@@ -234,6 +234,23 @@ export default function RunPanel({
   const last = useRef(request);
   last.current = request;
   const timeoutInput = useRef<HTMLInputElement>(null);
+  const plate = useRef<HTMLDivElement>(null);
+
+  // The save notice and React Flow controls are siblings of this overlay.
+  // Reserve just the bar height, never the transient drawers above it.
+  useEffect(() => {
+    const element = plate.current;
+    const workspace = element?.closest<HTMLElement>(".aw-workspace");
+    if (!element || !workspace) return;
+    const observer = new ResizeObserver(() => {
+      workspace.style.setProperty("--aw-run-bar-height", element.offsetHeight + "px");
+    });
+    observer.observe(element, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      workspace.style.removeProperty("--aw-run-bar-height");
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -404,8 +421,10 @@ export default function RunPanel({
   const startedAt = Date.parse(run?.created_at ?? "");
   const elapsed = live && Number.isFinite(startedAt) ? Math.max(0, now - startedAt) : null;
   const limitMs = (run?.time_limit_sec ?? 0) * 1000;
-  const hoursText = hours != null && hours !== "" ? `${hours} h` : "";
-  const totalHours = Number(calcParams?.hours), perHour = Number(calcParams?.steps_per_hour);
+  const totalHours = Number(hours), perHour = Number(calcParams?.steps_per_hour);
+  // Only abbreviate the toolbar readout. The settings input and preflight use the original value.
+  const duration = hours != null && hours !== "" ? num(totalHours) : null;
+  const engineName = "NumPy";
   const { save_points: points, saved_values: savedValues, limits } = capacity;
   const stepSeconds = perHour > 0 ? 3600 / perHour : 0;
   let gridIssue = "";
@@ -911,7 +930,7 @@ export default function RunPanel({
         </div>
       )}
 
-      <div className={clsx(glass.capsule, css.plate)}>
+      <div ref={plate} className={clsx(glass.capsule, css.plate)} data-aw-fit="bottom">
         {setupCtrl && (
           <Tooltip portal label={"计算环境 · " + setupCtrl.label} side="top">
             <button
@@ -925,7 +944,7 @@ export default function RunPanel({
               onClick={() => toggleDrawer("setup")}
             >
               <StateDot state={setupCtrl.dot} size={10} />
-              <span className={css.long}>{setupCtrl.label}</span>
+              <span>{setupCtrl.shortLabel}</span>
             </button>
           </Tooltip>
         )}
@@ -933,7 +952,7 @@ export default function RunPanel({
         {configureUdm ? (
           <>
             <span className={css.udmNote}>请先绑定反应模型</span>
-            <Button size="sm" variant="ghost" onClick={toggleSettings}>命名工况</Button>
+            <Button data-dsh-control size="sm" variant="ghost" onClick={toggleSettings}>命名工况</Button>
             <Button data-dsh-control variant="primary" size="sm" onClick={configureUdm}>
               核对 UDM 配置
             </Button>
@@ -944,6 +963,7 @@ export default function RunPanel({
               type="button"
               className={clsx(css.chip, !validSeconds && css.chipError)}
               aria-label="运行设置"
+              title={duration ? `${hours} h · ${engineName}` : engineName}
               aria-expanded={settingsVisible}
               onClick={toggleSettings}
             >
@@ -953,10 +973,9 @@ export default function RunPanel({
                 <circle cx="11" cy="8" r="1.5" fill="currentColor" />
                 <circle cx="7" cy="12" r="1.5" fill="currentColor" />
               </svg>
-              {hoursText && <span>{hoursText}</span>}
-              <span className={hoursText ? css.long : undefined}>
-                {hoursText ? " · " : ""}
-                NumPy
+              <span>
+                {duration && <>{duration.full && "≈"}{duration.text} h</>}
+                <span className={duration ? css.long : undefined}>{duration && " · "}{engineName}</span>
               </span>
             </button>
             {live && run ? (
@@ -980,15 +999,20 @@ export default function RunPanel({
                 onClick={() => prepare()}
                 aria-label="预检运行"
               >
-                预检运行
-                {boundVersions.length>0 && " · "+(boundVersions.length<=3?boundVersions.join("/"):boundVersions.length+" 个版本")}
+                <span>
+                  预检运行
+                  {boundVersions.length > 0 && (
+                    <span className={boundVersions.length > 1 ? css.long : undefined}>
+                      {" · "}{boundVersions.length <= 3 ? boundVersions.join("/") : boundVersions.length + " 个版本"}
+                    </span>
+                  )}
+                </span>
               </Button>
             )}
           </>
         )}
         {(run || list.length > 0) && (
-          <>
-            <span className={css.divider} aria-hidden="true" />
+          <div className={css.results}>
             {run && run.output && run.status === "succeeded" && drawer !== "history" && (
               <Button
                 data-dsh-control
@@ -998,7 +1022,7 @@ export default function RunPanel({
                 aria-label={"查看" + words.effluent + "曲线"}
                 onClick={() => open.current?.(run.run_id)}
               >
-                查看<span className={css.long}>{words.effluent}</span>曲线
+                <span>查看<span className={css.long}>{words.effluent}</span>曲线</span>
               </Button>
             )}
             <button
@@ -1028,17 +1052,18 @@ export default function RunPanel({
                   <span>
                     {run ? (
                       <>
-                        <span className={css.long}>{labels[run.status] ?? run.status} · </span>修订 {run.source_revision}
+                        {labels[run.status] ?? run.status} · 修订 {run.source_revision}
+                        {model.revision !== run.source_revision && <span className={css.ahead} title={"模型当前为修订 " + model.revision}> → {model.revision}</span>}
                       </>
                     ) : (
                       "运行记录"
                     )}
                   </span>
-                  {list.length > 1 && <small className={clsx(css.count, css.long)}>{list.length} 次</small>}
+                  {list.length > 1 && <small className={clsx(css.count, css.long)}>共 {list.length} 次</small>}
                 </>
               )}
             </button>
-          </>
+          </div>
         )}
       </div>
     </div>

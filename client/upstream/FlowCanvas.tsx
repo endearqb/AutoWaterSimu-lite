@@ -1,3 +1,4 @@
+// AutoWaterSimu FlowCanvas, adapted for DSH to frame routed edges and readings.
 import {
   Background,
   BackgroundVariant,
@@ -9,14 +10,16 @@ import {
   type ReactFlowProps,
   type XYPosition,
   type Viewport,
+  getViewportForBounds,
   ReactFlow,
   useReactFlow,
 } from "@xyflow/react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import "@xyflow/react/dist/style.css";
 import { Tooltip } from "@deepseek-ai/dsh-client-ui-primitives";
 
 import EditableEdge from "./EditableEdge";
+import { drawingBounds } from "../flowGeometry";
 import { EdgeFocusContext, EdgeHoverContext, HoverContext, type HoveredEdge } from "./hoverContext";
 import css from "./FlowCanvas.module.css";
 
@@ -25,15 +28,33 @@ const NODE_HOVER_PAD_PX = 16;
 const MIN_ZOOM = 0.1;
 
 const edgeTypes: EdgeTypes = { editable: EditableEdge };
-// The model toolbar wraps to a second row in the sidebar. Reserve its measured
-// height so the first row of a tall diagram stays selectable after fitting.
-function fitPadding(el: HTMLDivElement | null, margin: number) {
-  if (!el || el.clientWidth > 560) return margin;
-  const toolbar = el.closest(".aw-canvas")?.querySelector(".aw-canvas-top-right");
-  if (!toolbar) return margin;
-  const bottom = toolbar.getBoundingClientRect().bottom - el.getBoundingClientRect().top;
-  const top = Math.min(Math.ceil(bottom + 12), el.clientHeight / 2);
-  return { x: margin, top: `${top}px` as const, bottom: margin };
+// Measure the visible bars on fit. Their heights change with the sidebar width,
+// the selected view and whether a run has results. Ignore hidden model/result tabs.
+function fitPadding(el: HTMLDivElement, margin: number) {
+  const canvas = el.getBoundingClientRect();
+  const workspace = el.closest(".aw-workspace");
+  const visibleBar = (side: "top" | "bottom") =>
+    [...(workspace?.querySelectorAll(`[data-aw-fit="${side}"]`) ?? [])]
+      .map(bar => bar.getBoundingClientRect()).find(r => r.height > 0);
+  const top = visibleBar("top"), bottom = visibleBar("bottom");
+  const inset = (pixels: number) =>
+    `${Math.min(Math.ceil(Math.max(0, pixels)) + 12, Math.floor(canvas.height * 0.4))}px` as const;
+  const narrow = el.clientWidth <= 560;
+  const controls = narrow && el.querySelector(".react-flow__controls");
+  return {
+    top: inset(top ? top.bottom - canvas.top : 0),
+    bottom: inset(bottom ? canvas.bottom - bottom.top : 0),
+    left: controls ? `${Math.ceil(controls.getBoundingClientRect().right - canvas.left + 6)}px` as const : margin,
+    right: narrow ? "12px" : margin,
+  } as const;
+}
+function nodeBoundsHeight(nodes: Node[]) {
+  let y0 = Infinity, y1 = -Infinity;
+  for (const n of nodes) {
+    y0 = Math.min(y0, n.position.y);
+    y1 = Math.max(y1, n.position.y + (n.measured?.height ?? 0));
+  }
+  return nodes.length ? y1 - y0 : 0;
 }
 interface FlowStore extends Pick<ReactFlowProps,
   "onConnect" | "onNodeDragStop" | "onNodeDragStart" |
@@ -66,7 +87,7 @@ interface FlowCanvasProps {
   store: () => FlowStore;
 }
 const FlowCanvas = ({ nodeTypes, store }: FlowCanvasProps) => {
-  const { screenToFlowPosition, fitView, getInternalNode, getViewport, setViewport, getNodes, getNodesBounds } = useReactFlow();
+  const { screenToFlowPosition, getInternalNode, getViewport, setViewport, getNodes, getNodesBounds } = useReactFlow();
   const container = useRef<HTMLDivElement>(null);
   const viewportGesture = useRef(false);
   // Moves the canvas makes on its own (fit, keep-selection-visible) are never saved, even if
@@ -120,35 +141,55 @@ const FlowCanvas = ({ nodeTypes, store }: FlowCanvasProps) => {
     };
   }, []);
 
+  const boundsForFit = useCallback((el: HTMLDivElement) => {
+    const shown = getNodes().filter(n => !n.hidden);
+    return shown.length ? drawingBounds(el, getNodesBounds(shown)) : null;
+  }, [getNodes, getNodesBounds]);
+
   // Fit once the canvas settles (the sidebar animates open) when no viewport was saved, and
   // refit when the width later changes markedly, e.g. entering or leaving full screen.
   // Programmatic moves are not saved, so this never creates a revision.
   const savedViewport = useRef(!!viewport);
   // Counts automatic fits so the selected node is brought back clear of the card after each one.
   const [fits, setFits] = useState(0);
+  // While a result view is the last automatic fit, a diagram that grows or shrinks markedly afterwards
+  // (result readings arriving and stretching rows apart) is fitted again; a user move stops this.
+  const autoView = useRef(false);
+  const fittedHeight = useRef(0);
+  const refit = useRef<() => void>(() => {});
+  const diagramHeight = Math.round(nodeBoundsHeight(nodes) / 8) * 8;
+  useEffect(() => {
+    if (!readOnly || !autoView.current || !fittedHeight.current || !diagramHeight) return;
+    if (Math.abs(diagramHeight - fittedHeight.current) / fittedHeight.current > 0.1) refit.current();
+  }, [diagramHeight, readOnly]);
   useEffect(() => {
     const el = container.current;
     if (!el) return;
     const mountedAt = performance.now();
-    let base = 0,
+    let base = 0, height = 0,
       timer: ReturnType<typeof setTimeout> | undefined;
     const fit = () =>
       moveProgrammatically(async () => {
+        const bounds = boundsForFit(el);
+        if (!bounds) return;
         const padding = fitPadding(el, 0.16);
-        await fitView({ padding, maxZoom: 1 });
-        if (typeof padding === "number" && el.clientHeight >= 400) {
-          const v = getViewport();
-          await setViewport({ x: v.x, y: v.y - 28, zoom: v.zoom });
-        }
+        const v = getViewportForBounds(bounds, el.clientWidth, el.clientHeight, MIN_ZOOM, 1, padding);
+        await setViewport(v);
+        autoView.current = true;
+        fittedHeight.current = nodeBoundsHeight(getNodes());
         setFits((n) => n + 1);
       });
+    refit.current = fit;
     const settle = () => {
       const next = el.clientWidth;
-      if (!next) return;
+      if (!next || !el.clientHeight) return;
+      const shrinking = next < base || el.clientHeight < height;
+      height = el.clientHeight;
       if (!base) {
         base = next;
         if (!savedViewport.current) fit();
-      } else if (Math.abs(next - base) / base > 0.15) {
+      } else if ((autoView.current && shrinking) || Math.abs(next - base) / base > 0.15) {
+        // Even a small reduction can clip the last outlet in an auto-fitted narrow sidebar.
         base = next;
         fit();
       }
@@ -162,7 +203,7 @@ const FlowCanvas = ({ nodeTypes, store }: FlowCanvasProps) => {
       observer.disconnect();
       clearTimeout(timer);
     };
-  }, [fitView, getViewport, setViewport]);
+  }, [boundsForFit, getNodes, setViewport]);
 
   // Frame a proposal: the diagram, with what it would add, fits below the card announcing it.
   // Wait for proposed nodes to be measured first. The move is programmatic and never saved.
@@ -173,10 +214,9 @@ const FlowCanvas = ({ nodeTypes, store }: FlowCanvasProps) => {
     const el = container.current;
     if (!frameKey || !el) return;
     const timer = setTimeout(() => {
-      const shown = getNodes();
-      if (!shown.length) return;
-      const b = getNodesBounds(shown),
-        W = el.clientWidth,
+      const b = boundsForFit(el);
+      if (!b) return;
+      const W = el.clientWidth,
         H = el.clientHeight,
         top = Math.min(frameTop.current + 24, H * 0.6),
         // Leave the run bar at the bottom and a margin at the sides.
@@ -187,7 +227,7 @@ const FlowCanvas = ({ nodeTypes, store }: FlowCanvasProps) => {
       moveProgrammatically(() => setViewport({ x: W / 2 - cx * zoom, y: top + Math.max(room.h, 0) / 2 - cy * zoom, zoom }, { duration: 200 }));
     }, 160);
     return () => clearTimeout(timer);
-  }, [frameKey, getNodes, getNodesBounds, setViewport]);
+  }, [frameKey, boundsForFit, setViewport]);
 
   // Keep the selected node, or both ends of the selected edge, clear of the inspector: a bottom
   // sheet when the canvas is narrow, a side panel otherwise. The canvas moves only as far as
@@ -241,12 +281,12 @@ const FlowCanvas = ({ nodeTypes, store }: FlowCanvasProps) => {
     moveProgrammatically(async () => {
       const el = container.current;
       if (!el) return;
+      const bounds = boundsForFit(el);
+      if (!bounds) return;
       const padding = fitPadding(el, 0.18);
-      await fitView({ padding, maxZoom: 1.6 });
-      const v = getViewport(),
-        W = el.clientWidth,
+      const W = el.clientWidth,
         H = el.clientHeight,
-        lift = typeof padding === "number" && H >= 400 ? 24 : 0;
+        v = getViewportForBounds(bounds, W, H, MIN_ZOOM, 1.6, padding);
       // With a bottom sheet open, the diagram fits the band above it.
       if (sheetHeight > 0 && selectedEnds) {
         const k = Math.max(0.2, (H - sheetHeight - 84) / H);
@@ -256,7 +296,7 @@ const FlowCanvas = ({ nodeTypes, store }: FlowCanvasProps) => {
       // With a side card open, the diagram fits the space left of it rather than under it.
       const open = W >= 640 && !!selectedEnds;
       const k = open ? Math.max(0.3, (W - cardWidth - 12) / W) : 1;
-      if (k !== 1 || lift) await setViewport({ x: k * v.x, y: k * v.y + ((1 - k) * H) / 2 - lift, zoom: k * v.zoom });
+      await setViewport({ x: k * v.x, y: k * v.y + ((1 - k) * H) / 2, zoom: k * v.zoom });
     });
   }
 
@@ -388,6 +428,7 @@ const FlowCanvas = ({ nodeTypes, store }: FlowCanvasProps) => {
             if (programmatic.current) return;
             if (event || viewportGesture.current) {
               viewportGesture.current = false;
+              autoView.current = false;
               onMoveEnd(view);
             }
           }}

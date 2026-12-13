@@ -7,6 +7,7 @@ import { locations } from "../host/bootstrap.js";
 import { Projects, digest } from "../host/projects.js";
 import { acquireWriter } from "../host/lock.js";
 import { Setup } from "../host/setup.js";
+import { readResult } from "../host/results.js";
 import { Runs } from "../host/runs.js";
 import { packageContext } from "./package-context.mjs";
 
@@ -24,25 +25,43 @@ try {
   await setup.work;
   assert.equal(setup.phase, "ready", JSON.stringify(setup.status()));
   const entry = projects.createWorkspace("smoke", digest("test capability"), undefined, "udm_blank");
-  const proposal = projects.previewProject(entry, {action:"create", template_id:"udm_bsm1_example",
-    project_id:entry.projectId, expected_revision:1, expected_generation:projects.catalog(entry).generation});
-  projects.decide(entry, proposal.proposal_id, "approve", proposal.digest);
-  const model = projects.read(entry);
-  const params = {model_id:model.project_id, expected_revision:model.revision};
-  await assert.rejects(runs.prepare(entry, {...params,engine:"worker"}), {code:"UNSUPPORTED_ENGINE"});
-  const review = await runs.prepare(entry, params);
-  assert.equal(review.engine, "numpy");
-  assert.deepEqual(runs.history(entry), []);
-  runs.start(entry, review.run_id, review.job_sha256);
-  await waitForJob();
-  const record = runs.status(entry, review.run_id);
-  assert.equal(record.status, "succeeded", JSON.stringify(record.error));
-  const saved = runs.result(entry, review.run_id);
-  assert.equal(saved.series.timestamps.length, 2401);
-  assert.equal(saved.series.timestamps.at(-1), 2400);
-  assert.equal(saved.record.job_sha256, review.job_sha256);
-  console.log(JSON.stringify({engine:review.worker_version,hours:saved.series.timestamps.at(-1),
-    points:saved.series.timestamps.length,artifact:saved.artifact.checksum}));
+  for (const [template_id, hours, points] of [
+    ["udm_bsm1_example", 2400, 2401],
+    ["clarifier_1d", 24, 289],
+    ["clarifier_3x3", 24, 2881],
+  ]) {
+    const current = projects.read(entry);
+    const proposal = projects.previewProject(entry, {action:"create", template_id,
+      project_id:current.project_id, expected_revision:current.revision, expected_generation:projects.catalog(entry).generation});
+    projects.decide(entry, proposal.proposal_id, "approve", proposal.digest);
+    const model = projects.read(entry);
+    const params = {model_id:model.project_id, expected_revision:model.revision};
+    await assert.rejects(runs.prepare(entry, {...params,engine:"worker"}), {code:"UNSUPPORTED_ENGINE"});
+    const review = await runs.prepare(entry, params);
+    assert.equal(review.engine, "numpy");
+    assert.equal(review.time_limit_sec, 600);
+    assert.deepEqual(runs.history(entry), []);
+    runs.start(entry, review.run_id, review.job_sha256);
+    await waitForJob();
+    const record = runs.status(entry, review.run_id);
+    assert.equal(record.status, "succeeded", JSON.stringify(record.error));
+    const saved = runs.result(entry, review.run_id);
+    assert.equal(saved.series.timestamps.length, points);
+    assert.equal(saved.series.timestamps.at(-1), hours);
+    assert.equal(saved.record.job_sha256, review.job_sha256);
+    const nodes = saved.series.node_data;
+    if (template_id === "clarifier_1d") assert(nodes.L10.X_I.at(-1) > nodes.L1.X_I.at(-1));
+    if (template_id === "clarifier_3x3") {
+      // Outlets have no stored state. Query the flow-weighted readings shown on the result canvas.
+      const {rows} = readResult(runs, entry, {mode:"frame", run_id:review.run_id, component:"TSS", time_h:hours});
+      const outlet = id => rows.find(r => r.kind === "node" && r.id === id).a;
+      assert(Math.abs(outlet("waste") - 7442.69) < 0.1);
+      assert(Math.abs(outlet("eff") - 64.01) < 0.1);
+      assert.equal(nodes.C3L1.tracer[0], 0);
+      assert(nodes.C3L1.tracer.at(-1) > 0 && nodes.C3L1.tracer.at(-1) <= 20.001);
+    }
+    console.log(JSON.stringify({template_id,engine:review.worker_version,hours,points,artifact:saved.artifact.checksum}));
+  }
 } finally {
   await setup.close();
   await runs.close();

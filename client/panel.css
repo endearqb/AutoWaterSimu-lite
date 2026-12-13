@@ -286,7 +286,7 @@
 .aw-workspace[data-view="result"] > [role="status"]:empty {display:none}
 .aw-workspace[data-view="model"] > .aw-model-view {display:flex;flex-direction:column;flex:1;min-height:0}
 .aw-workspace[data-view="model"] > .aw-model-view > :not(.aw-model-sheet) {flex:none;margin-inline:clamp(12px,2vw,24px)}
-.aw-workspace[data-view="model"] > [role="status"]:not(:empty) {position:absolute;left:50%;bottom:68px;transform:translateX(-50%);z-index:7;display:inline-flex;align-items:flex-start;gap:8px;margin:0;padding:4px 12px;min-height:0;border:1px solid var(--aw-line);border-radius:9999px;background:var(--aw-surface);font-size:12px;color:var(--aw-muted);box-shadow:var(--dsw-elevation-panel,none);pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap}
+.aw-workspace[data-view="model"] > [role="status"]:not(:empty) {position:absolute;left:50%;bottom:max(68px,calc(var(--aw-run-bar-height,0px) + 24px));transform:translateX(-50%);z-index:7;display:inline-flex;align-items:flex-start;gap:8px;margin:0;padding:4px 12px;min-height:0;border:1px solid var(--aw-line);border-radius:9999px;background:var(--aw-surface);font-size:12px;color:var(--aw-muted);box-shadow:var(--dsw-elevation-panel,none);pointer-events:none;max-width:calc(100% - 24px);white-space:nowrap}
 .aw-workspace[data-view="model"]:has(.aw-runs[data-open="true"]) > [role="status"]:not(:empty) {top:60px;bottom:auto}
 .aw-workspace[data-view="model"] > [role="status"][data-tone="alert"]:not(:empty) {border-radius:12px;padding:7px 10px 7px 12px;border-color:var(--aw-error);color:var(--aw-error);white-space:normal;overflow-wrap:anywhere;pointer-events:auto;user-select:text;max-width:min(520px,calc(100% - 24px));max-height:30%;overflow:auto}
 .aw-workspace > [role="status"] .aw-status-fault {display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -295,14 +295,13 @@
 .aw-workspace > [role="status"] .aw-status-locate {flex:none;align-self:center;margin:0;padding:2px 10px;border:0.5px solid var(--dsw-alias-border-l4,currentColor);border-radius:9999px;background:transparent;color:var(--dsw-alias-label-primary,CanvasText);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .aw-workspace > [role="status"] .aw-status-locate:hover {background:var(--dsw-alias-interactive-bg-hover,Canvas)}
 .aw-workspace > [role="status"] .aw-status-close {flex:none;border:0;background:transparent;color:inherit;padding:0 4px;line-height:1.2;font-size:15px;cursor:pointer}
-@container (max-width:560px) {.aw-workspace[data-view="model"] > [role="status"] {bottom:102px}}
 /* A UDM model sheet covers the bottom of the canvas; status notes move above the diagram. */
 .aw-workspace[data-view="model"]:has([data-udm-sheet]) > [role="status"]:not(:empty) {top:64px;bottom:auto}
+/* A decision receipt hangs at the same height: the status message moves below it instead of under it. */
+.aw-workspace[data-view="model"]:has([data-aw-toast]):has([data-udm-sheet]) > [role="status"]:not(:empty),
+.aw-workspace[data-view="model"]:has([data-aw-toast]):has(.aw-runs[data-open="true"]) > [role="status"]:not(:empty) {top:104px;bottom:auto}
 .aw-model-sheet {min-width:0;margin:0}
 .aw-workspace[data-view="model"] .aw-model-sheet {display:flex;flex-direction:column;flex:1;min-height:0}
-.aw-canvas-top {position:absolute;top:12px;left:12px;right:12px;z-index:6;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
-.aw-canvas-top-right {flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;gap:8px;pointer-events:none}
-@container (max-width:560px) {.aw-canvas-top {top:10px;left:10px;right:10px;gap:6px}.aw-canvas-top-right {gap:6px}}
 .aw-canvas-size {flex:1;min-height:0;min-width:0;position:relative}
 .aw-canvas-size .aw-canvas {height:100%;box-sizing:border-box;position:relative;container-type:inline-size;border:0;border-radius:0;overflow:hidden}
 .aw-inspector-fields {display:grid;gap:10px}

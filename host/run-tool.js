@@ -1,3 +1,4 @@
+import { registerDomainTools } from "./model-session.js";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { Fault } from "./projects.js";
 import { compactReview, reviewDetails, reviewReceipt } from "./run-review.js";
@@ -21,7 +22,7 @@ function requestRunApproval(ctx, exec, review) {
 }
 
 export function registerRuns(ctx, runs, projects, output, setup) {
-  ctx.tools.register(
+  return registerDomainTools(ctx,
     defineTool({
       name: "aw_run",
       description:

@@ -1,0 +1,115 @@
+{
+  "schema_version": "aw_project.v1",
+  "project_id": "clarifier_layers",
+  "revision": 1,
+  "model_family": "udm",
+  "editor": {
+    "schema_version": "canvas_graph.v1",
+    "graph_id": "clarifier_layers",
+    "name": "一维四层 · 反应性预跑 · 合成算例",
+    "exported_at": "2026-12-13T02:33:12.710Z",
+    "nodes": [
+      {"id":"feed","type":"input","position":{"x":0,"y":220},"data":{"label":"进泥","volume":1,"TSS":3000,"tracer":20}},
+      {"id":"L1","type":"udm","position":{"x":340,"y":0},"data":{"label":"L1 顶层","volume":100,"TSS":35,"tracer":20}},
+      {"id":"L2","type":"udm","position":{"x":340,"y":220},"data":{"label":"L2 进料层","volume":100,"TSS":3000,"tracer":20}},
+      {"id":"L3","type":"udm","position":{"x":340,"y":440},"data":{"label":"L3 浓缩层","volume":100,"TSS":4600,"tracer":20}},
+      {"id":"L4","type":"udm","position":{"x":340,"y":660},"data":{"label":"L4 底层","volume":100,"TSS":7150,"tracer":20}},
+      {"id":"eff","type":"output","position":{"x":680,"y":0},"data":{"label":"上清","volume":1,"TSS":0,"tracer":20}},
+      {"id":"waste","type":"output","position":{"x":680,"y":660},"data":{"label":"底流","volume":1,"TSS":0,"tracer":20}}
+    ],
+    "edges": [
+      {"id":"in","source":"feed","target":"L2","data":{"flow_rate":100}},
+      {"id":"up","source":"L2","target":"L1","data":{"flow_rate":60}},
+      {"id":"down1","source":"L2","target":"L3","data":{"flow_rate":40}},
+      {"id":"down2","source":"L3","target":"L4","data":{"flow_rate":40}},
+      {"id":"clear","source":"L1","target":"eff","data":{"flow_rate":60}},
+      {"id":"sludge","source":"L4","target":"waste","data":{"flow_rate":40}},
+      {"id":"mass0","source":"L1","target":"L2","data":{"kind":"transfer","group":"clar","parameters":{"above_feed":1}}},
+      {"id":"mass1","source":"L2","target":"L3","data":{"kind":"transfer","group":"clar","parameters":{"above_feed":0}}},
+      {"id":"mass2","source":"L3","target":"L4","data":{"kind":"transfer","group":"clar","parameters":{"above_feed":0}}}
+    ],
+    "metadata": {
+      "authoring_mode": "blank",
+      "component_schema": {"components":["TSS","tracer"],"unit":"mg/L"},
+      "customParameters": [{"name":"TSS","label":"TSS","basis":"TSS","unit":"mg/L"},{"name":"tracer","label":"tracer","basis":"tracer","unit":"mg/L"}],
+      "calculationParameters": {"hours":240,"steps_per_hour":1,"solver_method":"bdf_sparse","tolerance":1e-9},
+      "transfer_groups": {
+        "clar": {
+          "parameters": {"area":100,"v0":19.75,"vmax":10.416666666666666,"rh":0.000576,"rp":0.00286,"fns":0.00228,"xt":3000},
+          "edge_parameters": ["above_feed"],
+          "bindings": {"Xu":{"at":"source","weights":{"TSS":1}},"Xd":{"at":"target","weights":{"TSS":1}},"Xin":{"at":"feed","weights":{"TSS":1}}},
+          "definitions": [
+            {"name":"u","expr":"max(Xu-fns*Xin,0)"},
+            {"name":"d","expr":"max(Xd-fns*Xin,0)"},
+            {"name":"Ju","expr":"Xu*clip(v0*(exp(-rh*u)-exp(-rp*u)),0,vmax)"},
+            {"name":"Jd","expr":"Xd*clip(v0*(exp(-rh*d)-exp(-rp*d)),0,vmax)"},
+            {"name":"F","expr":"area*where(above_feed*(Xd<=xt),Ju,min(Ju,Jd))"}
+          ],
+          "flux_g_h": {"TSS":"F"}
+        }
+      }
+    },
+    "ui_state": {
+      "layout_hints": {
+        "feed": {"x":0,"y":220},
+        "L1": {"x":340,"y":0},
+        "L2": {"x":340,"y":220},
+        "L3": {"x":340,"y":440},
+        "L4": {"x":340,"y":660},
+        "eff": {"x":680,"y":0},
+        "waste": {"x":680,"y":660}
+      }
+    }
+  },
+  "udm_workspace": {
+    "schema_version": "aw_udm_workspace.v1",
+    "versions": [
+      {
+        "model_id": "bc69b5ba-2d86-434a-8be9-83e634ca1908",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "definition": {
+          "name": "颗粒汇项测试",
+          "conserve_mass": false,
+          "description": "",
+          "components": [{"name":"X","basis":"TSS","unit":"mg/L"},{"name":"T","basis":"tracer","unit":"mg/L"}],
+          "parameters": [{"name":"k","unit":"1/h","default_value":0.005,"source":"合成验证"}],
+          "processes": [{"name":"颗粒汇项","rate_expr":"k*X","rate_unit":"mg TSS/(L*h)","stoich_expr":{"X":-1}}],
+          "schema_version": "udm_draft.v2",
+          "time_conversion": "compile_to_hours",
+          "definitions": []
+        }
+      }
+    ],
+    "bindings": {
+      "L1": {
+        "model_id": "bc69b5ba-2d86-434a-8be9-83e634ca1908",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "variable_bindings": [{"local_var":"X","canonical_var":"TSS"},{"local_var":"T","canonical_var":"tracer"}],
+        "parameter_overrides": {}
+      },
+      "L2": {
+        "model_id": "bc69b5ba-2d86-434a-8be9-83e634ca1908",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "variable_bindings": [{"local_var":"X","canonical_var":"TSS"},{"local_var":"T","canonical_var":"tracer"}],
+        "parameter_overrides": {}
+      },
+      "L3": {
+        "model_id": "bc69b5ba-2d86-434a-8be9-83e634ca1908",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "variable_bindings": [{"local_var":"X","canonical_var":"TSS"},{"local_var":"T","canonical_var":"tracer"}],
+        "parameter_overrides": {}
+      },
+      "L4": {
+        "model_id": "bc69b5ba-2d86-434a-8be9-83e634ca1908",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "variable_bindings": [{"local_var":"X","canonical_var":"TSS"},{"local_var":"T","canonical_var":"tracer"}],
+        "parameter_overrides": {}
+      }
+    }
+  }
+}

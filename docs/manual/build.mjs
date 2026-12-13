@@ -56,7 +56,7 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AutoWaterSimu Lite 水处理建模 · 使用说明书 ${BUILD}</title>
 <style>
-/* @deepseek-ai/dsh-client-ui-theme 0.2.2-rc.2 (MIT) — DSH host tokens */
+/* @deepseek-ai/dsh-client-ui-theme 0.3.0-rc.1 (MIT) — DSH host tokens */
 ${theme}
 </style>
 <style>

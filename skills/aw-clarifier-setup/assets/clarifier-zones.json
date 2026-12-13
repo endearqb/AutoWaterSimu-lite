@@ -1,0 +1,107 @@
+{
+  "schema_version": "aw_project.v1",
+  "project_id": "clarifier_zones",
+  "revision": 1,
+  "model_family": "udm",
+  "editor": {
+    "schema_version": "canvas_graph.v1",
+    "graph_id": "clarifier_zones",
+    "name": "等效三区 · 四层预跑标定 · 合成算例",
+    "exported_at": "2026-12-13T02:33:14.505Z",
+    "nodes": [
+      {"id":"feed","type":"input","position":{"x":0,"y":155},"data":{"label":"进泥","volume":1,"TSS":3000,"tracer":20}},
+      {"id":"F","type":"udm","position":{"x":300,"y":155},"data":{"label":"F 进料区","volume":100,"TSS":2985.0746268656717,"tracer":20}},
+      {
+        "id": "C",
+        "type": "udm",
+        "position": {"x":620,"y":0},
+        "data": {"label":"C 澄清区","volume":210.99627686524215,"TSS":65.80608841020774,"tracer":20}
+      },
+      {
+        "id": "B",
+        "type": "udm",
+        "position": {"x":620,"y":310},
+        "data": {"label":"B 泥区","volume":89.00372313475785,"TSS":7281.234704906929,"tracer":20}
+      },
+      {"id":"eff","type":"output","position":{"x":950,"y":0},"data":{"label":"上清","volume":1,"TSS":0,"tracer":20}},
+      {"id":"waste","type":"output","position":{"x":950,"y":310},"data":{"label":"底流","volume":1,"TSS":0,"tracer":20}}
+    ],
+    "edges": [
+      {"id":"in","source":"feed","target":"F","data":{"flow_rate":100}},
+      {"id":"up","source":"F","target":"C","data":{"flow_rate":60}},
+      {"id":"down","source":"F","target":"B","data":{"flow_rate":40}},
+      {"id":"clear","source":"C","target":"eff","data":{"flow_rate":60}},
+      {"id":"sludge","source":"B","target":"waste","data":{"flow_rate":40}},
+      {"id":"settle","source":"C","target":"B","data":{"kind":"transfer","group":"settle","parameters":{}}}
+    ],
+    "metadata": {
+      "authoring_mode": "blank",
+      "component_schema": {"components":["TSS","tracer"],"unit":"mg/L"},
+      "customParameters": [{"name":"TSS","label":"TSS","basis":"TSS","unit":"mg/L"},{"name":"tracer","label":"tracer","basis":"tracer","unit":"mg/L"}],
+      "calculationParameters": {"hours":24,"steps_per_hour":12,"solver_method":"bdf_sparse","tolerance":1e-9},
+      "transfer_groups": {
+        "settle": {
+          "parameters": {},
+          "edge_parameters": [],
+          "definitions": [],
+          "bindings": {"Cs":{"at":"source","weights":{"TSS":1}},"Ct":{"at":"target","weights":{"TSS":1}}},
+          "flux_g_h": {"TSS":"2660.6457295814675*Cs"}
+        }
+      }
+    },
+    "ui_state": {
+      "layout_hints": {
+        "feed": {"x":0,"y":155},
+        "F": {"x":300,"y":155},
+        "C": {"x":620,"y":0},
+        "B": {"x":620,"y":310},
+        "eff": {"x":950,"y":0},
+        "waste": {"x":950,"y":310}
+      }
+    }
+  },
+  "udm_workspace": {
+    "schema_version": "aw_udm_workspace.v1",
+    "versions": [
+      {
+        "model_id": "fa325c26-efb2-4f3d-9f18-58afa9df11bf",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "definition": {
+          "name": "颗粒汇项测试",
+          "conserve_mass": false,
+          "description": "",
+          "components": [{"name":"X","basis":"TSS","unit":"mg/L"},{"name":"T","basis":"tracer","unit":"mg/L"}],
+          "parameters": [{"name":"k","unit":"1/h","default_value":0.005,"source":"合成验证"}],
+          "processes": [{"name":"颗粒汇项","rate_expr":"k*X","rate_unit":"mg TSS/(L*h)","stoich_expr":{"X":-1}}],
+          "schema_version": "udm_draft.v2",
+          "time_conversion": "compile_to_hours",
+          "definitions": []
+        }
+      }
+    ],
+    "bindings": {
+      "F": {
+        "model_id": "fa325c26-efb2-4f3d-9f18-58afa9df11bf",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "variable_bindings": [{"local_var":"X","canonical_var":"TSS"},{"local_var":"T","canonical_var":"tracer"}],
+        "parameter_overrides": {}
+      },
+      "C": {
+        "model_id": "fa325c26-efb2-4f3d-9f18-58afa9df11bf",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "variable_bindings": [{"local_var":"X","canonical_var":"TSS"},{"local_var":"T","canonical_var":"tracer"}],
+        "parameter_overrides": {}
+      },
+      "B": {
+        "model_id": "fa325c26-efb2-4f3d-9f18-58afa9df11bf",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "variable_bindings": [{"local_var":"X","canonical_var":"TSS"},{"local_var":"T","canonical_var":"tracer"}],
+        "parameter_overrides": {}
+      }
+    }
+  }
+}

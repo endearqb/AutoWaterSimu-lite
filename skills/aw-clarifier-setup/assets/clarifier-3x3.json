@@ -1,0 +1,308 @@
+{
+  "schema_version": "aw_project.v1",
+  "project_id": "clarifier_grid_3x3",
+  "revision": 1,
+  "model_family": "udm",
+  "editor": {
+    "schema_version": "canvas_graph.v1",
+    "graph_id": "clarifier_grid_3x3",
+    "name": "平流沉淀池 3×3 · 合成算例",
+    "exported_at": "2026-12-13T01:17:06.875Z",
+    "nodes": [
+      {"id":"feed","type":"input","position":{"x":0,"y":220},"data":{"label":"进泥","volume":1,"TSS":3000,"tracer":20}},
+      {"id":"eff","type":"output","position":{"x":1200,"y":0},"data":{"label":"上清","volume":1,"TSS":0,"tracer":0}},
+      {"id":"waste","type":"output","position":{"x":0,"y":440},"data":{"label":"底流","volume":1,"TSS":0,"tracer":0}},
+      {"id":"C1L1","type":"tank","position":{"x":300,"y":0},"data":{"label":"上层1","volume":40,"TSS":70,"tracer":0}},
+      {"id":"C2L1","type":"tank","position":{"x":600,"y":0},"data":{"label":"上层2","volume":40,"TSS":70,"tracer":0}},
+      {"id":"C3L1","type":"tank","position":{"x":900,"y":0},"data":{"label":"上层3","volume":40,"TSS":70,"tracer":0}},
+      {"id":"C1L2","type":"tank","position":{"x":300,"y":220},"data":{"label":"中层1","volume":40,"TSS":1800,"tracer":0}},
+      {"id":"C2L2","type":"tank","position":{"x":600,"y":220},"data":{"label":"中层2","volume":40,"TSS":1800,"tracer":0}},
+      {"id":"C3L2","type":"tank","position":{"x":900,"y":220},"data":{"label":"中层3","volume":40,"TSS":1800,"tracer":0}},
+      {"id":"C1L3","type":"tank","position":{"x":300,"y":440},"data":{"label":"底层1","volume":40,"TSS":6000,"tracer":0}},
+      {"id":"C2L3","type":"tank","position":{"x":600,"y":440},"data":{"label":"底层2","volume":40,"TSS":6000,"tracer":0}},
+      {"id":"C3L3","type":"tank","position":{"x":900,"y":440},"data":{"label":"底层3","volume":40,"TSS":6000,"tracer":0}}
+    ],
+    "edges": [
+      {"id":"inlet","source":"feed","target":"C1L2","data":{"flow_rate":100}},
+      {"id":"clear","source":"C3L1","target":"eff","data":{"flow_rate":60}},
+      {"id":"sludge","source":"C1L3","target":"waste","data":{"flow_rate":40}},
+      {"id":"rise1","source":"C1L2","target":"C1L1","data":{"flow_rate":20}},
+      {"id":"sink1","source":"C1L2","target":"C1L3","data":{"flow_rate":10}},
+      {"id":"top1","source":"C1L1","target":"C2L1","data":{"flow_rate":20}},
+      {"id":"mid1","source":"C1L2","target":"C2L2","data":{"flow_rate":70}},
+      {"id":"bed1","source":"C2L3","target":"C1L3","data":{"flow_rate":30}},
+      {"id":"rise2","source":"C2L2","target":"C2L1","data":{"flow_rate":20}},
+      {"id":"sink2","source":"C2L2","target":"C2L3","data":{"flow_rate":10}},
+      {"id":"top2","source":"C2L1","target":"C3L1","data":{"flow_rate":40}},
+      {"id":"mid2","source":"C2L2","target":"C3L2","data":{"flow_rate":40}},
+      {"id":"bed2","source":"C3L3","target":"C2L3","data":{"flow_rate":20}},
+      {"id":"rise3","source":"C3L2","target":"C3L1","data":{"flow_rate":20}},
+      {"id":"sink3","source":"C3L2","target":"C3L3","data":{"flow_rate":20}},
+      {"id":"mx11","source":"C1L1","target":"C2L1","data":{"kind":"transfer","group":"dispersion","parameters":{"K":2}}},
+      {"id":"mx12","source":"C1L2","target":"C2L2","data":{"kind":"transfer","group":"dispersion","parameters":{"K":2}}},
+      {"id":"mx13","source":"C1L3","target":"C2L3","data":{"kind":"transfer","group":"dispersion","parameters":{"K":2}}},
+      {"id":"g11","source":"C1L1","target":"C1L2","data":{"kind":"transfer","group":"settle1","parameters":{"above_feed":1}}},
+      {"id":"mz11","source":"C1L1","target":"C1L2","data":{"kind":"transfer","group":"dispersion","parameters":{"K":0.5}}},
+      {"id":"g12","source":"C1L2","target":"C1L3","data":{"kind":"transfer","group":"settle1","parameters":{"above_feed":0}}},
+      {"id":"mz12","source":"C1L2","target":"C1L3","data":{"kind":"transfer","group":"dispersion","parameters":{"K":0.5}}},
+      {"id":"mx21","source":"C2L1","target":"C3L1","data":{"kind":"transfer","group":"dispersion","parameters":{"K":2}}},
+      {"id":"mx22","source":"C2L2","target":"C3L2","data":{"kind":"transfer","group":"dispersion","parameters":{"K":2}}},
+      {"id":"mx23","source":"C2L3","target":"C3L3","data":{"kind":"transfer","group":"dispersion","parameters":{"K":2}}},
+      {"id":"g21","source":"C2L1","target":"C2L2","data":{"kind":"transfer","group":"settle2","parameters":{"above_feed":1}}},
+      {"id":"mz21","source":"C2L1","target":"C2L2","data":{"kind":"transfer","group":"dispersion","parameters":{"K":0.5}}},
+      {"id":"g22","source":"C2L2","target":"C2L3","data":{"kind":"transfer","group":"settle2","parameters":{"above_feed":0}}},
+      {"id":"mz22","source":"C2L2","target":"C2L3","data":{"kind":"transfer","group":"dispersion","parameters":{"K":0.5}}},
+      {"id":"g31","source":"C3L1","target":"C3L2","data":{"kind":"transfer","group":"settle3","parameters":{"above_feed":1}}},
+      {"id":"mz31","source":"C3L1","target":"C3L2","data":{"kind":"transfer","group":"dispersion","parameters":{"K":0.5}}},
+      {"id":"g32","source":"C3L2","target":"C3L3","data":{"kind":"transfer","group":"settle3","parameters":{"above_feed":0}}},
+      {"id":"mz32","source":"C3L2","target":"C3L3","data":{"kind":"transfer","group":"dispersion","parameters":{"K":0.5}}}
+    ],
+    "metadata": {
+      "authoring_mode": "blank",
+      "component_schema": {
+        "components": [
+          "TSS",
+          "tracer"
+        ],
+        "unit": "mg/L"
+      },
+      "customParameters": [
+        {
+          "name": "TSS",
+          "label": "TSS",
+          "basis": "TSS",
+          "unit": "mg/L"
+        },
+        {
+          "name": "tracer",
+          "label": "保守示踪物",
+          "basis": "tracer",
+          "unit": "mg/L"
+        }
+      ],
+      "calculationParameters": {
+        "hours": 24,
+        "steps_per_hour": 120,
+        "solver_method": "bdf_sparse",
+        "tolerance": 1e-9
+      },
+      "transfer_groups": {
+        "dispersion": {
+          "parameters": {},
+          "edge_parameters": [
+            "K"
+          ],
+          "definitions": [],
+          "bindings": {
+            "Xs": {
+              "at": "source",
+              "weights": {
+                "TSS": 1
+              }
+            },
+            "Xt": {
+              "at": "target",
+              "weights": {
+                "TSS": 1
+              }
+            },
+            "Ts": {
+              "at": "source",
+              "weights": {
+                "tracer": 1
+              }
+            },
+            "Tt": {
+              "at": "target",
+              "weights": {
+                "tracer": 1
+              }
+            }
+          },
+          "flux_g_h": {
+            "TSS": "K*(Xs-Xt)",
+            "tracer": "K*(Ts-Tt)"
+          }
+        },
+        "settle1": {
+          "parameters": {
+            "area": 40,
+            "v0": 19.75,
+            "vmax": 10.416666666666666,
+            "rh": 0.000576,
+            "rp": 0.00286,
+            "fns": 0.00228,
+            "xt": 3000
+          },
+          "edge_parameters": [
+            "above_feed"
+          ],
+          "bindings": {
+            "Xu": {
+              "at": "source",
+              "weights": {
+                "TSS": 1
+              }
+            },
+            "Xd": {
+              "at": "target",
+              "weights": {
+                "TSS": 1
+              }
+            },
+            "Xin": {
+              "at": "feed",
+              "weights": {
+                "TSS": 1
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "u",
+              "expr": "max(Xu-fns*Xin,0)"
+            },
+            {
+              "name": "d",
+              "expr": "max(Xd-fns*Xin,0)"
+            },
+            {
+              "name": "Ju",
+              "expr": "Xu*clip(v0*(exp(-rh*u)-exp(-rp*u)),0,vmax)"
+            },
+            {
+              "name": "Jd",
+              "expr": "Xd*clip(v0*(exp(-rh*d)-exp(-rp*d)),0,vmax)"
+            },
+            {
+              "name": "F",
+              "expr": "area*where(above_feed*(Xd<=xt),Ju,min(Ju,Jd))"
+            }
+          ],
+          "flux_g_h": {
+            "TSS": "F"
+          }
+        },
+        "settle2": {
+          "parameters": {
+            "area": 40,
+            "v0": 19.75,
+            "vmax": 10.416666666666666,
+            "rh": 0.000576,
+            "rp": 0.00286,
+            "fns": 0.00228,
+            "xt": 3000
+          },
+          "edge_parameters": [
+            "above_feed"
+          ],
+          "bindings": {
+            "Xu": {
+              "at": "source",
+              "weights": {
+                "TSS": 1
+              }
+            },
+            "Xd": {
+              "at": "target",
+              "weights": {
+                "TSS": 1
+              }
+            },
+            "Xin": {
+              "at": "feed",
+              "weights": {
+                "TSS": 1
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "u",
+              "expr": "max(Xu-fns*Xin,0)"
+            },
+            {
+              "name": "d",
+              "expr": "max(Xd-fns*Xin,0)"
+            },
+            {
+              "name": "Ju",
+              "expr": "Xu*clip(v0*(exp(-rh*u)-exp(-rp*u)),0,vmax)"
+            },
+            {
+              "name": "Jd",
+              "expr": "Xd*clip(v0*(exp(-rh*d)-exp(-rp*d)),0,vmax)"
+            },
+            {
+              "name": "F",
+              "expr": "area*where(above_feed*(Xd<=xt),Ju,min(Ju,Jd))"
+            }
+          ],
+          "flux_g_h": {
+            "TSS": "F"
+          }
+        },
+        "settle3": {
+          "parameters": {
+            "area": 40,
+            "v0": 19.75,
+            "vmax": 10.416666666666666,
+            "rh": 0.000576,
+            "rp": 0.00286,
+            "fns": 0.00228,
+            "xt": 3000
+          },
+          "edge_parameters": [
+            "above_feed"
+          ],
+          "bindings": {
+            "Xu": {
+              "at": "source",
+              "weights": {
+                "TSS": 1
+              }
+            },
+            "Xd": {
+              "at": "target",
+              "weights": {
+                "TSS": 1
+              }
+            },
+            "Xin": {
+              "at": "feed",
+              "weights": {
+                "TSS": 1
+              }
+            }
+          },
+          "definitions": [
+            {
+              "name": "u",
+              "expr": "max(Xu-fns*Xin,0)"
+            },
+            {
+              "name": "d",
+              "expr": "max(Xd-fns*Xin,0)"
+            },
+            {
+              "name": "Ju",
+              "expr": "Xu*clip(v0*(exp(-rh*u)-exp(-rp*u)),0,vmax)"
+            },
+            {
+              "name": "Jd",
+              "expr": "Xd*clip(v0*(exp(-rh*d)-exp(-rp*d)),0,vmax)"
+            },
+            {
+              "name": "F",
+              "expr": "area*where(above_feed*(Xd<=xt),Ju,min(Ju,Jd))"
+            }
+          ],
+          "flux_g_h": {
+            "TSS": "F"
+          }
+        }
+      }
+    },
+    "ui_state": {}
+  }
+}

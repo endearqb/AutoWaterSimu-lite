@@ -309,19 +309,35 @@ export function parseDocumentText(text) {
       );
     return value;
   });
-  // JSON.parse otherwise silently keeps only the last occurrence of a duplicate key.
+  // JSON.parse otherwise silently keeps only the last occurrence of a duplicate key. The text has parsed, so a
+  // linear scan suffices; it jumps over each string with indexOf, as a regex over a long string literal can exhaust the stack.
   const scopes = [];
-  for (const match of text.matchAll(/"(?:\\[\s\S]|[^"\\])*"\s*:?|[{}[\]]/g)) {
-    const token = match[0];
-    if (token === "{") scopes.push(new Set());
-    else if (token === "[") scopes.push(null);
-    else if (token === "}" || token === "]") scopes.pop();
-    else if (token.endsWith(":")) {
-      const key = JSON.parse(token.slice(0, -1)),
-        names = scopes.at(-1);
-      if (names.has(key))
-        throw new Fault("DUPLICATE_KEY", 422, "重复的 JSON 字段 " + key);
-      names.add(key);
+  let slash = text.indexOf("\\");
+  const backslash = from => {
+    if (slash !== -1 && slash < from) slash = text.indexOf("\\", from);
+    return slash;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "{") scopes.push(new Set());
+    else if (ch === "[") scopes.push(null);
+    else if (ch === "}" || ch === "]") scopes.pop();
+    else if (ch === '"') {
+      let end = i + 1, quote = text.indexOf('"', end);
+      for (let b = backslash(end); b !== -1 && b < quote; b = backslash(end)) {
+        end = b + 2;
+        if (end > quote) quote = text.indexOf('"', end);
+      }
+      let k = quote + 1;
+      while (text[k] === " " || text[k] === "\t" || text[k] === "\n" || text[k] === "\r") k++;
+      if (text[k] === ":") {
+        const key = JSON.parse(text.slice(i, quote + 1)),
+          names = scopes.at(-1);
+        if (names.has(key))
+          throw new Fault("DUPLICATE_KEY", 422, "重复的 JSON 字段 " + key);
+        names.add(key);
+      }
+      i = quote;
     }
   }
   return document;

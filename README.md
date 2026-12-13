@@ -6,6 +6,10 @@
 
 ## 在 DSH 安装
 
+当前源码为 Lite `0.2.0`，适配 DSH `0.3.0-rc.1`。Lite 只提供开环建模和 NumPy/SciPy CPU 计算。桌面版自带 Node.js，开发和 Web CLI 需要 Node.js `^24.22.3 || >=26.13.1`。
+
+本地验证可直接运行下方的 `npm run dev`。使用 npm、市场或索引安装时，请先核对发布版本与宿主要求。
+
 在社区市场 DSH Market 搜索 `AutoWaterSimu` 即可找到插件。[市场详情页](https://dsh.market/?plugin=endearqb%2FAutoWaterSimu-lite)
 
 1. 打开 DSH 的「插件」→「添加插件」，粘贴下面的仓库地址，安装后启用插件。Lite 和完整版使用相同的建模命令；在一个 profile 中启用其中一个即可。
@@ -15,8 +19,21 @@
    ```
 
 2. 输入 `/开始建模`，选择「空白 UDM 项目」。也可以从左侧的 **AutoWaterSimu Lite** 进入工作台。
-3. 打开画布顶部的 **新建 → UDM开环BSM1项目 → 确认新建并切换**。每次确认都会创建独立的可编辑副本。示例含 5 个绑定反应模型的生化池、10 层二沉池和 28 条连线。[下载示例 JSON](examples/UDM开环BSM1项目.json)
+3. 打开画布顶部的 **新建 → 示例 → UDM开环BSM1项目 → 确认新建并切换**。每次确认都会创建独立的可编辑副本。示例含 5 个绑定反应模型的生化池、10 层二沉池和 28 条连线。[下载示例 JSON](examples/UDM开环BSM1项目.json)
 4. 首次计算时点 **准备计算环境**。插件按平台从 GitHub Releases 下载计算清单指定的 CPython、NumPy 和 SciPy，并校验 SHA-256。就绪后点 **预检运行 → 确认运行**。示例默认运行 100 天，每小时保存一次，共 2,401 个保存点。以后可离线运行。
+
+### 选择示例
+
+「新建」中保留「空白 UDM 项目」。展开「示例」后选择项目，先查看流程和计算规模，再确认新建独立副本。
+
+| 示例 | 适合查看 | 默认运行 |
+| --- | --- | --- |
+| UDM开环BSM1项目 | 五池、十层二沉池、内回流和污泥回流 | 100 天，2,401 个保存点 |
+| [一维沉淀池（十层 Takács）](skills/aw-clarifier-setup/assets/clarifier-1d.json) | L5 进泥、垂向浓度与九个沉降界面 | 24 小时，289 个保存点 |
+| [二维沉淀池（3×3）](skills/aw-clarifier-setup/assets/clarifier-3x3.json) | 九格配水、沉降和弥散的合成算例 | 24 小时，2,881 个保存点 |
+| 混合槽 | 进水、混合槽和排口的物料衡算 | 4 小时，241 个保存点 |
+
+[沉淀池建模技能](skills/aw-clarifier-setup/SKILL.md)说明如何选型、核算颗粒分流和库存，以及如何用一维预跑结果标定三区。示例参数用于演示。预检时项目快照和计算输入各限 8 MiB，超过时请减少时序数据。
 
 ### 从 npm 安装
 
@@ -28,13 +45,13 @@ dsh plugin --profile web add dsh-autowatersimu-lite
 
 已启用 DSH Plugin Hub 的用户可在「插件中心」搜索 `AutoWaterSimu`。看到发布仓库为 `endearqb/AutoWaterSimu-lite` 的条目后，点击「安装」并启用。[查看收录进度](https://github.com/dshplugin/dsh-plugin-hub/issues/1067)
 
-如果目录尚未同步或 npm 新版本仍在等待期内，可以用 GitHub 标签安装同一版本。
+仍在使用 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5` 或 `0.2.3-alpha.2` 至 `0.2.3-alpha.4` 时，可用 GitHub 标签安装旧版 Lite `0.1.1`。
 
 ```sh
 dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1
 ```
 
-插件兼容范围为 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5` 或 `0.2.3-alpha.2` 至 `0.2.3-alpha.4`。仓库自带已构建的客户端和校验器。受管计算包支持 Apple Silicon Mac（macOS 12 或更高）和 Windows x64，使用 Python 3.11.15、NumPy 1.26.4 和 SciPy 1.16.1。网络受限时可从发布页取得本平台的 ZIP，在工作台选择「离线计算包」。[发布下载](https://github.com/endearqb/AutoWaterSimu-lite/releases/latest)
+仓库自带已构建的客户端和校验器。受管计算包支持 Apple Silicon Mac（macOS 12 或更高）和 Windows x64，使用 Python 3.11.15、NumPy 1.26.4 和 SciPy 1.16.1。网络受限时可从发布页取得本平台的 ZIP，在工作台选择「离线计算包」。[发布下载](https://github.com/endearqb/AutoWaterSimu-lite/releases/latest)
 
 ### 从「发现」安装
 
@@ -49,12 +66,30 @@ dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1
 
 ## 开发和验证
 
-使用 Node.js ≥24.9，在仓库根目录执行以下命令。常规检查涵盖 ESLint、已有 TypeScript 诊断基线、构建和示例项目创建回归。
+使用符合上述版本要求的 Node.js，在仓库根目录执行以下命令。常规检查涵盖 ESLint、TypeScript 历史诊断基线、构建、DSH 工具注册、附件读取、示例创建及数值显示回归。
 
 ```sh
 npm ci
 npm run check
 ```
+
+### 独立运行和测试 DSH
+
+在 Lite 仓库根目录执行 `npm ci` 后，准备好 pnpm，再运行以下命令。UI 测试还需要本机安装 Google Chrome。
+
+```sh
+npm run setup:dsh  # 首次使用或清理工具链后执行
+npm run dev        # 启动开发宿主，按 Ctrl+C 停止
+npm run test:ui    # 用独立宿主和 Chrome 验证当前构建
+```
+
+`setup:dsh` 把 DSH `0.3.0-rc.1` 安装到本仓库的 `.runtime/dsh03-tools/`。两个启动命令只使用这里的 CLI，每次都会重新构建 Lite。常规 `npm run check` 无需安装宿主。
+
+- 开发宿主使用 `aw-lite-dev` profile，默认端口 `35846`，可通过 `AW_LITE_DEV_PORT` 调整。开发数据保存在 `.runtime/dev-current/`，项目位于其下的 `dsh/autowatersimu-lite/projects/`。清理工具链时请保留开发数据。
+- UI 测试每次使用新的 `.runtime/ui-*/` 目录、`lite-test` profile 和空闲端口，验证示例项目的拒绝、确认、重新加载、键盘操作和窄栏布局。截图和 `checks.json` 保存在该次测试目录中。将环境变量 `AW_LITE_UI_COMPUTE` 设为本平台计算包 ZIP 路径，可额外验证离线自检、实际运行和双组结果对照。
+- 两个命令分别设置 `DSH_HOME`、`DSH_DOCUMENTS_HOME` 和 `DSH_AGENTS_HOME`，忽略外部的 `AW_PROJECT_ROOT`、`AW_PYTHON` 和 `AW_DSH_CLI` 等设置。可与完整版在不同端口同时运行。
+
+### 说明书与求解器
 
 运行 `npm run manual` 可生成离线说明书 `docs/manual/index.html`。主分支更新后，GitHub Pages 自动发布对应版本。[手册构建说明](docs/manual/README.md)
 

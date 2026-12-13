@@ -51,7 +51,11 @@ const js = (await transform(rawJs, { minify: true, legalComments: "eof" })).code
 fs.mkdirSync("lib", { recursive: true });
 fs.writeFileSync(
   "lib/client.js",
-  `window.__ModuleLoader__.load({id:"dsh-autowatersimu-lite",factory:(require)=>{const module={exports:{}};const exports=module.exports;\n${js}\nconst face=module.exports;return {...face,apply(ctx){ctx.effect(()=>{const css=document.createElement('style');css.textContent=${JSON.stringify(css)};document.head.append(css);return ()=>css.remove()});return face.apply(ctx)}}}});`,
+  `window.__ModuleLoader__.load({id:"dsh-autowatersimu-lite",
+meta:()=>({stylesheets:{"client.css":{text:()=>${JSON.stringify(css)}}}}),
+factory:(require)=>{const module={exports:{}};const exports=module.exports;
+${js}
+return module.exports}});`,
 );
 const { contractMetafile } = await import("./compile-contracts.mjs");
 await import("./build-bsm1.mjs");

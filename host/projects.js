@@ -644,11 +644,17 @@ export class Projects {
     compileTransfers(graph);
     const current_name = create ? undefined : (listed ?? archived.find(p => p.id === target_id)).name;
     const result_name = action === "rename" ? name : action === "duplicate" ? name ?? current_name + " 副本" : graph.name;
+    const clarifier = create && (template_id === "clarifier_1d" || template_id === "clarifier_3x3");
     const preview = {
       capacity:graphCapacity(previewModel),
-      name: result_name, nodes: graph.nodes.map(n => ({ id: n.id, type: n.type, label: n.data.label || n.id, volume: n.data.volume ?? null })),
+      name: result_name,
+      nodes: graph.nodes.map(n => ({
+        id: n.id, type: n.type, label: n.data.label || n.id, volume: n.data.volume ?? null,
+        ...(clarifier && {position: n.position}),
+      })),
       edges: graph.edges.map(e => ({ id: e.id, source: e.source, target: e.target, kind: e.data?.kind ?? "hydraulic" })),
       bsm1_open_steady: graph.metadata?.template_source === "bsm1_open_flow",
+      ...(create && template_id === "udm_bsm1_example" && {bsm1_example: true}),
     };
     const p = this.registerProposal(entry, model, { project_action: action, generation: catalog.generation,
       ...(create ? { template_id } : { target_id, target_name: current_name }),

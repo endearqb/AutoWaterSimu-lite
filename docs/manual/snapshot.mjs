@@ -68,6 +68,8 @@ export function recordScenes() {
       mixed: { read: state(workspace("mixed")) },
       // The same editable UDM example that the Lite workbench offers under 新建.
       bsm1: { read: state(create(workspace("bsm1"), "udm_bsm1_example")) },
+      layers: { read: state(create(workspace("layers"), "clarifier_1d")) },
+      grid: { read: state(create(workspace("grid"), "clarifier_3x3")) },
       // 等待确认的流程修改；三个按钮各对应宿主的一次决定。
       proposal: { read: approved.pending, decide: { approve: after.approve, approve_and_continue: after.approve, reject: after.reject } },
       // UDM 单池：自定义反应单元，尚未绑定反应模型。

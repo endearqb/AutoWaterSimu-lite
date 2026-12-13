@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useState, type RefObject } from "react";
+import { rowStretch } from "./resultGeometry";
 import { flowLayout } from "../shared/flow-layout.js";
 import { routeHydraulicEdges } from "../shared/flow-routing.js";
 import type { Graph } from "./canvasGraph";
@@ -8,7 +9,7 @@ const objects = ".react-flow__node[data-id], .aw-flow-label[data-edge]";
 
 /** Measure border boxes before viewport transforms. Labels can change after the
  * first paint (fonts, editing, or a different result point) without a model edit. */
-function useCanvasSizes(canvas: RefObject<HTMLDivElement>, mounted: boolean) {
+function useCanvasSizes(canvas: RefObject<HTMLDivElement | null>, mounted: boolean) {
   const [sizes, setSizes] = useState(() => ({ nodes: new Map<string, Size>(), labels: new Map<string, Size>() }));
   useLayoutEffect(() => {
     const root = canvas.current;
@@ -62,12 +63,17 @@ function useCanvasSizes(canvas: RefObject<HTMLDivElement>, mounted: boolean) {
   return sizes;
 }
 
-export function useFlowLayout(graph: Graph, canvas: RefObject<HTMLDivElement>, active: Graph = graph): Graph {
+/** `spread`: the result view stretches rows apart when its readings make nodes taller than the drawing's spacing. */
+export function useFlowLayout(graph: Graph, canvas: RefObject<HTMLDivElement | null>, active: Graph = graph, spread = false): Graph {
   const sizes = useCanvasSizes(canvas, !!graph.nodes.length);
   return useMemo(() => {
-    const layout = flowLayout(active, sizes);
+    const k = spread ? rowStretch(active, sizes) : 1;
+    const top = Math.min(...active.nodes.map(n => n.position.y));
+    const at = (p: { x: number; y: number }) => (k === 1 ? p : { x: p.x, y: top + (p.y - top) * k });
+    const placed = k === 1 ? active : { ...active, nodes: active.nodes.map(n => ({ ...n, position: at(n.position) })) };
+    const layout = flowLayout(placed, sizes);
     const { positions, routes, portsByNode } = layout;
-    const drawings = routeHydraulicEdges(active, layout, sizes);
+    const drawings = routeHydraulicEdges(placed, layout, sizes);
     return {
       ...graph,
       // React Flow discards an existing node's handle bounds if a controlled update
@@ -76,7 +82,7 @@ export function useFlowLayout(graph: Graph, canvas: RefObject<HTMLDivElement>, a
         // React Flow writes rounded dimensions into this object during a resize.
         // Keep the observer's fractional geometry intact when a preview is rejected.
         const measured = sizes.nodes.get(n.id);
-        return { ...n, measured: measured && { ...measured }, position: positions.get(n.id) ?? n.position,
+        return { ...n, measured: measured && { ...measured }, position: positions.get(n.id) ?? at(n.position),
           data: { ...n.data, __awPortSpace: portsByNode.get(n.id) } };
       }),
       edges: graph.edges.map(e => {
@@ -84,5 +90,5 @@ export function useFlowLayout(graph: Graph, canvas: RefObject<HTMLDivElement>, a
         return { ...e, ...(r && {sourceHandle:r.sourceHandle, targetHandle:r.targetHandle, approach:r.approach}), drawing:drawings.get(e.id) };
       }),
     };
-  }, [graph, sizes, active]);
+  }, [graph, sizes, active, spread]);
 }

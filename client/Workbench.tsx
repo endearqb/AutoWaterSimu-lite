@@ -37,6 +37,8 @@ import { readViewport, saveViewport } from "./viewportStorage";
 import ProjectReview, { type ProjectAction, type ProjectPreview } from "./ProjectReview";
 import ProposalCard, { ImportNotice, type CatalogSource } from "./ProposalCard";
 import { overlay, proposalRows, proposalTitle, type FieldChange, type TopologyOp } from "./proposalPreview";
+import { exampleTemplates } from "../shared/example-templates.js";
+import css from "./Workbench.module.css";
 import bsmCss from "./BsmCanvas.module.css";
 import { canvasEdges, canvasNodes, type GraphEdge, type GraphNode, type Zone } from "./canvasGraph";
 import ZoneLayer, { type ZoneDrag } from "./ZoneLayer";
@@ -73,6 +75,7 @@ export default function Workbench({
         edges: GraphEdge[];
         viewport?: { x: number; y: number; zoom: number };
         metadata?: {
+          template_source?: string;
           asm1_variant?: string;
           authoring_mode?: string;
           component_schema?: { unit?: string };
@@ -124,7 +127,7 @@ export default function Workbench({
   runRequest: (op: string, body: Record<string, unknown>) => Promise<unknown>;
   onResult: (id: string) => void;
   openUdm: (id?: string) => void;
-  runControls: React.RefObject<RunControlsHandle>;
+  runControls: React.RefObject<RunControlsHandle | null>;
   requestedNode: { id: string; project: string; type?: "node" | "edge" } | null;
   setup?: SetupProps;
   topRight?: React.ReactNode;
@@ -138,6 +141,10 @@ export default function Workbench({
   const kinds = useKinds();
   const words = useWords();
   const bsm1 = model.model_family === "bsm1_open_steady";
+  // The editable UDM example has no template marker. Give tall columns toolbar space
+  // without changing the imported document or applying benchmark editing restrictions.
+  const plantCanvas = bsm1 || g.metadata?.template_source === "clarifier_1d" ||
+    (g.nodes.some(n => n.id === "L10") && g.edges.some(e => e.id === "clarifier_feed"));
   const missingInputs = useMemo(() => missingInitials(g), [g]);
   const needsInputs = g.metadata?.authoring_mode === "blank" && (!components(g).length || missingInputs.length > 0);
   const missingBinding = unbound(state, model.udm_workspace?.bindings);
@@ -612,12 +619,12 @@ export default function Workbench({
       />
       <section className="aw-model-sheet" aria-label="工艺模型工作区">
       <div className="aw-canvas-size">
-      <div className={clsx("aw-canvas", bsm1 && bsmCss.diagramCanvas)} ref={canvas} tabIndex={0} aria-label="工艺画布">
+      <div className={clsx("aw-canvas", plantCanvas && bsmCss.diagramCanvas)} ref={canvas} tabIndex={0} aria-label="工艺画布">
         <LiquidGlassDefs containerRef={canvas} />
         <ReactFlowProvider>
           <CanvasActions.Provider value={canvasActions}>
-            {bsm1 ? <div className={bsmCss.diagramViewport}>{flowCanvas}</div> : flowCanvas}
-            <div className="aw-canvas-top">
+            {plantCanvas ? <div className={bsmCss.diagramViewport}>{flowCanvas}</div> : flowCanvas}
+            <div className={clsx("aw-canvas-top", css.toolbar)} data-aw-fit="top">
               <CanvasPalette
                 startCollapsed={bsm1}
                 kinds={Object.keys(addableNodeLabels).filter(type => type !== "udm" || canAddUdm).map(type => [type, kinds[type]])}
@@ -646,14 +653,16 @@ export default function Workbench({
                     : act("apply-mode", { mode })}
                   actions={[
                     { id: "udm-blank", label: "空白 UDM 项目", run: () => act("project-preview", { ...base, template_id: "udm_blank" }) },
-                    { id: "udm-bsm1-example", label: "UDM开环BSM1项目", run: () => act("project-preview", { ...base, template_id: "udm_bsm1_example" }) },
+                    { id: "examples", label: "示例", submenu: exampleTemplates.map(({ id, name }) => ({
+                      id: "example-" + id, label: id === "mixed_tank" ? "混合槽" : name,
+                      run: () => act("project-preview", { ...base, template_id: id }),
+                    })) },
                     ...(model.model_family === "material_balance"
                       ? [{ id: "udm-convert", label: "转为 UDM 副本", run: async () => { if (await act("udm-create", { ...base, convert: true })) openUdm(); } }]
                       : []),
                     { type: "separator" as const, id: "files" },
-                    { id: "arrange", label: "整理流程图", disabled: g.nodes.length < 2,
+                    { id: "arrange", label: "整理流程图", disabled: g.nodes.length < 2 || !!waiting || !!editing,
                       run: () => act("edit-preview", { ...base, topology: [{kind:"arrange_layout", id:"graph"}] }) },
-                    { id: "template", label: "新建模板", run: () => act("create", base) },
                     { id: "import", label: "导入副本", run: () => file.current?.click() },
                     { id: "export", label: "导出项目", run: exportModel },
                     { type: "separator" as const, id: "project" },

@@ -47,12 +47,24 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
   padding: 3px 4px 3px 4px;
+  white-space: nowrap;
+}
+/* A narrow panel shortens the run names; the compare button keeps its width. */
+.runs > * {
+  min-width: 0;
+}
+.runs > :last-child {
+  flex: none;
 }
 .runChip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
   min-height: 28px;
   padding: 0 8px 0 10px;
   border: 0;
@@ -72,8 +84,14 @@
   outline-offset: 1px;
 }
 .runChip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--rv-muted);
   font-variant-numeric: tabular-nums;
+}
+.runChip > :not(span) {
+  flex: none;
 }
 .chevron {
   width: 12px;
@@ -275,6 +293,13 @@
 }
 
 @container (max-width: 640px) {
+  /* The timeline wraps to two rows here. Match the clearance of the result card. */
+  .view .canvas :global(.react-flow__controls.bottom.left) {
+    margin-bottom: 140px;
+  }
+  .view .canvas :global(.react-flow__attribution.bottom) {
+    bottom: 132px;
+  }
   .dock {
     left: 8px;
     right: 8px;

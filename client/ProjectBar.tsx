@@ -44,6 +44,7 @@ function NameEditor({ name, rename, close }: { name: string; rename: (name: stri
   return (
     <Input
       ref={input}
+      data-dsh-control
       className={css.name}
       aria-label="项目名称"
       aria-invalid={failed || undefined}
@@ -100,7 +101,7 @@ export default function ProjectBar({
       ) : (
       <label className={css.project}>
         <span className={css.srOnly}>当前项目</span>
-        <select aria-label="当前项目" value={active} disabled={disabled} onChange={(e) => select(e.target.value)}>
+        <select aria-label="当前项目" title={current} value={active} disabled={disabled} onChange={(e) => select(e.target.value)}>
           {items.map((p) => (
             <option value={p.id} key={p.id}>
               {p.name}
@@ -110,6 +111,7 @@ export default function ProjectBar({
       </label>
       )}
       <Menu
+        className={css.menu}
         open={open}
         onClose={() => setOpen(false)}
         align="end"
@@ -138,6 +140,7 @@ export default function ProjectBar({
       />
       <select className={css.mode} aria-label="Agent 模式" value={mode} disabled={disabled}
         title="全自动仅在当前会话的当前项目生效，切换项目或重启后需重新开启"
+        data-compact={mode === "full_auto" ? "全自动" : undefined}
         data-auto={mode !== "confirm" || undefined} onChange={(e) => setMode(e.target.value as AgentMode)}>
         <option value="confirm">每次确认</option>
         <option value="auto">自动应用</option>

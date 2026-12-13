@@ -28,14 +28,22 @@ export function readJSON(file, max = 1048576) {
 }
 export const jsonBytes = (value) =>
   Buffer.from(JSON.stringify(value, null, 2) + "\n");
+// Match the serialized files that reopening a run and creating a scenario must read.
+export const frozenByteLimit = 8 * 1024 * 1024;
+export function frozenDigest(value) {
+  const bytes = jsonBytes(value);
+  if (bytes.length > frozenByteLimit)
+    throw new Fault("INPUT_TOO_LARGE", 422, "项目快照或计算输入超过 8 MiB，请减少时序数据后重新预检");
+  return digest(bytes);
+}
 export const saveRecord = (dir, rec) =>
   writeJson(path.join(checked(dir), "run.json"), rec);
 function insist(value, message) {
   if (!value) throw new Fault("ARTIFACT_INVALID", 422, message);
 }
 function frozenInputs(dir, record) {
-  const snapshot = readBytes(path.join(dir, "model.snapshot.json"), 8 * 1024 * 1024);
-  const input = readBytes(path.join(dir, "job.json"), 8 * 1024 * 1024);
+  const snapshot = readBytes(path.join(dir, "model.snapshot.json"), frozenByteLimit);
+  const input = readBytes(path.join(dir, "job.json"), frozenByteLimit);
   insist(digest(snapshot) === record.model_sha256 && digest(input) === record.job_sha256, "冻结输入摘要错误");
   return {snapshot, input};
 }

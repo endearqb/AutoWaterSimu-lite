@@ -30,7 +30,7 @@ jobs:
       - run: git diff --exit-code -- lib THIRD-PARTY-NOTICES.txt
       - run: python -m pip install -r core/requirements.txt
       - run: python -m unittest discover -s core
-      - name: Preflight and run the 100-day UDM example
+      - name: Preflight and run open-loop BSM1 and both clarifier examples
         shell: bash
         run: |
           export AW_PYTHON="$(python -c 'import sys; print(sys.executable)')"

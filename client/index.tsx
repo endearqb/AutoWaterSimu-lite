@@ -10,6 +10,8 @@ import { BUILD, API } from "../shared/version.js";
 import { startCommand, bindCommand } from "../shared/workspace-commands.js";
 import WorkspaceCommandReceipt, { type WorkspaceCommandOutcome } from "./WorkspaceCommandReceipt";
 import "./panel.css";
+import "./SelectMenu.module.css";
+import type { RunControlsHandle } from "./RunPanel";
 import mainPanel from "./MainPanel.module.css";
 import Workbench from "./Workbench";
 import { WordsProvider } from "./vocabulary";
@@ -34,7 +36,7 @@ function Panel({ session, navigation, startExtra }: {
   const displayed = useRef<{project_id:string; revision:number; generation:number; surface:string; view:string} | null>(null);
   // A UDM reactor to open on the model canvas once the project it belongs to is shown.
   const [pendingUdm, setPendingUdm] = useState<{ id?: string } | null>(null);
-  const runControls = useRef(null);
+  const runControls = useRef<RunControlsHandle | null>(null);
   const [requestedNode, setRequestedNode] = useState<{ id: string; project: string; type?: "node" | "edge" } | null>(null);
   const [view, setView] = useState("model"),
     [guideOpen, setGuideOpen] = useState(false),
@@ -58,7 +60,7 @@ function Panel({ session, navigation, startExtra }: {
   const [state, setState] = useState(null),
     [message, setMessage] = useState(""),
     // The code and place of the fault behind the current message, when the host gave them.
-    [fault, setFault] = useState<{ text: string; code?: string; context?: FaultContext; retry?: () => void } | null>(null),
+    [fault, setFault] = useState<{ text: string; code?: string; context?: FaultContext; retry?: () => void; retryLabel?: string } | null>(null),
     [pending, setPending] = useState(false);
   const fullAutoNotice = "全自动已在当前会话的此项目开启，切换项目或重启后失效。";
   const layoutNotice = message.startsWith("保留当前布局");
@@ -173,24 +175,27 @@ function Panel({ session, navigation, startExtra }: {
     }
     busy.current = true;
     setPending(true);
+    const arranging = op === "edit-preview" && body.topology?.length === 1 && body.topology[0].kind === "arrange_layout";
+    if (arranging) setMessage("正在整理流程图…");
     try {
       const layoutEdit = op === "edit-preview" || (op === "edit" && ["connect", "reconnect"].includes(body.operation?.kind));
       const result = await request(op, layoutEdit ? { ...body, viewport: canvasViewport(panel.current) } : body);
       // A decided proposal reports itself on its card; the canvas shows a switched project.
-      if (op === "udm-override-preview") setMessage("");
+      if (arranging || op === "udm-override-preview" || op === "project-preview") setMessage("");
       else if (op === "enable-full-auto") setMessage(fullAutoNotice);
       else setMessage(op === "decide" ? (result.continuation === "queued" ? "已通知助手继续" : "") : "已保存");
       return true;
     } catch (e) {
       const err = e as HostError;
-      if (op === "edit-preview" && err.code === "NO_CHANGES" && body.topology?.length === 1 && body.topology[0].kind === "arrange_layout") {
+      if (arranging && err.code === "NO_CHANGES") {
         setFault(null);
         setMessage(err.detail || "保留当前布局。试排没有产生位置或端口变化。");
         return true;
       }
       setMessage(err.message);
       setFault({ text: err.message, code: err.code, context: err.context,
-        retry: err.code === "CONTINUATION_FAILED" ? () => { void act(op, body); } : undefined });
+        retryLabel: arranging ? "重试整理" : "重试继续",
+        retry: arranging || err.code === "CONTINUATION_FAILED" ? () => { void act(op, body); } : undefined });
       try {
         await request("read");
       } catch (_refreshError) {
@@ -435,7 +440,7 @@ function Panel({ session, navigation, startExtra }: {
         {(() => {
           // The start card states access problems itself.
           const statusText = grant && !model && denied ? "" : message;
-          const isAlert = Boolean(statusText && !isTransientMessage);
+          const isAlert = Boolean(statusText && !isTransientMessage && statusText !== "正在整理流程图…");
           const shown = fault && fault.text === statusText && fault.context ? fault : null;
           const target = shown && model ? located(model.editor, shown.context) : null;
           return (
@@ -445,7 +450,7 @@ function Panel({ session, navigation, startExtra }: {
                   <span>{statusText}</span>
                   <code>{[shown.code, target?.label, shown.context?.component].filter(Boolean).join(" · ")}</code>
                 </span>
-              ) : <span>{statusText}</span>)}
+              ) : <span className={layoutNotice ? mainPanel.layoutNotice : undefined}>{statusText}</span>)}
               {target && view === "model" && (
                 <button type="button" className="aw-status-locate"
                   onClick={() => setRequestedNode({ id: target.id, project: model.project_id, type: target.type })}>
@@ -453,7 +458,7 @@ function Panel({ session, navigation, startExtra }: {
                 </button>
               )}
               {isAlert && fault?.text === statusText && fault.retry && (
-                <Button variant="outline" size="sm" disabled={pending} onClick={fault.retry}>重试继续</Button>
+                <Button variant="outline" size="sm" disabled={pending} onClick={fault.retry}>{fault.retryLabel}</Button>
               )}
               {isAlert && (
                 <button

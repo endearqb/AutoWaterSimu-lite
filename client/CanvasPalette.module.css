@@ -1,7 +1,7 @@
 /* Left column of .aw-canvas-top: a pill with 节点 and 数据; the node kinds hang below it. */
 .anchor {
   position: relative;
-  flex: 0 0 auto;
+  display: flex;
   pointer-events: auto;
   z-index: 8;
 }
@@ -54,6 +54,18 @@
   }
   :global(.aw-workspace) .pill button.pillButton {
     padding: 0 9px;
+  }
+}
+
+@container (max-width: 460px) {
+  :global(.aw-workspace) .pill button.pillButton {
+    padding-inline: 6px;
+  }
+}
+
+@container (max-width: 380px) {
+  :global(.aw-workspace) .pill button.pillButton {
+    padding-inline: 4px;
   }
 }
 

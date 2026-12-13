@@ -6,7 +6,7 @@ import glass from "./liquidGlass.module.css";
 import css from "./ProposalCard.module.css";
 import { CloseButton, ProposalActions, StatusPill, ended, roomProps, useRemaining, type ProposalDecision, type Room } from "./ProposalCard";
 
-type NodePreview = { id: string; type: string; label: string; volume?: number | null };
+type NodePreview = { id: string; type: string; label: string; volume?: number | null; position?: { x: number; y: number } };
 type EdgePreview = { id: string; source: string; target: string; kind: string };
 export type ProjectAction = "create" | "select" | "rename" | "duplicate" | "archive" | "restore";
 
@@ -31,6 +31,7 @@ export interface ProjectPreview {
   capacity?: Capacity;
   name: string;
   bsm1_open_steady: boolean;
+  bsm1_example?: boolean;
   nodes: NodePreview[];
   edges: EdgePreview[];
 }
@@ -61,7 +62,7 @@ function Bsm1Plan({ graph }: { graph: ProjectPreview }) {
   const reactors = graph.nodes.filter((n) => n.type === "udm" || n.type === "asm1");
   const layers = graph.nodes.filter((n) => n.type === "tank");
   const feed = graph.edges.find((e) => e.id === "clarifier_feed")?.target;
-  const zone = (n: NodePreview) => n.label.slice(n.id.length).trim();
+  const zone = (n: NodePreview) => n.label.slice(n.id.length).trim().replace(/池\d+$/, "");
   const x0 = 50, gap = 58, pw = 48, y = 60;
   const cx = x0 + reactors.length * gap + 2,
     last = x0 + (reactors.length - 1) * gap + pw;
@@ -129,6 +130,37 @@ function Bsm1Plan({ graph }: { graph: ProjectPreview }) {
         <text x={(x0 + cx) / 2 + 60} y={120} textAnchor="middle">
           污泥回流
         </text>
+      </svg>
+    </div>
+  );
+}
+
+/** Preserve physical rows and columns of the clarifier examples. Only
+ * hydraulic edges carry water, including the countercurrent sludge flow. */
+function ClarifierPlan({ graph }: { graph: ProjectPreview }) {
+  const axis = (key: "x" | "y") => [...new Set(graph.nodes.map(n => n.position![key]))].sort((a, b) => a - b);
+  const xs = axis("x"), ys = axis("y");
+  const column = xs.length === 3, col = column ? 156 : 86, row = column ? 28 : 46;
+  const w = column ? 78 : 68, h = column ? 18 : 28;
+  const at = new Map(graph.nodes.map(n => [n.id, {
+    x: 46 + xs.indexOf(n.position!.x) * col, y: row / 2 + ys.indexOf(n.position!.y) * row,
+  }]));
+  return (
+    <div className={css.plan}>
+      <svg viewBox={`0 0 ${92 + col * (xs.length - 1)} ${row * ys.length}`} role="img" aria-label={graph.name + "水流方向"}>
+        {graph.edges.filter(e => e.kind !== "transfer").map(e => {
+          const a = at.get(e.source)!, b = at.get(e.target)!;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const end = Math.hypot(dx, dy) - (dx ? w : h) / 2 - 1;
+          return <g key={e.id} transform={`translate(${a.x} ${a.y}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`} fill={PIPE}>
+            <path d={`M0 0H${end - 5}`} stroke={PIPE} strokeWidth={3} />
+            <path d={`M${end} 0l-6 -4v8Z`} />
+          </g>;
+        })}
+        {graph.nodes.map(n => {
+          const center = at.get(n.id)!;
+          return <Box key={n.id} x={center.x - w / 2} y={center.y - h / 2} w={w} h={h} type={n.type} label={n.label} />;
+        })}
       </svg>
     </div>
   );
@@ -225,7 +257,7 @@ export default function ProjectReview({
   }, [status]);
   if (status === "rejected")
     return (
-      <div className={clsx(glass.sheet, css.toast)} role="status" data-dsh-control data-beside={room?.beside || undefined}>
+      <div className={clsx(glass.sheet, css.toast)} role="status" data-dsh-control data-aw-toast data-beside={room?.beside || undefined}>
         <StatusPill tone="plain">已拒绝</StatusPill>
         <span className={css.toastText}>{ACTION[action].did + " " + graph.name}</span>
         <CloseButton label="关闭提示" onClick={onDismiss} />
@@ -234,7 +266,8 @@ export default function ProjectReview({
   const pending = status === "pending";
   const again = status === "stale" || status === "expired";
   const flow = graph.edges.filter((e) => e.kind !== "transfer");
-  const recycles = graph.bsm1_open_steady ? graph.edges.filter((e) => ["internal", "RAS"].includes(e.id)).length : 0;
+  const showPlant = graph.bsm1_open_steady || graph.bsm1_example;
+  const recycles = showPlant ? graph.edges.filter((e) => ["internal", "RAS"].includes(e.id)).length : 0;
   return (
     <section
       className={clsx(glass.sheet, css.card)}
@@ -264,9 +297,10 @@ export default function ProjectReview({
       </header>
       <div className={css.body}>
         {graph.capacity && <CapacityReadout value={graph.capacity}/>}
-        {graph.bsm1_open_steady ? <Bsm1Plan graph={graph} /> : graph.nodes.length > 0 && graph.nodes.length <= 16 && <GraphPlan graph={graph} />}
+        {showPlant ? <Bsm1Plan graph={graph} /> : graph.nodes.length > 0 && graph.nodes.length <= 16 &&
+          (graph.nodes.every(n => n.position) ? <ClarifierPlan graph={graph} /> : <GraphPlan graph={graph} />)}
         <p className={css.facts}>
-          {graph.bsm1_open_steady ? (
+          {showPlant ? (
             <>
               <span>
                 <b>{graph.nodes.filter((n) => n.type === "udm" || n.type === "asm1").length}</b> 个反应池
@@ -277,7 +311,7 @@ export default function ProjectReview({
               <span>
                 <b>{recycles}</b> 条回流
               </span>
-              <span>支持开环稳态预检</span>
+              <span>{graph.bsm1_example ? "可编辑 UDM 开环示例" : "支持开环稳态预检"}</span>
             </>
           ) : (
             <>

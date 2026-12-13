@@ -16,3 +16,8 @@
   color: var(--dsw-alias-label-secondary);
   font-size: 13px;
 }
+
+.layoutNotice {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

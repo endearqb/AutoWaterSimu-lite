@@ -1,4 +1,4 @@
-import { readModelAttachment } from "./model-session.js";
+import { readModelAttachment, registerDomainTools } from "./model-session.js";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { Fault } from "./projects.js";
 import { candidateSchema } from "./udm-tool.js";
@@ -39,7 +39,7 @@ async function saveChecked(projects, entry, request) {
 
 // Model read and preview → human approval → revision save tools for the bound project.
 export function registerModelTools(ctx, projects, output) {
-  ctx.tools.register(
+  return registerDomainTools(ctx,
     defineTool({
       name: "aw_read_model",
       description:
@@ -121,8 +121,6 @@ export function registerModelTools(ctx, projects, output) {
         return summary;
       },
     }),
-  );
-  ctx.tools.register(
     defineTool({
       name: "aw_update_model",
       description:

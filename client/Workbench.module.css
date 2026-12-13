@@ -1,0 +1,38 @@
+/* Reserve the ends for the palette and views. Only the project group shrinks. */
+.toolbar {
+  --aw-toolbar-inset: 12px;
+  position: absolute;
+  top: 12px;
+  inset-inline: var(--aw-toolbar-inset);
+  z-index: 6;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toolbar > :global(.aw-canvas-top-right) {
+  display: contents;
+}
+
+@container (max-width: 560px) {
+  .toolbar {
+    --aw-toolbar-inset: 8px;
+    top: 10px;
+    gap: 6px;
+  }
+}
+
+@container (max-width: 460px) {
+  .toolbar {
+    --aw-toolbar-inset: 6px;
+    gap: 4px;
+  }
+}
+
+@container (max-width: 340px) {
+  .toolbar {
+    --aw-toolbar-inset: 4px;
+  }
+}

@@ -1,16 +1,16 @@
 /* Floating bottom simulation bar (after AutoWaterSimu's SimulationActionPlate). */
 .dock {
   position: absolute;
-  left: 50%;
+  /* Reserve the zoom controls and their focus rings on the left. */
+  left: 52px;
+  right: 52px;
   bottom: 12px;
-  transform: translateX(-50%);
   z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  width: max-content;
-  max-width: calc(100% - 96px);
+  container-type: inline-size;
   max-height: calc(100% - 24px);
   pointer-events: none;
 }
@@ -31,43 +31,56 @@
 }
 .dock[data-dialog="open"] { z-index: 10; }
 
-/* On medium widths, centre the bar inside the canvas area left clear of the right inspector. */
-@container (min-width: 641px) and (max-width: 1120px) {
+/* Size the bar and its drawers against the free space beside the inspector. */
+@container (min-width: 641px) {
   .dock[data-inspector="open"] {
-    left: 56px;
     right: calc(min(340px, 45%) + 20px);
-    transform: none;
-    width: auto;
-    max-width: none;
   }
 }
 
-@container (max-width: 560px) {
+/* FlowCanvas moves the zoom controls above a two-row bar at this width. */
+@container (max-width: 440px) {
   .dock {
     left: 8px;
     right: 8px;
     bottom: 8px;
-    transform: none;
-    width: auto;
-    max-width: none;
     max-height: calc(100% - 16px);
-    align-items: center;
+  }
+  :global(.aw-canvas):has(.dock) :global(.react-flow__controls.bottom.left) {
+    margin-bottom: max(94px, calc(var(--aw-run-bar-height, 0px) + 24px));
+  }
+  :global(.aw-canvas):has(.dock) :global(.react-flow__attribution) {
+    bottom: max(84px, calc(var(--aw-run-bar-height, 0px) + 14px));
   }
 }
 
-/* Primary floating bar */
-.plate {
-  pointer-events: auto;
-  flex: 0 0 auto;
+/* Keep curve and history together when the controls need a second row. */
+.plate,
+.results {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 10px;
   width: fit-content;
   max-width: 100%;
   box-sizing: border-box;
+}
+.plate {
+  pointer-events: auto;
+  flex: none;
+  padding: 6px 10px;
+  --aw-glass-radius: 22px;
+}
+.results {
+  gap: inherit;
+}
+
+/* Labels never wrap inside a pill. */
+.plate > *,
+.results > * {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* Match DSH controls inside the floating plate to liquid pill geometry */
@@ -91,40 +104,6 @@
   height: 18px;
   background: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 32%, transparent);
   flex: 0 0 auto;
-}
-
-@container (max-width: 680px) {
-  .plate {
-    justify-content: center;
-    padding: 5px 7px;
-    gap: 4px;
-  }
-  :global(.aw-workspace) .dock button.chip {
-    padding: 4px 7px;
-  }
-  .divider {
-    display: none;
-  }
-}
-
-@container (max-width: 560px) {
-  .plate {
-    --aw-glass-radius: 22px;
-    border-radius: 22px;
-  }
-}
-
-@container (max-width: 440px) {
-  .plate {
-    width: 100%;
-    justify-content: flex-start;
-    padding: 5px 6px;
-    gap: 4px 6px;
-  }
-  :global(.aw-workspace) .dock button.chip {
-    min-height: 26px;
-    padding: 3px 6px;
-  }
 }
 
 .srOnly {
@@ -739,20 +718,37 @@
     transition: none;
   }
 }
+.ahead {
+  color: var(--dsw-alias-label-secondary, GrayText);
+  font-variant-numeric: tabular-nums;
+}
 .count {
   color: var(--dsw-alias-label-secondary, GrayText);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
-/* Narrow canvases, or a medium one beside the inspector: the bar keeps to one line with short labels. */
-@container (max-width: 560px) {
-  .long {
+/* These breakpoints use the dock's available width, not the full canvas. */
+@container (max-width: 640px) {
+  .plate {
+    padding: 5px 7px;
+    gap: 4px;
+  }
+  :global(.aw-workspace) .dock button.chip {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .divider {
     display: none;
   }
 }
-@container (min-width: 641px) and (max-width: 1120px) {
-  .dock[data-inspector="open"] .long {
+@container (max-width: 540px) {
+  .plate:has(.results) .long, .udmNote {
+    display: none;
+  }
+}
+@container (max-width: 360px) {
+  .long {
     display: none;
   }
 }

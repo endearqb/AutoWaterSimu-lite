@@ -1,3 +1,4 @@
+import { registerDomainTools } from "./model-session.js";
 import { render } from "./agent-receipt.js";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { Fault, projectActions } from "./projects.js";
@@ -19,7 +20,7 @@ const createNameHint = "create 使用模板名称，请省略 name。新项目�
 
 // Project catalog operations share the model tools' preview → sidebar confirmation flow.
 export function registerProjectTools(ctx, projects, output) {
-  ctx.tools.register(
+  return registerDomainTools(ctx,
     defineTool({
       name: "aw_project",
       description:

@@ -1,10 +1,11 @@
+import { registerDomainTools } from "./model-session.js";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { Fault } from "./projects.js";
 import { queryFields, readResult } from "./results.js";
 import { resultReceipt } from "./agent-receipt.js";
 const numericFields = new Set(["from_h", "to_h", "time_h", "business_factor"]);
 export function registerResults(ctx, runs, projects) {
-  ctx.tools.register(
+  return registerDomainTools(ctx,
     defineTool({
       name: "aw_read_result",
       description:

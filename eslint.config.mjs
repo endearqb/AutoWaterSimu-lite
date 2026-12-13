@@ -8,7 +8,7 @@ const globals = require("globals");
 export default defineConfig(
   { ignores: ["**/node_modules/**", "**/.runtime/**", "lib/**", "compute/**"] },
   {
-    files: ["host/**/*.js", "shared/**/*.js", "*.mjs", "eslint.config.mjs", "scripts/check-*.mjs", "scripts/lint.mjs", "tests/**/*.mjs"],
+    files: ["host/**/*.js", "shared/**/*.js", "*.mjs", "eslint.config.mjs", "scripts/*.mjs", "tests/**/*.mjs"],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
     rules: {

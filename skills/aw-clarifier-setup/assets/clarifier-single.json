@@ -1,0 +1,60 @@
+{
+  "schema_version": "aw_project.v1",
+  "project_id": "clarifier_single",
+  "revision": 1,
+  "model_family": "udm",
+  "editor": {
+    "schema_version": "canvas_graph.v1",
+    "graph_id": "clarifier_single",
+    "name": "单槽分流 · 反应后负荷分配 · 合成算例",
+    "exported_at": "2026-12-13T02:32:55.021Z",
+    "nodes": [
+      {"id":"inlet","type":"input","position":{"x":0,"y":140},"data":{"label":"进料","volume":1,"TSS":200,"tracer":20}},
+      {"id":"F","type":"udm","position":{"x":320,"y":140},"data":{"label":"F 反应单槽","volume":100,"TSS":200,"tracer":20}},
+      {"id":"eff","type":"output","position":{"x":660,"y":0},"data":{"label":"上清","volume":1,"TSS":0,"tracer":20}},
+      {"id":"waste","type":"output","position":{"x":660,"y":280},"data":{"label":"底流","volume":1,"TSS":0,"tracer":20}}
+    ],
+    "edges": [
+      {"id":"in","source":"inlet","target":"F","data":{"flow_rate":100}},
+      {"id":"clear","source":"F","target":"eff","data":{"flow_rate":90,"concentration_transform":{"TSS":{"a":0.1111111111111111}}}},
+      {"id":"sludge","source":"F","target":"waste","data":{"flow_rate":10,"concentration_transform":{"TSS":{"a":9}}}}
+    ],
+    "metadata": {
+      "authoring_mode": "blank",
+      "component_schema": {"components":["TSS","tracer"],"unit":"mg/L"},
+      "customParameters": [{"name":"TSS","label":"TSS","basis":"TSS","unit":"mg/L"},{"name":"tracer","label":"tracer","basis":"tracer","unit":"mg/L"}],
+      "calculationParameters": {"hours":48,"steps_per_hour":12,"solver_method":"bdf_sparse","tolerance":1e-9}
+    },
+    "ui_state": {"layout_hints":{"inlet":{"x":0,"y":140},"F":{"x":320,"y":140},"eff":{"x":660,"y":0},"waste":{"x":660,"y":280}}}
+  },
+  "udm_workspace": {
+    "schema_version": "aw_udm_workspace.v1",
+    "versions": [
+      {
+        "model_id": "d189c8d1-6be7-4b4b-9aa0-e8d7524c9c0a",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "definition": {
+          "name": "颗粒汇项测试",
+          "conserve_mass": false,
+          "description": "",
+          "components": [{"name":"X","basis":"TSS","unit":"mg/L"},{"name":"T","basis":"tracer","unit":"mg/L"}],
+          "parameters": [{"name":"k","unit":"1/h","default_value":0.005,"source":"合成验证"}],
+          "processes": [{"name":"颗粒汇项","rate_expr":"k*X","rate_unit":"mg TSS/(L*h)","stoich_expr":{"X":-1}}],
+          "schema_version": "udm_draft.v2",
+          "time_conversion": "compile_to_hours",
+          "definitions": []
+        }
+      }
+    ],
+    "bindings": {
+      "F": {
+        "model_id": "d189c8d1-6be7-4b4b-9aa0-e8d7524c9c0a",
+        "version": 1,
+        "hash": "sha256:dbdb416928e2444fd574bd47c56be24db0efb6c5420ba0f86ed8f8c099476773",
+        "variable_bindings": [{"local_var":"X","canonical_var":"TSS"},{"local_var":"T","canonical_var":"tracer"}],
+        "parameter_overrides": {}
+      }
+    }
+  }
+}

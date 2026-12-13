@@ -344,7 +344,7 @@ function Canvas({
   const kinds = useKinds();
   const words = useWords();
   const canvas = useRef<HTMLDivElement>(null);
-  const drawn = useFlowLayout(g, canvas);
+  const drawn = useFlowLayout(g, canvas, g, true);
   const ids = groups.map((x) => x.run_id);
   const multi = groups.length > 1;
   const b = groups.length === 1 ? ids[0] : null;
@@ -562,7 +562,7 @@ function Canvas({
           revisions={Object.fromEntries([a, ...ids].map((id) => [id, runOf(id)?.revision]))}
         />
       )}
-      <div className={css.dock} data-dsh-control>
+      <div className={css.dock} data-dsh-control data-aw-fit="bottom">
         {f ? (
           <TimeBar
             frame={f}
@@ -637,7 +637,7 @@ export default function ResultView({
   const foreign = citation && citation.model_id !== model.project_id;
   return (
     <section className={css.view} aria-label="仿真结果">
-      <div className={css.top} data-dsh-control>
+      <div className={css.top} data-dsh-control data-aw-fit="top">
         {runs.length > 0 && !foreign && (
           <div className={clsx(glass.capsule, css.runs)}>
             <RunChip tone="a" label="运行 A" runs={runs} value={a} onChange={chooseA} />
@@ -658,7 +658,7 @@ export default function ResultView({
       ) : !a ? (
         <>
           <div className={clsx("aw-canvas", css.canvas, css.idle)} aria-hidden="true" />
-          <div className={css.dock} data-dsh-control>
+          <div className={css.dock} data-dsh-control data-aw-fit="bottom">
             <div className={clsx(glass.capsule, css.timebar, css.empty)}>
               <span>尚无完成的运行。预检运行后，结果会显示在这张图上。</span>
               <Button data-dsh-control variant="primary" size="sm" onClick={emptyAction.open}>

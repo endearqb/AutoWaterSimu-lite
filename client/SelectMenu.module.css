@@ -1,0 +1,84 @@
+/* Match the DSH Menu surface while keeping native form and trusted change events.
+   Older webviews retain the platform picker. Multi-row lists keep their own layout. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  :global(.aw-workspace) select:not([multiple], [size]),
+  :global(.aw-workspace) select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+
+  :global(.aw-workspace) select:not([multiple], [size]) {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The closed controls already carry the workbench chevron. */
+  :global(.aw-workspace) select:not([multiple], [size])::picker-icon {
+    display: none;
+  }
+
+  :global(.aw-workspace) select:not([multiple], [size])::picker(select) {
+    --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+    box-sizing: border-box;
+    width: max-content;
+    min-width: min(max(144px, anchor-size(width)), calc(100vw - 24px));
+    max-width: min(360px, calc(100vw - 24px));
+    max-height: min(420px, calc(100dvh - 24px));
+    margin-block: 4px;
+    padding: 4px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: var(--dsw-radius-lg, 12px);
+    background: var(--dsw-menu-surface-fill, var(--dsw-alias-bg-layer-1, Canvas));
+    backdrop-filter: var(--dsw-menu-backdrop-filter, none);
+    box-shadow: var(--dsw-elevation-prominent, var(--dsw-shadow-lv2, none));
+    color: var(--dsw-alias-label-primary, CanvasText);
+    font: 400 13px/20px var(--dsw-font-family, system-ui);
+    text-align: start;
+    white-space: normal;
+  }
+
+  :global(.aw-workspace) select:not([multiple], [size]) option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    min-height: 34px;
+    padding: 6px 8px;
+    border-radius: var(--dsw-radius-md, 8px);
+    background: transparent;
+    color: var(--dsw-alias-label-primary, CanvasText);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  :global(.aw-workspace) select:not([multiple], [size]) option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--dsw-alias-state-business-primary, Highlight);
+  }
+
+  :global(.aw-workspace) select:not([multiple], [size]) option:is(:hover, :focus-visible):enabled {
+    background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-3));
+    outline: none;
+  }
+
+  :global(.aw-workspace) select:not([multiple], [size]) option:disabled {
+    color: var(--dsw-alias-label-tertiary, GrayText);
+    cursor: default;
+  }
+
+  :global(.aw-workspace) select:not([multiple], [size]) optgroup {
+    padding: 4px 0;
+    color: var(--dsw-alias-label-tertiary, GrayText);
+    font-size: 11px;
+    font-weight: 500;
+  }
+}

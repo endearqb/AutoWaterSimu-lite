@@ -46,6 +46,7 @@ export interface SetupController {
   err: string;
   busy: boolean;
   label: string;
+  shortLabel: string;
   dot: StateDotState;
   prepare: () => Promise<void>;
   exportDiagnostics: () => void;
@@ -114,6 +115,7 @@ export function useSetup({ request, upload, workspaceDirectory }: SetupProps): S
   }
 
   let label = err ? "检查失败" : "检查中";
+  let shortLabel: string | undefined;
   let dot: StateDotState = err ? "error" : "ongoing";
   if (status) {
     const labels: Record<SetupStatus["phase"], string> = {
@@ -129,6 +131,11 @@ export function useSetup({ request, upload, workspaceDirectory }: SetupProps): S
       error: "准备失败",
     };
     label = labels[status.phase];
+    // Keep the full phase in the drawer, tooltip and accessible name.
+    if (status.phase === "idle" && (status.installed || status.external)) shortLabel = "可自检";
+    if (status.phase === "verifying") shortLabel = "核对中";
+    if (status.phase === "extracting") shortLabel = "解包中";
+    if (status.phase === "checking") shortLabel = "自检中";
     dot =
       status.phase === "ready"
         ? "done"
@@ -148,6 +155,7 @@ export function useSetup({ request, upload, workspaceDirectory }: SetupProps): S
     err,
     busy,
     label,
+    shortLabel: shortLabel ?? label,
     dot,
     prepare,
     exportDiagnostics,

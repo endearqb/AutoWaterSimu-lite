@@ -1,15 +1,13 @@
 /* Floating top project capsule inside .aw-canvas-top-right. */
 .bar {
   position: relative;
-  flex: 0 1 auto;
-  order: 1;
-  margin-inline: auto;
+  justify-self: center;
   pointer-events: auto;
   z-index: 6;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px 5px 8px;
+  padding: 4px 10px 4px 8px;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -19,6 +17,19 @@
   display: flex;
   align-items: center;
   min-width: 0;
+}
+
+.project select {
+  width: 100%;
+}
+
+.project select,
+.name {
+  min-width: 0;
+}
+
+.menu {
+  flex: none;
 }
 
 .srOnly {
@@ -43,14 +54,48 @@
   color: var(--dsw-alias-label-primary, CanvasText);
   font-size: 13px;
   font-weight: 550;
-  max-width: 170px;
+  max-width: 190px;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: background 140ms ease, border-color 140ms ease;
 }
 
 :global(.aw-workspace) .bar select:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 36%, transparent);
+  background-color: color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 36%, transparent);
   border-color: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 30%, transparent);
+}
+
+/* base-select clips the anonymous value without an ellipsis. The existing
+   title mirrors the name and leaves the native selection and focus intact. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  @media (forced-colors: none) {
+    :global(.aw-workspace) .bar .project select {
+      position: relative;
+      color: transparent;
+    }
+    .project select::before {
+      content: attr(title) / "";
+      position: absolute;
+      inset-inline: 0;
+      padding-inline: inherit;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--dsw-alias-label-primary, CanvasText);
+      pointer-events: none;
+    }
+    /* Shorten only the closed control. Keep the full option in the picker. */
+    @container (max-width: 460px) {
+      :global(.aw-workspace) .bar select.mode[data-compact] {
+        width: 70px;
+      }
+      .mode[data-compact]::before {
+        content: attr(data-compact) / "";
+        flex: 0 0 100%;
+        text-align: center;
+        margin-inline-end: 16px;
+      }
+    }
+  }
 }
 
 /* The agent mode reads quieter than the project; 自动应用 keeps the business accent. */
@@ -65,8 +110,9 @@
 
 /* The rename field takes the switcher's place and width. */
 .name {
-  width: 170px;
+  width: 190px;
   max-width: 100%;
+  height: 28px;
 }
 
 .name input {
@@ -82,6 +128,7 @@
 
 /* Blend the 新建 menu trigger into the liquid glass pill instead of an opaque rectangle */
 .bar :global(button[data-dsh-control]) {
+  white-space: nowrap;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 28%, transparent);
   border-color: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 36%, transparent);
@@ -125,19 +172,66 @@
   }
 }
 
-/* On narrow sidebars, yield row 1 to view switcher and wrap cleanly onto row 2 inside the right column. */
-@container (max-width: 560px) {
+/* The menu and the mode keep their width; the project name gives way first. */
+.bar > * {
+  flex: none;
+}
+.bar > .project,
+.bar > .name {
+  flex: 0 1 auto;
+}
+
+@container (max-width: 720px) {
   .bar {
-    order: 2;
-    margin-inline: 0;
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  :global(.aw-workspace) .bar select {
+    padding-inline: 6px 20px;
+    background-position: right 6px center;
+  }
+  :global(.aw-workspace) .bar select.mode {
+    field-sizing: content;
   }
 }
 
-@container (max-width: 440px) {
+@container (max-width: 560px) {
+  .bar :global(button[data-dsh-control]) {
+    padding-inline: 6px;
+  }
+  .chevron {
+    display: none;
+  }
   :global(.aw-workspace) .bar select {
-    max-width: 140px;
     font-size: 12px;
-    padding: 0 22px 0 8px;
-    background-position: right 8px center;
+  }
+}
+
+@container (max-width: 460px) {
+  .bar {
+    padding-inline: 3px;
+    gap: 2px;
+  }
+  :global(.aw-workspace) .bar select {
+    padding-inline: 4px 16px;
+    background-position: right 4px center;
+  }
+}
+
+@container (max-width: 360px) {
+  .bar :global(button[data-dsh-control]) {
+    padding-inline: 4px;
+  }
+  :global(.aw-workspace) .bar select.mode {
+    padding-inline: 3px;
+    background-image: none;
+    max-width: 56px;
+  }
+}
+
+@container (max-width: 310px) {
+  :global(.aw-workspace) .bar .project select {
+    padding-inline: 2px;
+    background-image: none;
   }
 }

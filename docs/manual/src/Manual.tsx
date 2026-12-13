@@ -8,7 +8,7 @@ import { ModelToolRow, StartCommandRow } from "./host";
 import Live, { type Callout } from "./Live";
 import css from "./Manual.module.css";
 
-const DSH = "0.2.2-rc.2–rc.5 / 0.2.3-alpha.2–alpha.4";
+const DSH = "0.3.0-rc.1";
 const repo = "https://github.com/endearqb/AutoWaterSimu-lite";
 const npmInstall = "dsh plugin --profile web add dsh-autowatersimu-lite";
 const pluginIndex = "https://endearqb.github.io/AutoWaterSimu-lite/index.json";
@@ -176,7 +176,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
           </section>
 
           <Section id="install" title="安装与计算环境">
-            <p>在 DSH 中安装插件后，首次计算会按平台下载并校验 CPython、NumPy 和 SciPy。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载插件 tgz 和相应的离线计算包。</p>
+            <p>本版适配 DSH <code>{DSH}</code>。使用 Web CLI 时需要 Node.js <code>^24.22.3 || &gt;=26.13.1</code>。在 DSH 中安装插件后，首次计算会按平台下载并校验 CPython、NumPy 和 SciPy。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载插件 tgz 和相应的离线计算包。</p>
             <table className={css.table}>
               <thead><tr><th>平台</th><th>计算引擎</th><th>离线组件</th></tr></thead>
               <tbody>
@@ -186,9 +186,9 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
             </table>
             <ol className={css.steps}>
               <li><strong>添加插件</strong>打开 DSH「插件 → 添加插件」，粘贴 <code>{repo}</code>，安装后点「立即启用」。<CopyButton text={repo} label="仓库地址" /></li>
-              <li><strong>打开工作台</strong>在聊天框输入 <code>/开始建模</code>，或点左侧栏 <b>AutoWaterSimu Lite</b>。先选「空白 UDM 项目」，再点「新建 → UDM开环BSM1项目 → 确认新建并切换」。</li>
+              <li><strong>打开工作台</strong>在聊天框输入 <code>/开始建模</code>，或点左侧栏 <b>AutoWaterSimu Lite</b>。先选「空白 UDM 项目」，再点「新建 → 示例 → UDM开环BSM1项目 → 确认新建并切换」。</li>
               <li><strong>准备计算环境</strong>点底部运行条的「计算环境 → 准备计算环境」。使用离线 ZIP 时点「选择离线计算包…」，导入后等待自检显示「已就绪」。</li>
-              <li><strong>预检并运行</strong>「预检运行」核对冻结输入，点「确认运行」开始求解，完成后进入「结果」。</li>
+              <li><strong>预检并运行</strong>「预检运行」核对冻结输入，项目快照与任务文件各限 8 MiB。点「确认运行」开始求解，完成后进入「结果」。</li>
             </ol>
             <p>使用 <a href="https://www.npmjs.com/package/dsh-autowatersimu-lite">npm 包</a>安装到已有的 <code>web</code> 配置时，无需添加索引。<code>{npmInstall}</code> <CopyButton text={npmInstall} label="安装命令" /></p>
             <p>已启用 DSH Plugin Hub 时，可在「插件中心」搜索 <b>AutoWaterSimu</b>，核对仓库为 <code>endearqb/AutoWaterSimu-lite</code> 后点击「安装」。如果尚未搜到，请使用上面的 GitHub 地址。<a href="https://github.com/dshplugin/dsh-plugin-hub/issues/1067">查看收录进度</a></p>
@@ -335,6 +335,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
                   <Prompt text="A 以一级速率等质量转成 B，速率常数 k 取 0.05/h，请填入反应模型" />
                   <Prompt text="把当前项目的进水 COD 改为 12 mg/L，运行并告诉我 4 小时的出水 COD" />
                   <Prompt text="比较这两次运行，4 小时出水 COD 的 B−A 是多少？给我原始点编号" />
+                  <Prompt text="用沉淀池建模技能，说明如何从一维预跑结果标定三区。先列出需要的分层浓度和库存数据。" />
                 </div>
                 <p className={css.muted}>第四条在「全自动」模式下可以连续执行。在「每次确认」模式下，你会依次看到修改预览和运行确认。</p>
               </div>
@@ -399,11 +400,17 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
           </Section>
 
           <Section id="projects" title="项目与恢复">
+            <h3>新建 → 示例 → 沉淀池</h3>
+            <p>两份示例都可独立运行 24 小时。查看分层浓度时选一维，需要比较沿程与水深分布时再选二维。示例采用合成工况，配水、沉速和弥散需要用现场数据校准。</p>
+            <div className={css.cols}>
+              <Live id="layers" scene="layers" height={520} caption="一维十层 Takács 示例从 L5 进泥，L1 排上清，L10 排底流。每 5 分钟保存一次。" />
+              <Live id="grid" scene="grid" height={520} caption="二维 3×3 示例有 15 条水力边、18 条传质边。每 30 秒保存一次。" />
+            </div>
             <div className={css.cols}>
               <div>
                 <h3>「新建」菜单</h3>
                 <ul className={css.list}>
-                  <li>选择「空白 UDM 项目」从头搭建，或选择「UDM开环BSM1项目」预览并创建独立副本。</li>
+                  <li>选择「空白 UDM 项目」从头搭建，或在「示例」中预览开环 BSM1、一维沉淀池、二维沉淀池和混合槽。确认后创建独立副本。</li>
                   <li>导入副本：<code>aw_project.v1</code>、<code>canvas_graph.v1</code> 与受支持的旧版导出</li>
                   <li>导出项目：下载 <code>项目名.json</code>，非法文件名字符替换为下划线</li>
                   <li>重命名、复制、归档、恢复当前项目或其他项目</li>
@@ -436,7 +443,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
 
           <footer className={css.footer}>
             <span>AutoWaterSimu Lite {BUILD} · 兼容 DSH {DSH}</span>
-            <span>页内工作台由插件源码渲染，示例状态由宿主代码生成。主题来自 <code>@deepseek-ai/dsh-client-ui-theme</code> 0.2.2-rc.2（MIT）。<a href={repo}>GitHub 仓库</a></span>
+            <span>页内工作台由插件源码渲染，示例状态由宿主代码生成。主题来自 <code>@deepseek-ai/dsh-client-ui-theme</code> 0.3.0-rc.1（MIT）。<a href={repo}>GitHub 仓库</a></span>
           </footer>
         </main>
       </div>

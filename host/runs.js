@@ -17,6 +17,7 @@ import {
   checked,
   uuid,
   readJSON,
+  frozenDigest,
   jsonBytes,
   saveRecord,
   verifyResult,
@@ -210,8 +211,8 @@ export class Runs {
         throw new Fault("PROJECT_CHANGED",409);
       if (!frozen && (computeRevision(activeModel) !== computeRevision(model) || computeDigest(activeModel) !== computeHash))
         throw new Fault("REVISION_CONFLICT",409,"计算输入已改变，请重新预检");
-      const model_sha256 = digest(jsonBytes(model)),
-        job_sha256 = digest(jsonBytes(job));
+      const model_sha256 = frozenDigest(model),
+        job_sha256 = frozenDigest(job);
       const evaluation = parent ? null : steadyEvaluation(job.payload);
       const review = {
         generation,
@@ -420,6 +421,8 @@ export class Runs {
     const { p, model } = this.intent(entry, id, hash);
     if (this.active)
       throw new Fault("BUSY", 409, "已有计算占用运行槽，请稍后重试");
+    // Display-only edits can change the serialized snapshot after preflight.
+    const model_sha256 = frozenDigest(model);
     const base = this.folder(entry, model.project_id);
     fs.mkdirSync(base, { mode: 0o700, recursive: true });
     checked(base);
@@ -442,7 +445,7 @@ export class Runs {
       source_revision: model.revision,
       compute_revision: computeRevision(model),
       // The snapshot below is the project as it is now, layout included.
-      model_sha256: digest(jsonBytes(model)),
+      model_sha256,
       job_sha256: hash,
       time_limit_sec: p.review.time_limit_sec,
       engine: p.review.engine,

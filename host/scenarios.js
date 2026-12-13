@@ -3,11 +3,10 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { digest, Fault, writeJson } from "./projects.js";
-import { checked, jsonBytes, readBytes, readJSON, uuid } from "./run-files.js";
+import { checked, frozenByteLimit, jsonBytes, readBytes, readJSON, uuid } from "./run-files.js";
 
-const maximum = 8 * 1024 * 1024;
 function frozenFile(dir, name, expected) {
-  const bytes = readBytes(path.join(dir, name), maximum);
+  const bytes = readBytes(path.join(dir, name), frozenByteLimit);
   if (digest(bytes) !== expected) throw new Fault("ARTIFACT_INVALID",422,"冻结输入摘要不符 · " + name);
   try { return JSON.parse(bytes); }
   catch { throw new Fault("ARTIFACT_INVALID",422,"冻结输入无法解析 · " + name); }

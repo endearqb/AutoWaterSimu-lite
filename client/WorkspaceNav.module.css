@@ -8,7 +8,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px 4px 5px;
+  padding: 4px 5px;
   max-width: 100%;
   box-sizing: border-box;
 }
@@ -51,25 +51,7 @@
     inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-bg-layer-1, Canvas) 78%, transparent);
 }
 
-.divider {
-  width: 1px;
-  height: 16px;
-  background: color-mix(in srgb, var(--dsw-alias-border-l3, GrayText) 32%, transparent);
-  flex: 0 0 auto;
-}
-
-.revision {
-  display: inline-flex;
-  align-items: center;
-  padding-inline: 2px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-secondary, GrayText);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Keep full "项目名 · 修订 N" available to screen readers and tests without repeating ProjectBar visually. */
+/* "项目名 · 修订 N" for screen readers and tests: the project bar shows the name, the run bar the revision. */
 .srOnly {
   position: absolute;
   width: 1px;
@@ -82,19 +64,41 @@
   border: 0;
 }
 
+.icon {
+  display: none;
+}
+
+@container (max-width: 720px) {
+  :global(.aw-workspace) .pill button.tab {
+    padding-inline: 7px;
+  }
+}
+
 @container (max-width: 560px) {
   .pill {
-    order: 1;
-    margin-left: auto;
-    gap: 5px;
-    padding: 4px 8px 4px 4px;
+    padding-inline: 4px;
   }
   :global(.aw-workspace) .pill button.tab {
-    height: 26px;
-    padding: 0 8px;
     font-size: 12px;
   }
-  .revision {
-    font-size: 11px;
+}
+
+@container (max-width: 460px) {
+  :global(.aw-workspace) .pill button.tab {
+    padding-inline: 4px;
+  }
+}
+
+@container (max-width: 380px) {
+  :global(.aw-workspace) .pill button.tab {
+    display: grid;
+    place-items: center;
+    padding-inline: 3px;
+  }
+  .icon {
+    display: block;
+  }
+  .label {
+    display: none;
   }
 }

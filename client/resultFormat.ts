@@ -42,7 +42,9 @@ export function tickLabel(v: number, step: number) {
 }
 /** Value ticks covering [lo, hi] on round numbers. */
 export function valueTicks(lo: number, hi: number, n = 4) {
-  if (hi - lo < 1e-12) {
+  // A span within float noise of the values (a few ulps of a large flow) is drawn as a flat line: a step below
+  // one ulp would never advance the loop below.
+  if (hi - lo < Math.max(1e-12, 1e-9 * Math.max(Math.abs(lo), Math.abs(hi)))) {
     const pad = Math.abs(hi) * 0.1 || 1;
     lo -= pad;
     hi += pad;
@@ -50,8 +52,7 @@ export function valueTicks(lo: number, hi: number, n = 4) {
   const step = niceStep(lo, hi, n);
   const y0 = Math.floor(lo / step + 1e-9) * step,
     y1 = Math.ceil(hi / step - 1e-9) * step;
-  const ticks: number[] = [];
-  for (let v = y0; v <= y1 + step * 1e-6; v += step) ticks.push(Number(v.toFixed(10)));
+  const ticks = Array.from({ length: Math.round((y1 - y0) / step) + 1 }, (_, i) => Number((y0 + i * step).toFixed(10)));
   return { ticks, step, lo: y0, hi: y1 };
 }
 /** Hour ticks for a time window, at most one per `minGap` pixels. */

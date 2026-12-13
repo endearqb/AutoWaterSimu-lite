@@ -143,7 +143,7 @@ export default function ProposalCard({
   }, [status, undoable]);
   if (status === "applied" || status === "rejected" || status === "undone")
     return (
-      <div className={clsx(glass.sheet, css.toast)} role="status" data-dsh-control data-beside={room?.beside || undefined}>
+      <div className={clsx(glass.sheet, css.toast)} role="status" data-dsh-control data-aw-toast data-beside={room?.beside || undefined}>
         {status === "applied" ? <StatusPill tone="ok">{auto ? "已自动应用" : "已应用"}</StatusPill>
           : <StatusPill tone="plain">{status === "undone" ? "已撤销" : "已拒绝"}</StatusPill>}
         <span className={css.toastText}>
@@ -192,7 +192,7 @@ export default function ProposalCard({
           </h2>
           <p className={css.meta}>
             {bindingCount ? "基于修订 " + baseRevision + " · " + bindingCount + " 个反应池" :
-              "助手的提案 · 基于修订 " + baseRevision + " · " + count + " 项改动"}
+              (fromChat ? "助手的提案 · " : "") + "基于修订 " + baseRevision + " · " + count + " 项改动"}
           </p>
         </div>
         {pending ? (
