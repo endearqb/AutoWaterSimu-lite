@@ -66,6 +66,14 @@ export function recordScenes() {
     exampleYes.ws.projects.decide(exampleYes.ws.entry, exampleYes.p.proposal_id, "approve", exampleYes.p.digest);
     const exampleNo = example("example-reject");
     exampleNo.ws.projects.decide(exampleNo.ws.entry, exampleNo.p.proposal_id, "reject", exampleNo.p.digest);
+    // 沉淀池建模技能附带的合成算例，按工作台「导入副本」的方式载入。
+    const asset = (session, file) => {
+      const ws = workspace(session);
+      const model = ws.projects.read(ws.entry);
+      const url = new URL("../../skills/aw-clarifier-setup/assets/" + file, import.meta.url);
+      ws.projects.import(ws.entry, { model_id: model.project_id, expected_revision: model.revision, document: JSON.parse(fs.readFileSync(url, "utf8")) });
+      return ws;
+    };
     const single = workspace("udm");
     const initial = single.projects.read(single.entry);
     single.projects.import(single.entry, {
@@ -80,6 +88,8 @@ export function recordScenes() {
       bsm1: { read: state(create(workspace("bsm1"), "udm_bsm1_example")) },
       layers: { read: state(create(workspace("layers"), "clarifier_1d")) },
       example: { read: exampleYes.pending, decide: { approve: state(exampleYes.ws), reject: state(exampleNo.ws) } },
+      prerun: { read: state(asset("prerun", "clarifier-layers.json")) },
+      zones: { read: state(asset("zones", "clarifier-zones.json")) },
       // 等待确认的流程修改；三个按钮各对应宿主的一次决定。
       proposal: { read: approved.pending, decide: { approve: after.approve, approve_and_continue: after.approve, reject: after.reject } },
       // UDM 单池：自定义反应单元，尚未绑定反应模型。

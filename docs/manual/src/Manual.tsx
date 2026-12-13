@@ -18,6 +18,7 @@ const chapters = [
   ["install", "安装与计算环境"],
   ["entry", "打开工作台"],
   ["examples", "示例项目"],
+  ["clarifier", "沉淀池建模技能"],
   ["tour", "认识工作台"],
   ["canvas", "工艺画布"],
   ["agent", "与 Agent 协作"],
@@ -41,6 +42,29 @@ const tour: Callout[] = [
   { selector: ".react-flow__controls", label: "缩放与适配全图", detail: "视口只存在本机浏览器，不产生修订" },
 ];
 
+const skillDir = repo + "/blob/main/skills/aw-clarifier-setup/";
+
+const clarifierFits = [
+  ["检查进出水、截留率是否自洽", "单点水量和质量核算", "不推算动态库存"],
+  ["复现给定去除率，比较初沉后可用碳源", "已有源池的两支出口，或一个有容积的槽", "可配 UDM；给定的出水目标不能验证预测能力"],
+  ["表达储泥、泥区反应，降低多工况计算量", "进料区 F、澄清区 C、泥区 B，宜先用一维标定", "不直接求泥面，按独立工况误差限定用途"],
+  ["预测回流浓度、垂向分布、暴雨跑泥", "一维分层，可在部分或全部层加 UDM", "需要几何、沉降曲线和工况依据"],
+] as const;
+
+const clarifierAssets = [
+  ["clarifier-single.json", "单槽分流", "反应后按出口负荷份额分配"],
+  ["clarifier-layers.json", "一维四层预跑", "L2 进料，含合成一级消耗"],
+  ["clarifier-zones.json", "等效三区", "由四层预跑标定，可与上一例配对核对"],
+  ["clarifier-1d.json", "一维十层 Takács", "与「新建 → 示例」中的一维沉淀池相同"],
+  ["clarifier-3x3.json", "二维 3×3", "与「新建 → 示例」中的二维沉淀池相同"],
+] as const;
+
+const zoneFormula = `XF = Xf + G_F/Qf
+Vb = [M − VF·XF − (V−VF)·Xe] / (Xu − Xe)
+Vc = V − VF − Vb
+K  = [Qe·(XF − Xe) + G_C] / Xe
+泥区复核  Qu·(XF − Xu) + K·Xe + G_B = 0`;
+
 const legacyInstall = "dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1";
 
 const examples = [
@@ -52,7 +76,7 @@ const examples = [
 
 const skills = [
   ["aw-udm-authoring", "编写、批量写入、校验和绑定 UDM"],
-  ["aw-clarifier-setup", "沉淀池选型、颗粒分流与库存核算、一维预跑标定三区"],
+  ["aw-clarifier-setup", "沉淀池选型、颗粒分流与库存核算、一维预跑标定三区，见下一章"],
   ["aw-bsm1-benchmark", "BSM1 五池流程与 IWA 参考值核验"],
   ["aw-run-compare", "多工况运行、命名工况与结果比较"],
   ["aw-udm-daily-rates", "日制动力学参数与时间换算"],
@@ -285,6 +309,110 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
                 <React.Fragment key={name}><dt><code>{name}</code></dt><dd>{use}</dd></React.Fragment>
               ))}
             </dl>
+          </Section>
+
+          <Section id="clarifier" title="沉淀池建模技能">
+            <p>
+              <code>aw-clarifier-setup</code> 随插件安装。对话涉及初沉池、二沉池、加药后固液分离、回流排泥或泥区反应时，Agent 会读取这项技能。
+              只问选型、核算或方案对比时，Agent 不改项目；你要求建模后，它才按预览、确认的流程修改。随附参数仅用于方法演示，现场设计需用实测数据校准。
+            </p>
+
+            <h3>选型</h3>
+            <p>出口分配、空间分区和反应范围分开选择，优先用能回答问题的最简结构。</p>
+            <table className={css.table}>
+              <thead><tr><th>目标</th><th>推荐结构</th><th>适用边界</th></tr></thead>
+              <tbody>
+                {clarifierFits.map(([goal, fit, limit]) => (
+                  <tr key={goal}><td>{goal}</td><td>{fit}</td><td>{limit}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            <p className={css.muted}>只有需要同时分析沿程与水深分布、且有分格配水和弥散依据时，才考虑二维。</p>
+
+            <div className={css.cols}>
+              <div>
+                <h3>先分清「去除 90%」的口径</h3>
+                <p>进料 100 m³/h、颗粒 200 mg/L、底流 10 m³/h，无反应、无积累：</p>
+                <table className={css.table}>
+                  <thead><tr><th>口径</th><th>上清</th><th>底流</th></tr></thead>
+                  <tbody>
+                    <tr><td>质量截留率 90%</td><td className={css.num}>22.22 mg/L</td><td className={css.num}>1,800 mg/L</td></tr>
+                    <tr><td>浓度降幅 90%</td><td className={css.num}>20 mg/L</td><td className={css.num}>1,820 mg/L</td></tr>
+                  </tbody>
+                </table>
+                <p className={css.muted}>两种口径不能互换。技能先核对 <code>Qf = Qe + Qu</code>、非负负荷和 <code>Xu ≥ Xf ≥ Xe</code>，无解或不唯一时会说明原因。</p>
+              </div>
+              <div>
+                <h3>节点与连线</h3>
+                <ul className={css.list}>
+                  <li><b>固定分流</b>：从源池分出上清、底流两条边，按颗粒设浓度倍率 <code>a</code>，溶解态取 <code>a = 1, b = 0</code>。进料 100、底流 10 m³/h、分流 90% 时 <code>ae = 1/9</code>、<code>au = 9</code>；进料改为 150 时需重算。</li>
+                  <li><b>三区</b>：F → C → 上清走 Qe，F → B → 底流走 Qu，另建 C → B 颗粒传质边，如 <code>720*Cs</code>。</li>
+                  <li><b>一维分层</b>：自顶向下 L1…LN，每层容积 <code>A·H/N</code>，相邻层建 N−1 条向下沉降边。改层数时同步改层容积、连接、进料层和界面参数。</li>
+                  <li><b>加反应</b>：任一有容积的槽、区或层可转为 UDM 反应池再绑定模型；固定 ASM1 和标准 BSM1 模板不支持转换。</li>
+                </ul>
+              </div>
+            </div>
+
+            <h3>用一维预跑标定三区</h3>
+            <p>多工况比选时，三区比十层省算，但参数要从一维结果标定。下面两个画布是技能随附的配对算例。</p>
+            <div className={css.pair}>
+              <Live id="prerun" scene="prerun" height={560} compact={480}
+                caption="一维四层预跑：每层 100 m³，L2 进料，含合成一级消耗 k = 0.005/h。" />
+              <Live id="zones" scene="zones" height={560} compact={480}
+                caption="由预跑标定的等效三区：进料区 F、澄清区 C、泥区 B，C → B 为颗粒传质边。" />
+            </div>
+            <ol className={css.steps}>
+              <li><strong>预跑并判稳</strong>沿用同一几何、进料、分流和反应假设，用末段各层浓度、总库存漂移及进出与反应收支判断是否稳定。只看上清会漏掉库存漂移。</li>
+              <li><strong>按剖面分区</strong>连续低浓度层归 C，进泥附近归 F，底部泥层归 B。区容取层容积之和，各组分初值取体积加权平均 <code>ΣVi·Xi / ΣVi</code>。</li>
+              <li><strong>反算区容与传质</strong>先独立确定进料区容积 VF，再用稳态上清 Xe、底流 Xu 和总库存 M 反算。出现非正区容、K 为负或泥区不闭合时，报告残差，不强行给出参数。
+                <pre className={css.formula}>{zoneFormula}</pre>
+              </li>
+              <li><strong>换工况验证</strong>固定参数，在另一负荷下比较上清、底流、峰值与峰时、库存、反应量和耗时。超出容差时保留一维，或限定三区的用途。</li>
+            </ol>
+            <aside className={css.note}>
+              <strong>配对算例的参考值</strong>
+              进料 100 m³/h、3,000 mg/L，底流 40 m³/h。预跑 240 h 末段：上清约 65.81 mg/L，底流约 7,281.23 mg/L，库存约 960.45 kg。
+              取进料区 100 m³，得澄清区约 211 m³、泥区约 89 m³、K 约 2,660.65 m³/h。等效泥区容积不能用来推算现场泥床高度。
+            </aside>
+
+            <div className={css.cols}>
+              <div>
+                <h3>二维与计算规模</h3>
+                <p>
+                  每个保存点的数值量为 <code>节点数 × (组分数 + 1) + 水力边数 + 各传质边通量数</code>，再乘以保存点数，总量上限 2,560,000。
+                  3×3 算例每 30 秒保存一次时，跑 14 天需要 3,266,001 个数值，超出上限。二维先用小网格、短时段与一维对照；画布坐标不会生成流场。
+                </p>
+              </div>
+              <div>
+                <h3>验收与报告</h3>
+                <ul className={css.list}>
+                  <li>库存 <code>M = ΣVi·Xi</code>，残差 <code>ΔM − ∫(Qf·Xf − Qe·Xe − Qu·Xu + ΣG)dt</code></li>
+                  <li>上清、底流及回流、排泥分项分列，不重复计入</li>
+                  <li>报告运行 ID、修订、时间窗、保存点、单位、假设和缺失量</li>
+                  <li>拟合与验证用不同工况，区分合成试算与现场验证</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className={css.pair}>
+              <div className={css.side}>
+                <h3>示例提问</h3>
+                <div className={css.prompts}>
+                  <Prompt text="二沉池进水 100 m³/h、MLSS 3,000 mg/L，底流 40 m³/h，帮我选沉淀池模型结构并列出缺少的数据，先不要改项目。" />
+                  <Prompt text="初沉池 SS 去除 90%，进料 100 m³/h、200 mg/L，底流 10 m³/h。按质量截留率算上清和底流浓度，并给出两条出口边的倍率。" />
+                  <Prompt text="把当前一维沉淀池的 L8–L10 转为 UDM 反应池，保持连线和初值，先给我预览。" />
+                </div>
+              </div>
+              <div className={css.side}>
+                <h3>随附算例</h3>
+                <dl className={css.skills}>
+                  {clarifierAssets.map(([file, name, use]) => (
+                    <React.Fragment key={file}><dt><a href={skillDir + "assets/" + file}>{name}</a></dt><dd>{use}</dd></React.Fragment>
+                  ))}
+                </dl>
+                <p className={css.muted}>工作台「新建 → 导入副本」可载入这些 JSON。方法与算例说明见<a href={skillDir + "SKILL.md"}>技能正文</a>和<a href={skillDir + "references/RESEARCH.md"}>算例与校核方法</a>。</p>
+              </div>
+            </div>
           </Section>
 
           <Section id="tour" title="认识工作台">

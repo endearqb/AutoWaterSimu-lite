@@ -207,6 +207,7 @@
 }
 
 .steps {
+  max-width: 52em;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -413,6 +414,19 @@
 
 .table code {
   overflow-wrap: break-word;
+}
+.formula {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-interactive-bg-hover);
+  font-family: var(--ds-font-family-code);
+  font-size: 12px;
+  line-height: 1.7;
 }
 .nowrap {
   white-space: nowrap;
