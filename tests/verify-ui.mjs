@@ -132,8 +132,9 @@ try {
       throw Error("插件管理器未能完成安装");
     }
     await button("立即启用").click();
-    checkInstalled();
+    // Activation updates the profile asynchronously. Wait for the sidebar entry first.
     await button("AutoWaterSimu Lite").click();
+    checkInstalled();
     const start = button("开始建模");
     if (await start.isVisible()) await start.click();
   } else {
