@@ -142,6 +142,7 @@ try {
   }
   if (!(await section.isVisible())) await enter();
   stage = "blank";
+  assert.equal(await section.getAttribute("data-build"), manifest.version);
   await section.getByRole("button", { name: "空白 UDM 项目", exact: true }).press("Enter");
   const select = section.getByRole("combobox", { name: "当前项目", exact: true });
   await select.waitFor();
@@ -228,6 +229,14 @@ try {
   await fit.click();
   await wait(400);
   await section.screenshot({ path: path.join(dir, "example.png"), animations: "disabled" });
+  if (useManager) {
+    // DSH reloads the conversation, so first carry the full-page project into its sidebar.
+    stage = "continue in chat";
+    await button("在对话中继续").click();
+    await p.locator("[data-sidebar-right-session] .aw-workspace:visible").waitFor();
+    assert.equal(await select.inputValue(), active);
+  }
+  stage = "reload";
   await p.reload();
   await select.waitFor();
   assert.equal(await select.inputValue(), active);

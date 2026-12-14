@@ -1,5 +1,6 @@
 // AutoWaterSimu Lite 使用说明书. Every figure renders the plugin client (see host.tsx).
 import React, { useEffect, useRef, useState } from "react";
+import { devDependencies, engines } from "../../../package.json";
 import { BUILD } from "../../../shared/version.js";
 import GuideCard from "../../../client/GuideCard";
 import { CopyButton } from "../../../client/CopyText";
@@ -8,7 +9,7 @@ import { ModelToolRow, StartCommandRow } from "./host";
 import Live, { type Callout } from "./Live";
 import css from "./Manual.module.css";
 
-const DSH = "0.3.0-rc.1";
+const DSH = devDependencies["@deepseek-ai/dsh-tools"];
 const repo = "https://github.com/endearqb/AutoWaterSimu-lite";
 const npmInstall = "dsh plugin --profile web add dsh-autowatersimu-lite";
 const pluginIndex = "https://endearqb.github.io/AutoWaterSimu-lite/index.json";
@@ -65,7 +66,7 @@ Vc = V − VF − Vb
 K  = [Qe·(XF − Xe) + G_C] / Xe
 泥区复核  Qu·(XF − Xu) + K·Xe + G_B = 0`;
 
-const legacyInstall = "dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1";
+const installTag = (version: string) => `dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v${version}`;
 
 const examples = [
   { name: "UDM开环BSM1项目", shows: "五池、十层二沉池、内回流和污泥回流", run: "100 天", points: "2,401" },
@@ -226,7 +227,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
           </section>
 
           <Section id="install" title="安装与计算环境">
-            <p>本版 {BUILD} 适配 DSH <code>{DSH}</code>，提供开环建模和 NumPy/SciPy CPU 计算。桌面版 DSH 自带 Node.js；使用 Web CLI 时需要 Node.js <code>^24.22.3 || &gt;=26.13.1</code>。首次计算时，插件从 GitHub Releases 下载本平台的 CPython 3.11、NumPy 和 SciPy，并校验 SHA-256，之后可离线运行。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载离线计算包。</p>
+            <p>Lite {BUILD} 已在 DSH <code>{DSH}</code> 上验证，安装范围 <code>{engines.dsh}</code> 也允许后续 0.3.x 版本。本版提供开环建模和 NumPy/SciPy CPU 计算。桌面版 DSH 自带 Node.js，使用 Web CLI 时需要 Node.js <code>{engines.node}</code>。首次计算时，插件从 GitHub Releases 下载本平台的 CPython 3.11、NumPy 和 SciPy，并校验 SHA-256，之后可离线运行。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载离线计算包。</p>
             <table className={css.table}>
               <thead><tr><th>平台</th><th>离线计算包</th></tr></thead>
               <tbody>
@@ -247,7 +248,8 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               <strong>已安装完整版时</strong>
               Lite 与完整版共用建模命令，请在同一个 DSH 配置中只启用一版。
             </aside>
-            <p className={css.muted}>仍在使用 DSH 0.2.2 / 0.2.3 测试版时，安装旧版 Lite 0.1.1：<code>{legacyInstall}</code> <CopyButton text={legacyInstall} label="旧版安装命令" /></p>
+            <p className={css.muted}>仍在使用 DSH 0.3.0-rc.1 时，请安装 Lite 0.2.0。<code>{installTag("0.2.0")}</code> <CopyButton text={installTag("0.2.0")} label="Lite 0.2.0 安装命令" /></p>
+            <p className={css.muted}>使用 DSH 0.2.2 / 0.2.3 测试版时，请安装 Lite 0.1.1。<code>{installTag("0.1.1")}</code> <CopyButton text={installTag("0.1.1")} label="Lite 0.1.1 安装命令" /></p>
           </Section>
 
           <Section id="entry" title="打开工作台">
@@ -617,14 +619,14 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               <dd>重开原会话前，把硬盘挂载到原来的位置。展开「计算环境」可看到完整路径。</dd>
               <dt>宿主不支持文件夹选择器</dt>
               <dd>开始建模卡会提示，一键改用默认位置即可。</dd>
-              <dt>DSH 是 0.2.x 测试版</dt>
-              <dd>Lite 0.2.0 需要 DSH {DSH}。旧版 DSH 请安装 <code>#v0.1.1</code> 标签，见「安装与计算环境」末尾。</dd>
+              <dt>DSH 提示插件版本不兼容</dt>
+              <dd>核对已安装的 Lite 版本和 DSH 版本。Lite {BUILD} 的安装范围为 <code>{engines.dsh}</code>。旧版 DSH 的安装命令见<a href="#install">「安装与计算环境」</a>末尾。</dd>
             </dl>
           </Section>
 
           <footer className={css.footer}>
-            <span>AutoWaterSimu Lite {BUILD} · 兼容 DSH {DSH}</span>
-            <span>页内工作台由插件源码渲染，示例状态由宿主代码生成。主题来自 <code>@deepseek-ai/dsh-client-ui-theme</code> 0.3.0-rc.1（MIT）。<a href={repo}>GitHub 仓库</a></span>
+            <span>AutoWaterSimu Lite {BUILD} · 兼容 DSH {engines.dsh}</span>
+            <span>页内工作台由插件源码渲染，示例状态由宿主代码生成。主题来自 <code>@deepseek-ai/dsh-client-ui-theme</code> 0.3.0-rc.2（MIT）。<a href={repo}>GitHub 仓库</a></span>
           </footer>
         </main>
       </div>

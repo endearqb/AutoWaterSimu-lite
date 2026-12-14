@@ -3,8 +3,29 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import semver from "semver";
 import { locations } from "../host/bootstrap.js";
+import manifest from "../package.json" with { type: "json" };
 import { hostEnvironment } from "../scripts/dsh.mjs";
+import { BUILD } from "../shared/version.js";
+
+test("Lite accepts DSH 0.3 from RC2 and tests against matching host packages", () => {
+  assert.equal(BUILD, manifest.version);
+  const range = manifest.engines.dsh;
+  const accepts = version => semver.satisfies(version, range, { includePrerelease: true });
+  for (const version of ["0.3.0-rc.2", "0.3.0-rc.3", "0.3.0", "0.3.1"]) assert(accepts(version), version);
+  for (const version of ["0.3.0-rc.1", "0.4.0-alpha.1", "0.4.0"]) assert(!accepts(version), version);
+
+  const pin = manifest.devDependencies["@deepseek-ai/dsh-tools"];
+  assert(accepts(pin));
+  assert(manifest.scripts["setup:dsh"].split(/\s+/).includes(`@deepseek-ai/dsh@${pin}`));
+  for (const [name, version] of Object.entries(manifest.devDependencies)) {
+    if (name.startsWith("@deepseek-ai/dsh-")) assert.equal(version, pin, name);
+  }
+  for (const [name, requirement] of Object.entries(manifest.peerDependencies)) {
+    if (name.startsWith("@deepseek-ai/dsh-")) assert.equal(requirement, range, name);
+  }
+});
 
 test("Lite development and UI hosts ignore inherited project, CLI and worker locations", t => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "aw-lite-host-"));

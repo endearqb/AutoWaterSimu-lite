@@ -6,7 +6,7 @@
 
 ## 在 DSH 安装
 
-当前源码为 Lite `0.2.0`，适配 DSH `0.3.0-rc.1`。Lite 只提供开环建模和 NumPy/SciPy CPU 计算。桌面版自带 Node.js，开发和 Web CLI 需要 Node.js `^24.22.3 || >=26.13.1`。
+当前源码为 Lite `0.2.1`，已在 [DSH `0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) 上验证。安装范围 `^0.3.0-rc.2` 也允许后续 0.3.x 版本。Lite 只提供开环建模和 NumPy/SciPy CPU 计算。桌面版自带 Node.js，开发和 Web CLI 需要 Node.js `^24.22.3 || >=26.13.1`。
 
 本地验证可直接运行下方的 `npm run dev`。使用 npm、市场或索引安装时，请先核对发布版本与宿主要求。
 
@@ -21,6 +21,8 @@
 2. 输入 `/开始建模`，选择「空白 UDM 项目」。也可以从左侧的 **AutoWaterSimu Lite** 进入工作台。
 3. 打开画布顶部的 **新建 → 示例 → UDM开环BSM1项目 → 确认新建并切换**。每次确认都会创建独立的可编辑副本。示例含 5 个绑定反应模型的生化池、10 层二沉池和 28 条连线。[下载示例 JSON](examples/UDM开环BSM1项目.json)
 4. 首次计算时点 **准备计算环境**。插件按平台从 GitHub Releases 下载计算清单指定的 CPython、NumPy 和 SciPy，并校验 SHA-256。就绪后点 **预检运行 → 确认运行**。示例默认运行 100 天，每小时保存一次，共 2,401 个保存点。以后可离线运行。
+
+仓库自带已构建的客户端和校验器。受管计算包支持 Apple Silicon Mac（macOS 12 或更高）和 Windows x64，使用 Python 3.11.15、NumPy 1.26.4 和 SciPy 1.16.1。网络受限时可从发布页取得本平台的 ZIP，在工作台选择「离线计算包」。[发布下载](https://github.com/endearqb/AutoWaterSimu-lite/releases/latest)
 
 ### 选择示例
 
@@ -45,13 +47,19 @@ dsh plugin --profile web add dsh-autowatersimu-lite
 
 已启用 DSH Plugin Hub 的用户可在「插件中心」搜索 `AutoWaterSimu`。看到发布仓库为 `endearqb/AutoWaterSimu-lite` 的条目后，点击「安装」并启用。[查看收录进度](https://github.com/dshplugin/dsh-plugin-hub/issues/1067)
 
-仍在使用 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5` 或 `0.2.3-alpha.2` 至 `0.2.3-alpha.4` 时，可用 GitHub 标签安装旧版 Lite `0.1.1`。
+### 旧版 DSH
+
+仍在使用 DSH `0.3.0-rc.1` 时，请安装 Lite `0.2.0`。
+
+```sh
+dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.2.0
+```
+
+使用 DSH `0.2.2-rc.2` 至 `0.2.2-rc.5` 或 `0.2.3-alpha.2` 至 `0.2.3-alpha.4` 时，可用 GitHub 标签安装旧版 Lite `0.1.1`。
 
 ```sh
 dsh plugin --profile web add github:endearqb/AutoWaterSimu-lite#v0.1.1
 ```
-
-仓库自带已构建的客户端和校验器。受管计算包支持 Apple Silicon Mac（macOS 12 或更高）和 Windows x64，使用 Python 3.11.15、NumPy 1.26.4 和 SciPy 1.16.1。网络受限时可从发布页取得本平台的 ZIP，在工作台选择「离线计算包」。[发布下载](https://github.com/endearqb/AutoWaterSimu-lite/releases/latest)
 
 ### 从「发现」安装
 
@@ -78,12 +86,12 @@ npm run check
 在 Lite 仓库根目录执行 `npm ci` 后，准备好 pnpm，再运行以下命令。UI 测试还需要本机安装 Google Chrome。
 
 ```sh
-npm run setup:dsh  # 首次使用或清理工具链后执行
+npm run setup:dsh  # 首次使用、从 RC1 升级或清理工具链后执行
 npm run dev        # 启动开发宿主，按 Ctrl+C 停止
 npm run test:ui    # 用独立宿主和 Chrome 验证当前构建
 ```
 
-`setup:dsh` 把 DSH `0.3.0-rc.1` 安装到本仓库的 `.runtime/dsh03-tools/`。两个启动命令只使用这里的 CLI，每次都会重新构建 Lite。常规 `npm run check` 无需安装宿主。
+`setup:dsh` 把 DSH `0.3.0-rc.2` 安装到本仓库的 `.runtime/dsh03-tools/`。两个启动命令只使用这里的 CLI，每次都会重新构建 Lite。常规 `npm run check` 无需安装宿主。
 
 - 开发宿主使用 `aw-lite-dev` profile，默认端口 `35846`，可通过 `AW_LITE_DEV_PORT` 调整。开发数据保存在 `.runtime/dev-current/`，项目位于其下的 `dsh/autowatersimu-lite/projects/`。清理工具链时请保留开发数据。
 - UI 测试每次使用新的 `.runtime/ui-*/` 目录、`lite-test` profile 和空闲端口，验证示例项目的拒绝、确认、重新加载、键盘操作和窄栏布局。截图和 `checks.json` 保存在该次测试目录中。将环境变量 `AW_LITE_UI_COMPUTE` 设为本平台计算包 ZIP 路径，可额外验证离线自检、实际运行和双组结果对照。

@@ -1,6 +1,6 @@
 {
   "name": "dsh-autowatersimu-lite",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "AutoWaterSimu Lite 水处理建模工作台与 NumPy/SciPy CPU 求解器",
   "type": "module",
   "main": "./host/index.js",
@@ -29,7 +29,7 @@
   ],
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "0.3.0-rc.1"
+    "dsh": "^0.3.0-rc.2"
   },
   "dsh": {
     "bundle": {
@@ -53,7 +53,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "setup:dsh": "npm install --prefix .runtime/dsh03-tools --save-exact @deepseek-ai/dsh@0.3.0-rc.1",
+    "setup:dsh": "npm install --prefix .runtime/dsh03-tools --save-exact @deepseek-ai/dsh@0.3.0-rc.2",
     "dev": "npm run build && node scripts/dsh.mjs",
     "test:ui": "npm run build && node tests/verify-ui.mjs",
     "manual": "node docs/manual/build.mjs",
@@ -63,18 +63,18 @@
     "check": "npm run lint && npm run typecheck && npm run build && npm test"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-llm": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-skill-filesystem": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.1"
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-skill-filesystem": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.2"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.2.0",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-llm": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-plugin-market-index": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-scope": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-skill-filesystem": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-plugin-market-index": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-scope": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-skill-filesystem": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.56.1",
     "@types/node": "24.19.2",

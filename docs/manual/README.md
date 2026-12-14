@@ -21,5 +21,5 @@ npm run manual
 
 本手册沿用 AutoWaterSimu 说明书（源提交 `39d1017`）的章节、交互与版式，安装说明和示例取自本仓库。
 
-- `vendor/dsh-client-ui-theme/` 保存 `@deepseek-ai/dsh-client-ui-theme@0.3.0-rc.1` 的主题样式和 MIT 许可证。[主题许可证](vendor/dsh-client-ui-theme/LICENSE)
+- `vendor/dsh-client-ui-theme/` 保存 `@deepseek-ai/dsh-client-ui-theme@0.3.0-rc.2` 的主题样式和 MIT 许可证。[主题许可证](vendor/dsh-client-ui-theme/LICENSE)
 - `src/primitives.ts` 从已安装的 `@deepseek-ai/dsh-client-ui-primitives` 开发依赖导入工作台使用的组件。构建时会收集实际打入页面的第三方许可。
