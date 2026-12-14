@@ -15,6 +15,16 @@
       "metadata": { "keywords": ["水处理", "污水处理", "wastewater", "UDM", "BSM1", "沉淀池", "clarifier", "NumPy", "SciPy"] },
       "versions": [
         {
+          "version": "0.2.1",
+          "publishTimestamp": 1797254522,
+          "engines": { "dsh": "^0.3.0-rc.2" },
+          "source": {
+            "type": "git",
+            "url": "https://github.com/endearqb/AutoWaterSimu-lite",
+            "commit": "7dacb00e8f475e45204857acdd2addef8ddc2372"
+          }
+        },
+        {
           "version": "0.2.0",
           "publishTimestamp": 1797138466,
           "engines": { "dsh": "0.3.0-rc.1" },
