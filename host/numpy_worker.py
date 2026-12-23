@@ -112,6 +112,8 @@ def main():
     except (ValueError, TypeError, KeyError, ArithmeticError, RuntimeError, OSError) as error:
         output = dict(schema_version="compute_result.v1", job_id=job["job_id"], job_type=job["job_type"],
                       status="failed", artifacts=[], data={}, summary={"error_message": str(error)[:400],
+                          **({"grid_accuracy": error.accuracy, "nfev": error.accuracy["nfev"],
+                              "solver_method": "BDF"} if hasattr(error, "accuracy") else {}),
                           **({"numerical_issue": error.issue} if isinstance(error, NumericalStateError) else {})},
                       quality={"data_quality": "failed", "warnings": []},
                       runtime_audit={"engine": "numpy", "model_runs": [], "fallback_used": False, "timings_ms": {}})

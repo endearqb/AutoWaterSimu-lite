@@ -4,9 +4,13 @@
 
 可在浏览器中查看示例流程图，试用提案的确认、拒绝和重置。[在线使用说明书](https://endearqb.github.io/AutoWaterSimu-lite/)
 
+## 计算可靠性
+
+从 0.2.2 起，UDM 和传质表达式的极小分母按原符号保护，零取正。稀疏 BDF 在保存点逐轮比较，仅接受相邻两轮有效且达到目标精度的解。可在运行记录中展开容差、误差和求值次数。旧结果缺少的逐轮信息显示为“未记录”。
+
 ## 在 DSH 安装
 
-当前源码为 Lite `0.2.1`，已在 [DSH `0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) 上验证。安装范围 `^0.3.0-rc.2` 也允许后续 0.3.x 版本。Lite 只提供开环建模和 NumPy/SciPy CPU 计算。桌面版自带 Node.js，开发和 Web CLI 需要 Node.js `^24.22.3 || >=26.13.1`。
+当前源码为 Lite `0.2.2`，已在 [DSH `0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) 上验证。安装范围 `^0.3.0-rc.2` 也允许后续 0.3.x 版本。Lite 只提供开环建模和 NumPy/SciPy CPU 计算。桌面版自带 Node.js，开发和 Web CLI 需要 Node.js `^24.22.3 || >=26.13.1`。
 
 本地验证可直接运行下方的 `npm run dev`。使用 npm、市场或索引安装时，请先核对发布版本与宿主要求。
 

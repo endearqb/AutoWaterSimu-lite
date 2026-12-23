@@ -1,6 +1,7 @@
 """独立 CPU float64 前向模拟；安装此模块无需 Torch 或原 worker。"""
 from dataclasses import dataclass
 import math
+from time import perf_counter
 
 import numpy as np
 from scipy.integrate import solve_ivp
@@ -51,19 +52,73 @@ def check_saved_state(state, times, tol, axes):
                                        threshold=None if kind == "nonfinite" else 0 if volume else floor))
 
 
-def integrate(rhs, initial, times, tol, *, method="LSODA", axes=None, **solver_options):
-    """两种后端在基准中共用此积分器；不裁剪积分结果来隐藏误差。"""
-    sol = solve_ivp(rhs, (times[0], times[-1]), initial.ravel(), method=method,
-                    t_eval=times, rtol=tol, atol=tol, **solver_options)
+def integrate(rhs, initial, times, tol, *, method="LSODA", axes=None, refine=False, **solver_options):
+    """每次从冻结初值积分。只有相邻两次完整、有效的解可以比较。"""
     if axes is None:
         axes = (tuple(map(str, range(initial.shape[0]))), tuple(map(str, range(initial.shape[1]-1))),
                 ("",)*(initial.shape[1]-1))
-    if len(sol.t):
-        state = sol.y.T.reshape(len(sol.t), *initial.shape)
-        check_saved_state(state, sol.t, tol, axes)
-    if not sol.success or not np.array_equal(sol.t, times):
-        raise RuntimeError(f"积分未完成: {sol.message}")
-    return Result(sol.t, state, sol.nfev)
+    attempts = []
+    accuracy = dict(requested_atol=tol, requested_rtol=tol, attempts=attempts)
+    minimum = float(100*np.finfo(float).eps)
+    local = max(tol, minimum) if refine else tol
+    previous = None
+    total = 0
+
+    def fail(error, reason):
+        if refine:
+            accuracy.update(reason=reason, nfev=total)
+            error.accuracy = accuracy
+        raise error
+
+    for step in range(7 if refine else 1):
+        finer = max(local/10, minimum)
+        can_compare = step < 6 and finer < local
+        attempt = dict(tolerance=local, nfev=0, status="failed")
+        attempts.append(attempt)
+        accuracy.update(local_tolerance=local, refinements=step)
+        start = perf_counter()
+        try:
+            sol = solve_ivp(rhs, (times[0], times[-1]), initial.flatten(), method=method,
+                            t_eval=times, rtol=local, atol=local, **solver_options)
+            attempt["nfev"] = int(sol.nfev)
+            total += attempt["nfev"]
+            if not sol.success or not np.array_equal(sol.t, times):
+                raise RuntimeError(f"积分未完成: {sol.message}")
+            state = sol.y.T.reshape(len(times), *initial.shape)
+            check_saved_state(state, sol.t, local, axes)
+        except NumericalStateError as error:
+            issue = error.issue
+            attempt["issue"] = issue
+            # A later empty tank or non-finite value makes the entire trajectory unsafe to retry.
+            retry = (refine and issue["kind"] == "negative_concentration" and issue["index"] > 0
+                     and step <= 4 and finer > minimum and np.isfinite(state).all()
+                     and (state[:, :, -1] > 0).all())
+            if not retry:
+                fail(error, "invalid_state")
+            attempt["status"] = "discarded"
+            accuracy.setdefault("first_discarded", issue)
+            previous, local = None, finer
+            continue
+        except (ValueError, TypeError, KeyError, ArithmeticError, RuntimeError) as error:
+            fail(error, "integration_failed")
+        finally:
+            attempt["elapsed_ms"] = round(1000*(perf_counter()-start), 3)
+        if not refine:
+            return Result(sol.t, state, total)
+        attempt["status"] = "valid"
+        if previous is not None:
+            fraction = float(np.max(abs(state-previous)/(tol*(1+abs(state)))))
+            if not math.isfinite(fraction):
+                fail(RuntimeError("保存点误差非有限"), "invalid_error")
+            attempt["max_grid_fraction"] = fraction
+            if fraction <= 1:
+                accuracy.update(nfev=total, reason="converged", max_grid_fraction=fraction)
+                return Result(sol.t, state, total, accuracy)
+        if not can_compare:
+            if finer >= local:
+                fail(RuntimeError("已达到双精度下限，保存点仍未满足请求容差"), "precision_limit")
+            fail(RuntimeError("稀疏 BDF 加密后保存点仍未收敛到请求容差"), "refinement_limit")
+        previous, local = state, finer
 
 
 def _names(items, what):
@@ -229,7 +284,7 @@ class Model:
     def rhs(self, t, flat):
         """图上各边先守恒结算质量，再将质量与体积变化转成节点浓度导数。"""
         y = flat.reshape(self.initial.shape)
-        c, volume = np.maximum(y[:, :-1], 0), np.maximum(y[:, -1:], 1e-6)
+        c, volume = y[:, :-1].copy(), np.maximum(y[:, -1:], 1e-6)
         if self.storage_rows.size:
             # Preflight requires positive storage, including during drawdown.
             volume[self.storage_rows] = y[self.storage_rows, -1:]
@@ -245,13 +300,14 @@ class Model:
         np.add.at(incoming, self.dst, water)
         np.add.at(outgoing, self.src, water)
         dm = incoming - outgoing
+        rate_inputs = np.maximum(c, 0)
         for transfer in self.transfers:
-            transfer(c, dm)
+            transfer(rate_inputs, dm)
         for transfer in self.flow_transfers:
-            transfer(c, dm, q)
+            transfer(rate_inputs, dm, q)
         dc = (dm - c * dq[:, None]) / volume
         for reaction in self.reactions:
-            reaction(c, dc, volume)
+            reaction(rate_inputs, dc, volume)
         dy = np.column_stack((dc, dq))
         dy[self.boundary] = 0
         return dy.ravel()
@@ -276,26 +332,8 @@ class Model:
             pattern = csc_matrix(np.kron(blocks, np.ones((width, width), dtype=bool)))
             options["jac_sparsity"] = pattern
         method = "BDF" if sparse_bdf or (self.method == "scipy_solver" and self.delay.rows.size) else "LSODA"
-        result = integrate(self.rhs, self.initial, self.times, self.tol, method=method, axes=self.axes, **options)
-        if self.method == "bdf_sparse":
-            # The local RMS error test does not bound each component at reported times,
-            # especially across piecewise transfer laws. Refine against the requested grid accuracy.
-            local_tol, total = self.tol, result.nfev
-            for refinement in range(1, 7):
-                finer = max(local_tol/10, 100*np.finfo(float).eps)
-                if finer >= local_tol:
-                    raise RuntimeError("已达到双精度下限，保存点仍未满足请求容差")
-                refined = integrate(self.rhs, self.initial, self.times, finer, method=method, axes=self.axes, **options)
-                total += refined.nfev
-                fraction = float(np.max(abs(refined.state-result.state)/(self.tol*(1+abs(refined.state)))))
-                result, local_tol = refined, finer
-                if fraction <= 1:
-                    result.nfev = total
-                    result.accuracy = dict(requested_atol=self.tol, requested_rtol=self.tol, local_tolerance=finer,
-                                           refinements=refinement, max_grid_fraction=fraction)
-                    break
-            else:
-                raise RuntimeError("稀疏 BDF 加密后保存点仍未收敛到请求容差")
+        result = integrate(self.rhs, self.initial, self.times, self.tol, method=method, axes=self.axes,
+                           refine=sparse_bdf and self.method == "bdf_sparse", **options)
         if self.flow_program is not None:
             for t, state in zip(result.times, result.state):
                 self.flow_program.at(t, state[:, :-1])

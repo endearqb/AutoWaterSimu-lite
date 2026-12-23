@@ -63,7 +63,8 @@ def audit(payload, series):
     for i, (t, y) in enumerate(zip(times, state)):
         if not np.isfinite(y).all() or np.min(y[:, -1]) <= 0 or np.min(y[:, :-1]) < -max(10*m.tol, 1e-9):
             raise ValueError(f"{t:g} h 节点状态无效")
-        c, volume = np.maximum(y[:, :-1], 0), y[:, -1:]
+        c, volume = y[:, :-1], y[:, -1:]
+        rate_inputs = np.maximum(c, 0)
         rates = m.hydraulic_flows(y,t)
         q = water[i] if edges else np.empty(0)
         edge_loc = lambda at: {"edge":edges[at[0]]["edge_id"]}
@@ -85,9 +86,9 @@ def audit(payload, series):
         np.add.at(expected, m.src, -loads)
         for g, f, records in entries:
             net = np.zeros_like(c)
-            f.apply(c, net)
+            f.apply(rate_inputs, net)
             debits = np.zeros_like(c)
-            for col, recomputed in f.fluxes(c):
+            for col, recomputed in f.fluxes(rate_inputs):
                 saved = records[col][i]
                 check("flux_g_h", saved-recomputed, 1e-6+1e-12*abs(recomputed),
                       lambda at: {"edge":g["edges"][at[0]]["edge_id"], "component":m.names[col],
@@ -99,7 +100,7 @@ def audit(payload, series):
                   lambda at: {"group":g["group_id"],"node":m.node_ids[at[0]],"component":m.names[at[1]]})
         dc = np.zeros_like(c)
         for reaction in m.reactions:
-            reaction(c, dc, volume)
+            reaction(rate_inputs, dc, volume)
         expected += dc*volume
         derivative = m.rhs(t, y.ravel()).reshape(y.shape)
         inventory = derivative[:, :-1]*volume + c*derivative[:, -1:]

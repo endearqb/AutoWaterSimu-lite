@@ -31,7 +31,19 @@ type RunSummary = {
   created_at: string;
 };
 
+type StateIssue = {
+  kind: string; node_id: string; component: string | null; unit: string; time_h: number;
+  index: number; value: number | string; threshold: number | null;
+};
+type Accuracy = {
+  requested_atol: number; requested_rtol: number; local_tolerance: number; nfev: number;
+  reason: string; first_discarded?: StateIssue;
+  attempts: {status: string; tolerance: number; nfev: number; elapsed_ms: number; max_grid_fraction?: number; issue?: StateIssue}[];
+};
+
 type RunRecord = {
+  compute_revision?: number;
+  grid_accuracy?: Accuracy;
   job_sha256:string;
   scenario?:{name:string};
   model_id: string;
@@ -40,13 +52,35 @@ type RunRecord = {
   status: string;
   source_revision: number;
   dsh_job_id?: string;
-  output?: { can_start_dry?: boolean; can_start_wet?: boolean; dry_parent_id?: string; points: number; object_key?: string; weather_reference_error?:string };
-  error?: { code: string; message: string; context?: { kind?: string; node_id: string; component: string | null } };
+  output?: { grid_accuracy?: Accuracy; can_start_dry?: boolean; can_start_wet?: boolean; dry_parent_id?: string; points: number; object_key?: string; weather_reference_error?:string };
+  error?: { code: string; message: string; context?: StateIssue };
   created_at?: string;
   finished_at?: string;
   time_limit_sec?: number;
   engine?: string;
 };
+
+function stateIssue(point: StateIssue) {
+  const rule = point.kind === "nonfinite" ? "须为有限值" :
+    point.kind === "nonpositive_volume" ? "须大于 0" : "下限 " + point.threshold;
+  return "保存点 " + point.index + " · " + point.time_h + " h · " + point.node_id + " / " +
+    (point.component ?? "容积") + " = " + point.value + " " + point.unit + " · " + rule;
+}
+
+function SolverLog({run}: {run: RunRecord}) {
+  const grid = run.output?.grid_accuracy ?? run.grid_accuracy;
+  if (!grid?.attempts) return ["succeeded", "failed"].includes(run.status) ? <p>逐轮积分记录 · 未记录</p> : null;
+  const reasons: Record<string, string> = {converged:"已收敛", invalid_state:"状态越界", integration_failed:"积分失败",
+    precision_limit:"达到精度下限", refinement_limit:"达到加密上限", invalid_error:"误差非有限"};
+  return <details>
+    <summary>稀疏 BDF · {reasons[grid.reason]} · {grid.attempts.length} 轮</summary>
+    <p>请求 atol {grid.requested_atol} · rtol {grid.requested_rtol} · 实际 {grid.local_tolerance} · 求值 {grid.nfev} 次</p>
+    {grid.first_discarded && <p>首次丢弃 · {stateIssue(grid.first_discarded)}</p>}
+    {grid.attempts.map((r,i) => <p key={i}>第 {i+1} 轮 · {r.status === "discarded" ? "丢弃" : r.status === "failed" ? "失败" : "有效"}
+      {" · 容差 "}{r.tolerance} · {r.elapsed_ms} ms · 求值 {r.nfev} 次 · 误差占允差 {r.max_grid_fraction?.toPrecision(4) ?? "无可比较点"}
+      {r.issue && <><br/>{stateIssue(r.issue)}</>}</p>)}
+  </details>;
+}
 
 type Notice = {
   title: string;
@@ -470,8 +504,8 @@ export default function RunPanel({
     if (focusTimeout) requestAnimationFrame(() => timeoutInput.current?.select());
   }
 
-  const issue = run?.error?.context;
-  const locateFailure = run?.model_id === model.project_id && issue?.kind && locateNode && model.editor.nodes?.some(n => n.id === issue.node_id)
+  const issue = run?.error?.context ?? run?.output?.grid_accuracy?.first_discarded ?? run?.grid_accuracy?.first_discarded;
+  const locateFailure = run?.model_id === model.project_id && (run.compute_revision ?? run.source_revision) === computeRevision(model) && issue?.kind && locateNode && model.editor.nodes?.some(n => n.id === issue.node_id)
     ? () => { setDrawer(null); locateNode(issue.node_id, issue.component); } : undefined;
   let notice: Notice | null = null;
   if (err) {
@@ -785,9 +819,10 @@ export default function RunPanel({
                       {run.scenario && <p>命名工况 · {run.scenario.name}</p>}
                       {run.job_sha256 && <SaveScenario key={run.run_id} request={request} run={run}/>}
                       {run.output?.weather_reference_error && <p role="alert">逐组分核验未完成 · {run.output.weather_reference_error}</p>}
+                      <SolverLog run={run}/>
                       {run.error && (
                         <p role="alert" className={css.runError}>
-                          {run.error.code} · {run.error.message}
+                          {run.error.code} · {run.error.context?.kind ? stateIssue(run.error.context) : run.error.message}
                         </p>
                       )}
                       <div className={css.runActions}>

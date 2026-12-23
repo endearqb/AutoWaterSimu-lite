@@ -1,6 +1,4 @@
 """共享一组表达式的传质边。变量绑定与逐组分质量通量由 JSON 声明。"""
-import operator
-
 import numpy as np
 from .udm import FUNCTIONS, definitions, expression
 
@@ -45,8 +43,8 @@ class FormulaTransfer:
             if not np.isfinite(weights).all():
                 raise ValueError("组分权重必须有限")
             self.inputs.append((key, rows, weights))
-        self.terms, names = definitions(spec.get("definitions", []), names, operator.truediv)
-        self.outputs = [(model.names.index(k), expression(v, names, operator.truediv))
+        self.terms, names = definitions(spec.get("definitions", []), names)
+        self.outputs = [(model.names.index(k), expression(v, names))
                         for k, v in spec["flux_g_h"].items()]
         if not self.outputs:
             raise ValueError("至少声明一项组分质量通量")

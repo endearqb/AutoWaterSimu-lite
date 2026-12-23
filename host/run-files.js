@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { verifyDiagnostics } from "./run-diagnostics.js";
 import path from "node:path";
 import { digest, Fault, writeJson } from "./projects.js";
 import { canBranchFromDry } from "./bsm1-weather.js";
@@ -64,19 +65,7 @@ function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input
       result.job_type === job.job_type,
     "回包任务身份错误",
   );
-  const issue = result.summary.numerical_issue;
-  if (issue) {
-    const {nodes, parameters, component_schema: schema} = job.payload;
-    const volume = issue.component === null;
-    insist(result.status === "failed" && nodes.some(n => n.node_id === issue.node_id) &&
-      (volume || schema.components.includes(issue.component)) &&
-      issue.unit === (volume ? "m³" : schema.units?.[issue.component] ?? schema.unit) &&
-      issue.time_h <= parameters.hours && Math.abs(issue.index - issue.time_h * parameters.steps_per_hour) < 1e-7 &&
-      (issue.kind === "nonfinite" ? typeof issue.value === "string" && issue.threshold === null :
-       typeof issue.value === "number" && (volume ? issue.kind === "nonpositive_volume" && issue.threshold === 0 && issue.value <= 0 :
-       issue.kind === "negative_concentration" && issue.threshold < 0 && issue.value < issue.threshold)),
-      "数值异常位置与冻结输入或判据不符");
-  }
+  const diagnostics = verifyDiagnostics(job, result);
   if (result.status !== "succeeded") return;
   if (job.metadata?.engine || record.engine) {
     const { engine, engine_version } = job.metadata ?? {};
@@ -161,6 +150,13 @@ function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input
     p.edges.map((e) => e.edge_id),
     ["flow_rate"],
   );
+  if (job.metadata?.grid_accuracy) {
+    const floor = -Math.max(10 * diagnostics.local_tolerance, 1e-9);
+    for (const row of Object.values(series.node_data)) {
+      insist(row.volume.every(v => v > 0) && p.component_schema.components.every(k => row[k].every(v => v >= floor)),
+        "产物含无效容积或越界浓度");
+    }
+  }
   if (job.metadata?.continuation) {
     for (const n of p.nodes.filter(n=>!n.is_outlet)) {
       const row = series.node_data[n.node_id];
@@ -195,6 +191,7 @@ function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input
     return { ...(weatherReference && {weatherReference}), record, model: JSON.parse(snapshot), job, artifact: a, series, ...(replay && {replay}) };
   return {
     points: t.length,
+    ...(diagnostics && {grid_accuracy: diagnostics}),
     ...(result.data?.weather_reference_error && {weather_reference_error:result.data.weather_reference_error}),
     ...(replay && { transport_passed: replay.passed }),
     ...(p.metadata?.benchmark === "bsm1_open_steady" ? { can_start_dry: bsm1Comparison({job, series}).benchmark.passed } : {}),
@@ -245,6 +242,18 @@ export class VerifiedResults {
     this.bytes += size;
   }
 }
+export function verifyFailure(dir, r) {
+  const bytes = readBytes(path.join(dir, "result.json"), 1048576);
+  insist(digest(bytes) === r.result_sha256, "失败回执摘要错误");
+  const result = JSON.parse(bytes);
+  insist(result.status === "failed" && result.artifacts.length === 0, "失败回执不应包含可用产物");
+  verifyResult(dir, r, result);
+  const summary = result.summary;
+  return {grid_accuracy:summary.grid_accuracy?.attempts ? summary.grid_accuracy : undefined,
+    error:{code:"WORKER_FAILED", message:summary.error_message ?? "积分未完成",
+      ...(summary.numerical_issue && {context:summary.numerical_issue})}};
+}
+
 export function verifySaved(dir, r, includeSeries = false, cache) {
   const raw = readBytes(path.join(dir, "result.json"), 1048576);
   if (digest(raw) !== r.result_sha256)

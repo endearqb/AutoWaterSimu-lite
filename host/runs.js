@@ -21,6 +21,7 @@ import {
   jsonBytes,
   saveRecord,
   verifyResult,
+  verifyFailure,
   verifySaved,
   VerifiedResults,
 } from "./run-files.js";
@@ -201,6 +202,7 @@ export class Runs {
         ...(parent && {continuation:parent.seed}),
         engine, engine_version: version, plugin_version: BUILD, device: "cpu",
         dtype: "float64", solver: benchmark || parameters.solver_method === "bdf_sparse" ? "BDF" : "LSODA",
+        ...(!benchmark && parameters.solver_method === "bdf_sparse" && { grid_accuracy: 1 }),
         rtol: parameters.tolerance, atol: parameters.tolerance,
         ...(engine === "numpy" && ["udm", "material_balance"].includes(model.model_family) &&
           (variableVolume || explicitSolver || transfers.length || job.payload.hydraulics)
@@ -331,6 +333,14 @@ export class Runs {
   }
   status(entry, id) {
     const { r, dir } = this.record(entry, id);
+    if (r.status === "failed" && r.error?.code === "WORKER_FAILED" && r.result_sha256 && (r.grid_accuracy || r.error?.context)) {
+      try {
+        Object.assign(r, verifyFailure(dir, r));
+      } catch (error) {
+        delete r.grid_accuracy;
+        r.error = {code:"ARTIFACT_INVALID", message:error.message};
+      }
+    }
     if (r.status === "succeeded") {
       try {
         r.output = verifySaved(dir, r);
@@ -558,6 +568,8 @@ export class Runs {
               delete parsed.data.weather_reference;
             }
           }
+          if (parsed.status === "failed" && parsed.summary.grid_accuracy?.attempts)
+            r.grid_accuracy = parsed.summary.grid_accuracy;
           writeJson(path.join(dir, "result.json"), parsed);
           r.result_sha256 = digest(jsonBytes(parsed));
           r.exit_code = outcome.exitCode;

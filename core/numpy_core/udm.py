@@ -7,11 +7,17 @@ from functools import reduce
 import numpy as np
 
 
+DIVISION_FLOOR = 1e-12
+
+
 def divide(a, b):
-    # 与原运行时一致：状态依赖的分母设正下限，纯标量只保护零。
-    if isinstance(b, np.generic):
-        b = np.maximum(b, 1e-12)
-    return a / (1e-12 if b == 0 else b)
+    """同一条规则用于标量速率式和向量化传质。±0 取正下限。"""
+    if isinstance(b, np.ndarray):
+        b = np.where(np.abs(b) < DIVISION_FLOOR,
+                     np.where(b < 0, -DIVISION_FLOOR, DIVISION_FLOOR), b)
+    elif abs(b) < DIVISION_FLOOR:
+        b = -DIVISION_FLOOR if b < 0 else DIVISION_FLOOR
+    return a / b
 
 
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,

@@ -11,6 +11,7 @@ import { readResult } from "../host/results.js";
 import { Runs } from "../host/runs.js";
 import { packageContext } from "./package-context.mjs";
 
+const baseline = JSON.parse(fs.readFileSync(new URL("./p0-baseline.json", import.meta.url)));
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "AW Lite 计算 "));
 const locationsForTest = locations({DSH_HOME:root});
 const projects = new Projects(locationsForTest.root);
@@ -26,6 +27,7 @@ try {
   assert.equal(setup.phase, "ready", JSON.stringify(setup.status()));
   const entry = projects.createWorkspace("smoke", digest("test capability"), undefined, "udm_blank");
   for (const [template_id, hours, points] of [
+    ["mixed_tank", 4, 241],
     ["udm_bsm1_example", 2400, 2401],
     ["clarifier_1d", 24, 289],
     ["clarifier_3x3", 24, 2881],
@@ -50,6 +52,29 @@ try {
     assert.equal(saved.series.timestamps.at(-1), hours);
     assert.equal(saved.record.job_sha256, review.job_sha256);
     const nodes = saved.series.node_data;
+    const expected = baseline.examples[template_id];
+    assert.deepEqual(saved.job.payload.parameters, expected.parameters);
+    assert.equal(saved.job.payload.component_schema.unit, "mg/L");
+    for (const [key, values] of Object.entries(expected.readings)) {
+      const [node, component] = key.split(".");
+      for (const [i, index] of expected.index.entries()) {
+        const value = nodes[node][component][index];
+        assert(Math.abs(value - values[i]) <= expected.tolerance,
+          template_id + " " + key + "[" + index + "] " + value + " vs " + values[i]);
+      }
+    }
+    if (template_id === "mixed_tank") {
+      saved.series.timestamps.forEach((t,i) =>
+        assert(Math.abs(nodes.n_tank.COD[i] - 10*(1-Math.exp(-10*t))) < expected.tolerance));
+    } else {
+      assert.equal(saved.replay.passed, true);
+      const grid = record.output.grid_accuracy;
+      assert.equal(grid.reason, "converged");
+      assert(grid.attempts.length >= 2 && grid.max_grid_fraction <= 1);
+      assert.deepEqual(grid.attempts.slice(-2).map(r => r.status), ["valid","valid"]);
+    }
+    if (process.env.AW_TEST_SNAPSHOT_DIR)
+      fs.writeFileSync(path.join(process.env.AW_TEST_SNAPSHOT_DIR, template_id+".json"), JSON.stringify(saved));
     if (template_id === "clarifier_1d") assert(nodes.L10.X_I.at(-1) > nodes.L1.X_I.at(-1));
     if (template_id === "clarifier_3x3") {
       // Outlets have no stored state. Query the flow-weighted readings shown on the result canvas.

@@ -548,6 +548,8 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               <li><strong>预检运行</strong>冻结当前修订的计算输入，生成确认单「项目 · 时长」：起点、进水、计算、工艺和评价；校验信息里有输入摘要与环境版本。</li>
               <li><strong>确认运行</strong>开始求解。运行记录胶囊显示已用时间和占超时上限的比例，「停止」可中止。</li>
               <li><strong>查看结果</strong>完成后进入「结果」画布。运行记录列出每次运行所基于的修订，可核验状态，或复制运行 ID 与结果文件路径。</li>
+              <li><strong>检查积分</strong>打开「运行记录」展开稀疏 BDF 各轮容差、耗时、求值次数与误差。越界候选会丢弃，只有连续两轮有效且达到请求精度才接受。旧记录缺少的数据标为「未记录」。</li>
+              <li><strong>定位异常</strong>检查保存点、时间、节点、组分、单位及越界判据。只调整布局后仍能定位，修改计算输入后请重新预检并运行。</li>
             </ol>
             <table className={css.table}>
               <thead><tr><th>限制</th><th>数值</th></tr></thead>

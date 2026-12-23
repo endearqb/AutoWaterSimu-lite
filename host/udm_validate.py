@@ -6,7 +6,7 @@ import re
 import sys
 
 import numpy as np
-from numpy_core.udm import FUNCTIONS, expression
+from numpy_core.udm import DIVISION_FLOOR, FUNCTIONS, expression
 
 ALLOWED_FUNCTIONS = set(FUNCTIONS)
 RESERVED_CONSTANTS = {"pi", "e"}
@@ -150,7 +150,7 @@ def validate(data):
                 for node in ast.walk(tree):
                     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
                         divisor = compile_rate(ast.unparse(node.right))(env)
-                        if (isinstance(divisor, np.generic) and float(divisor) < 1e-12) or float(divisor) == 0:
+                        if abs(float(divisor)) < DIVISION_FLOOR:
                             raise ValueError("初值或零浓度处的分母为零或触发求解器截断")
                     if isinstance(node, ast.Call) and node.func.id in ("log", "sqrt"):
                         argument = float(compile_rate(ast.unparse(node.args[0]))(env))

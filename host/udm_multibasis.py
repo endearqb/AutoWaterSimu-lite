@@ -4,7 +4,7 @@ import math
 import re
 
 import numpy as np
-from numpy_core.udm import expression, FUNCTIONS
+from numpy_core.udm import DIVISION_FLOOR, expression, FUNCTIONS
 
 
 def combine(a, b, power=1):
@@ -108,7 +108,7 @@ def evaluate(source, symbols, states, daily=()):
         with np.errstate(all="ignore"):
             for kind, get in checks:
                 v = get(state)
-                if kind == "divide" and (v == 0 or (isinstance(v, np.generic) and v < 1e-12)):
+                if kind == "divide" and abs(v) < DIVISION_FLOOR:
                     raise ValueError("初值或零浓度处分母为零或触发求解器截断")
                 if (kind == "log" and v < 1e-12) or (kind == "sqrt" and v < 0):
                     raise ValueError("初值或零浓度处超出函数定义域")
