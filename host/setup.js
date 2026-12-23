@@ -1,4 +1,4 @@
-import {requirePeer} from "./admission.js";
+import {requireOwner, requirePeer} from "./admission.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -185,6 +185,7 @@ export class Setup {
     );
   }
   start(input) {
+    if (this.abort.signal.aborted) throw new Fault("HOST_STOPPING",503);
     if (this.work) {
       input?.resume();
       return this.status();
@@ -328,6 +329,7 @@ export class Setup {
       await unpack(archive, dir, manifest, this.abort.signal);
       this.percent = 90;
       await this.check(this.paths(dir));
+      this.abort.signal.throwIfAborted();
       if (this.runs.active) throw fault("RUN_ACTIVE");
       fs.writeFileSync(path.join(dir, ".checked"), manifest.sha256, {
         mode: 0o600,
@@ -353,7 +355,7 @@ export class Setup {
         auth: "required",
         handler: async (req, res, peer) => {
           try {
-            requirePeer(this.ctx.connection, req, peer);
+            requireOwner(requirePeer(this.ctx.connection, req, peer));
             if (
               req.method !== "POST" ||
               req.headers["content-type"] !== "application/zip"

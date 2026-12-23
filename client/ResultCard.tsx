@@ -1,5 +1,6 @@
 // The card for the selected node or edge on the result canvas: its curve, mass balance, fate, layer
 // profile, benchmark check and raw saved points. It reads the same frozen runs as the canvas.
+import { useResultDraft } from "./resultDrafts";
 import EngineeringReadout from "./EngineeringReadout";
 import { FateTab } from "./FateTab";
 import type { Comparand } from "./sankeyCompare";
@@ -588,7 +589,7 @@ export default function ResultCard(p: Props) {
     ...(verify ? [{ value: "verify" as Tab, label: "核验" }] : []),
     ...(focus.metric !== null ? [{ value: "data" as Tab, label: "数据" }] : []),
   ];
-  const [tab, setTab] = useState<Tab>("curve");
+  const [tab, setTab] = useResultDraft<Tab>("tab:" + p.runA, "curve");
   const [wide, setWide] = useState(false);
   const current = tabs.some((t) => t.value === tab) ? tab : "curve";
   const id = node?.id ?? (focus.type !== "node" ? focus.edge.id : "");

@@ -119,12 +119,13 @@ export default function Workbench({
       undone_revision?: number;
     } | null;
     apply_mode?: AgentMode;
+    authorization_revision?: number;
     udm_editors?: UdmEditor[];
   };
-  act: (op: string, body: Record<string, unknown>) => Promise<boolean | undefined>;
+  act: (op: string, body: Record<string, unknown>, signal?: AbortSignal) => Promise<boolean | undefined>;
   pending: boolean;
   report: (msg: string) => void;
-  runRequest: (op: string, body: Record<string, unknown>) => Promise<unknown>;
+  runRequest: (op: string, body: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
   onResult: (id: string) => void;
   openUdm: (id?: string) => void;
   runControls: React.RefObject<RunControlsHandle | null>;
@@ -673,7 +674,7 @@ export default function Workbench({
                         run: () => act("project-preview", { ...base, action: "archive", target_id: p.id }) })) },
                     { id: "restore", label: "恢复项目", disabled: !catalog.archived?.length,
                       submenu: (catalog.archived ?? []).map((p) => ({ id: "restore:" + p.id, label: p.name,
-                        run: () => act("project-apply", { ...base, action: "restore", target_id: p.id }) })) },
+                        run: () => act("project-preview", { ...base, action: "restore", target_id: p.id }) })) },
                     ...(onOpenGuide
                       ? [
                           { type: "separator" as const, id: "help" },
@@ -992,6 +993,7 @@ export default function Workbench({
           </CanvasActions.Provider>
         </ReactFlowProvider>
         <RunPanel
+          authorizationRevision={state.authorization_revision}
           capacity={state.capacity}
           locateNode={(id, component) => {
             setPick(null);

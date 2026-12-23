@@ -268,7 +268,9 @@ function contextKey(model, nodeId, candidate) {
   catch (e) { built = {error:e.message}; }
   return hash([dependencies(model, nodeId), built]);
 }
-export async function validateKinetics(projects, model, candidate, nodeId, engine, memo) {
+export async function validateKinetics(projects, model, candidate, nodeId, engine, memo, cancel) {
+  const signal = AbortSignal.any([cancel, projects.udm.shutdown.signal, AbortSignal.timeout(20000)].filter(Boolean));
+  signal.throwIfAborted();
   checkShape(candidate);
   udmReactor(model, nodeId);
   const runtime = projects.runtime?.() ?? { python: process.env.AW_PYTHON };
@@ -300,7 +302,7 @@ export async function validateKinetics(projects, model, candidate, nodeId, engin
       ],
       {
         cwd: core,
-        timeout: 20000,
+        signal,
         windowsHide: true,
         maxBuffer: 128 * 1024,
         env: {
@@ -313,15 +315,29 @@ export async function validateKinetics(projects, model, candidate, nodeId, engin
         },
       },
     );
+    // execFile can reject on abort before the child and its pipes have closed.
+    const closed = new Promise(resolve => validation.child.once("close", resolve));
+    projects.udm.children.add(closed);
+    closed.then(() => projects.udm.children.delete(closed));
     const [{ stdout }] = await Promise.all([validation,
-      pipeline(Readable.from([JSON.stringify(input)]), validation.child.stdin)]);
+      pipeline(Readable.from([JSON.stringify(input)]), validation.child.stdin, {signal})]);
+    signal.throwIfAborted();
     const issues = JSON.parse(stdout);
-    if (memo && Array.isArray(issues) && !issues.length) {
+    if (!Array.isArray(issues) || issues.some(i => typeof i?.field !== "string" || typeof i.message !== "string"))
+      throw new SyntaxError("invalid issues");
+    if (memo && !issues.length) {
       if (memo.passed.size >= 256) memo.passed.delete(memo.passed.values().next().value);
       memo.passed.add(cacheKey);
     }
     return issues;
-  } catch {
+  } catch (e) {
+    if (signal.aborted) {
+      if (signal.reason instanceof Fault) throw signal.reason;
+      if (signal.reason?.name === "TimeoutError") throw new Fault("UDM_VALIDATION_TIMEOUT",504,"表达式校验超时");
+      throw new Fault("CANCELLED",409,"已取消表达式校验");
+    }
+    if (e instanceof SyntaxError || e.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
+      throw new Fault("UDM_REPORT_INVALID",422,"表达式校验回执损坏");
     throw new Fault(
       "UDM_VALIDATOR_FAILED",
       503,
@@ -416,6 +432,34 @@ export class UdmDrafts {
     this.epoch = randomUUID();
     this.batchSnapshots = new WeakMap();
     this.validOverrides = new Set();
+    this.shutdown = new AbortController();
+    this.children = new Set();
+    this.checks = new Map();
+  }
+  async close() {
+    this.shutdown.abort(new Fault("HOST_STOPPING", 503));
+    await Promise.allSettled([...this.children]);
+  }
+  // One bounded snapshot per request. No cache survives a change on disk.
+  reader(entry, model, generation) {
+    const dir = path.dirname(this.projects.file(entry, model.project_id));
+    const files = new Set(fs.readdirSync(dir));
+    const legacy = path.join(dir, "udm-draft.json");
+    let fallback;
+    return id => {
+      const name = "udm-draft-" + hash(id).slice(7) + ".json";
+      let draft;
+      if (files.has(name)) draft = this.readDraft(path.join(dir,name));
+      else if (files.has("udm-draft.json")) {
+        fallback ??= this.readDraft(legacy);
+        if (fallback.node_id === id) draft = fallback;
+      }
+      return draft ? this.describe(entry,model,id,draft,generation) : null;
+    };
+  }
+  readDraft(file) {
+    if (fs.realpathSync(file) !== file) throw invalid("草稿路径无效");
+    return JSON.parse(fs.readFileSync(file, "utf8"));
   }
   file(entry, model, nodeId) {
     const node = udmReactor(model, nodeId);
@@ -433,8 +477,9 @@ export class UdmDrafts {
     if (model.model_family !== "udm") return null;
     const file = this.file(entry, model, nodeId);
     if (!fs.existsSync(file)) return null;
-    if (fs.realpathSync(file) !== file) throw invalid("草稿路径无效");
-    const d = JSON.parse(fs.readFileSync(file, "utf8"));
+    return this.describe(entry, model, nodeId, this.readDraft(file), this.projects.catalog(entry).generation);
+  }
+  describe(entry, model, nodeId, d, generation) {
     if (d.owner !== entry.sessionId || d.project_id !== model.project_id || d.node_id !== udmReactor(model, nodeId).id)
       throw new Fault("PROJECT_ACCESS_DENIED", 403);
     const bound = model.udm_workspace?.bindings?.[d.node_id];
@@ -446,11 +491,10 @@ export class UdmDrafts {
       d.review &&
       (d.review.host !== this.epoch ||
         d.review.expires_at <= Date.now() ||
-        d.review.generation !== this.projects.catalog(entry).generation) &&
+        d.review.generation !== generation) &&
       d.review.digest !== appliedDigest(model, d.node_id)
     )
       d.review = null;
-    const generation = this.projects.catalog(entry).generation;
     const applied = !!d.review && d.review.digest === appliedDigest(model, d.node_id);
     if (d.discarded) d.candidate = appliedCandidate(model, d.node_id) ?? d.candidate;
     // Drafts saved before context keys existed fall back to the revision they were saved at.
@@ -484,6 +528,7 @@ export class UdmDrafts {
     return { model, node, draft };
   }
   save(entry, args, author) {
+    this.shutdown.signal.throwIfAborted();
     const { model, draft } = this.resolve(entry, args);
     checkShape(args.candidate);
     if (draft?.needs_recheck && args.rebase !== true)
@@ -506,10 +551,28 @@ export class UdmDrafts {
       candidate: args.candidate,
       review: null,
     };
+    this.cancelCheck(entry, args.node_id);
     writeJson(this.file(entry, model, args.node_id), next);
     return next;
   }
-  async preview(entry, args) {
+  cancelCheck(entry, id) {
+    this.checks.get(JSON.stringify([entry.sessionId,id]))?.abort(conflict());
+  }
+  async preview(entry, args, cancel) {
+    const scope = this.projects.scope(entry);
+    const key = JSON.stringify([entry.sessionId, args.node_id]);
+    const controller = new AbortController();
+    const signal = AbortSignal.any([scope.signal, controller.signal, this.shutdown.signal, cancel].filter(Boolean));
+    signal.throwIfAborted();
+    this.cancelCheck(entry, args.node_id);
+    this.checks.set(key, controller);
+    try {
+      return await this.checkDraft(entry, args, signal, scope);
+    } finally {
+      if (this.checks.get(key) === controller) this.checks.delete(key);
+    }
+  }
+  async checkDraft(entry, args, signal, scope) {
     const { model, draft } = this.resolve(entry, args);
     if (!draft || draft.needs_recheck) throw conflict();
     const generation = this.projects.catalog(entry).generation;
@@ -517,8 +580,10 @@ export class UdmDrafts {
       this.projects,
       model,
       draft.candidate,
-      args.node_id, undefined, {passed:this.validOverrides, hits:0},
+      args.node_id, undefined, {passed:this.validOverrides, hits:0}, signal,
     );
+    signal.throwIfAborted();
+    this.projects.assertScope(entry, scope);
     this.resolve(entry, args);
     if (generation !== this.projects.catalog(entry).generation)
       throw conflict();
@@ -615,7 +680,10 @@ export class UdmDrafts {
       throw new Fault("DRAFT_CONFLICT", 409, id + " 有未应用草稿，请先处理该池草稿", {node_id:id});
     return draft?.revision ?? 0;
   }
-  async previewOverrides(entry, args, source = "workbench") {
+  async previewOverrides(entry, args, source = "workbench", cancel) {
+    const scope = this.projects.scope(entry);
+    const signal = AbortSignal.any([scope.signal, this.shutdown.signal, cancel].filter(Boolean));
+    signal.throwIfAborted();
     const current = () => this.projects.current(entry, args.model_id, args.expected_revision);
     const model = current(), ws = model.udm_workspace;
     const previousProposal = this.projects.latest.get(entry.sessionId);
@@ -648,7 +716,9 @@ export class UdmDrafts {
       }
       if (!changes.length) continue;
       stamps.set(id, {revision:this.overrideDraft(entry, model, id), dependencies:hash(dependencies(model,id))});
-      const issues = await validateKinetics(this.projects, model, candidate, id, undefined, memo);
+      const issues = await validateKinetics(this.projects, model, candidate, id, undefined, memo, signal);
+      signal.throwIfAborted();
+      this.projects.assertScope(entry, scope);
       if (issues.length) throw new Fault("INVALID_UDM", 422, id + " · " + issues[0].message, {node_id:id, issues});
       rows.push({node_id:id, changes});
     }
@@ -719,6 +789,8 @@ export class UdmDrafts {
     return Object.assign(proposal,{status:"applied",applied_revision:model.revision});
   }
   discard(entry, args) {
+    this.shutdown.signal.throwIfAborted();
+    this.cancelCheck(entry, args.node_id);
     const { model, draft } = this.resolve(entry, args);
     if (!draft) return;
     const candidate = appliedCandidate(model, args.node_id) ?? udmSeed(model, args.node_id);

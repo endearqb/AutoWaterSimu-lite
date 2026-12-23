@@ -199,7 +199,30 @@ function pruneZones(g) {
 export const volumeModeLabels = { fixed: "恒容", variable: "变容" };
 export const supportsVolumeMode = (type, family = "") =>
   (type === "tank" || type === "udm") && (!family || ["material_balance", "udm", "asm1"].includes(family));
+// Report unsupported feedback controls before importing or freezing any part of a project.
+// Ordinary recirculation and scheduled inflow are open-loop hydraulic features.
+export function requireOpenLoop(document) {
+  const graph = document?.editor ?? document;
+  const prefix = document?.editor ? "editor." : "";
+  const fields = [];
+  for (const [part, owner] of [[document,""], [graph?.metadata,prefix+"metadata."],
+    [graph?.metadata?.calculationParameters,prefix+"metadata.calculationParameters."],
+    [document?.runtime_options,"runtime_options."], ...(prefix ? [[graph,prefix]] : [])]) {
+    if (!object(part)) continue;
+    for (const key of ["control","controllers","sensors","actuators","control_state","closed_loop"])
+      if (own(part,key)) fields.push(owner+key);
+  }
+  if (Array.isArray(graph?.edges)) graph.edges.forEach((edge, i) => {
+    const row = edge?.data ?? edge;
+    if (row?.flow_rule === "controlled" || row?.actuator_id !== undefined)
+      fields.push(prefix+"edges["+i+"]"+(edge.id ? " ("+edge.id+")" : ""));
+  });
+  if (fields.length) throw new Fault("UNSUPPORTED_CONTROL",422,
+    "Lite 仅支持开环项目，检测到控制字段 " + fields.join("、"), {fields});
+}
+
 export function validateGraph(g) {
+  requireOpenLoop(g);
   check(
     object(g) && g.schema_version === "canvas_graph.v1",
     "需要 canvas_graph.v1",
@@ -355,6 +378,7 @@ export function projectExportFilename(name, projectId) {
 }
 export function importDocument(raw, id, now) {
   check(object(raw), "需要 JSON 对象");
+  requireOpenLoop(raw);
   let wrapper = {},
     g = structuredClone(raw);
   if (g.schema_version === "aw_project.v1") {

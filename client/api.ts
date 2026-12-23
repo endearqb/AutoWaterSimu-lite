@@ -81,7 +81,7 @@ export type ReactorEditor = { node_id: string; node_label?: string; draft?: {rev
 export type AgentMode = "confirm" | "auto" | "full_auto";
 export type WorkspaceStamp = {
   catalog: {generation:number; items:{id:string; name:string}[]}; model: {project_id:string; revision:number; model_family:string};
-  review?: {proposal_id:string; status:string; undoable?: boolean}; udm_editors?: ReactorEditor[]; apply_mode?: AgentMode;
+  review?: {proposal_id:string; status:string; undoable?: boolean}; udm_editors?: ReactorEditor[]; apply_mode?: AgentMode; authorization_revision?: number;
 };
 export function editorsOf(state: {udm_editors?: ReactorEditor[]} | null): ReactorEditor[] {
   return state?.udm_editors ?? [];

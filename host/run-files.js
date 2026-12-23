@@ -27,6 +27,27 @@ export function readJSON(file, max = 1048576) {
     throw new Fault("ARTIFACT_INVALID", 422, path.basename(file) + " 无法解析");
   }
 }
+export function ownedRun(base, entry, id) {
+  const missing = () => new Fault("RUN_NOT_FOUND",404);
+  if (typeof id !== "string" || !uuid.test(id)) throw missing();
+  const dir = path.join(base,id);
+  if (!fs.existsSync(dir)) throw missing();
+  const r = readJSON(path.join(checked(dir),"run.json"));
+  if (!r || r.owner !== entry.sessionId || r.run_id !== id) throw missing();
+  return {dir,r};
+}
+
+export function readVerified({dir,r}, cache) {
+  if (r.status !== "succeeded")
+    throw new Fault(r.error?.code === "ARTIFACT_INVALID" ? "ARTIFACT_INVALID" : "RESULT_UNAVAILABLE",
+      422, r.run_id + " · " + r.status + " · " + (r.error?.message ?? "需要已成功的运行"));
+  try {
+    return verifySaved(dir, r, true, cache);
+  } catch (e) {
+    throw new Fault("ARTIFACT_INVALID",422,r.run_id + " · " + e.message);
+  }
+}
+
 export const jsonBytes = (value) =>
   Buffer.from(JSON.stringify(value, null, 2) + "\n");
 // Match the serialized files that reopening a run and creating a scenario must read.
@@ -66,7 +87,10 @@ function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input
     "回包任务身份错误",
   );
   const diagnostics = verifyDiagnostics(job, result);
-  if (result.status !== "succeeded") return;
+  if (result.status !== "succeeded") {
+    insist(result.artifacts.length === 0, "失败回执不应包含可用产物");
+    return;
+  }
   if (job.metadata?.engine || record.engine) {
     const { engine, engine_version } = job.metadata ?? {};
     const audit = result.runtime_audit;
@@ -80,7 +104,7 @@ function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input
     const family = job.payload.runtime_options.model_family ?? "material_balance";
     insist(record.engine === "numpy" && result.runtime_audit.adapter_validation_mode === "strict" &&
       result.runtime_audit.model_runs.some(m => m.model_key === family && m.job_id === job.job_id),
-      "缺少闭路或传质模型执行记录");
+      "缺少反应或传质模型执行记录");
   }
   if (job.job_type === "simulation.udm.v1")
     insist(
@@ -192,7 +216,7 @@ function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input
   return {
     points: t.length,
     ...(diagnostics && {grid_accuracy: diagnostics}),
-    ...(result.data?.weather_reference_error && {weather_reference_error:result.data.weather_reference_error}),
+    ...(result.data?.weather_reference_error && {weather_reference_error:result.data.weather_reference_error, weather_reference_error_code:"REFERENCE_FAILED"}),
     ...(replay && { transport_passed: replay.passed }),
     ...(p.metadata?.benchmark === "bsm1_open_steady" ? { can_start_dry: bsm1Comparison({job, series}).benchmark.passed } : {}),
     ...(p.metadata?.benchmark === "bsm1_open_dry" ? { can_start_wet: canBranchFromDry({job, series}) } : {}),

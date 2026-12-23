@@ -28,7 +28,7 @@ export function registerProjectTools(ctx, projects, output) {
         "新建、切换、重命名、复制、归档或恢复项目前，" + listFieldsHint +
         "create 用 template_id 新建并切换。select 用 target_id 切换。rename 用 name 和可选 target_id（默认当前项目）改名。" +
         "duplicate 复制 target_id（默认当前项目）为新项目并切换，可选 name。archive 把非当前项目移出列表，文件保留。restore 把已归档项目放回列表。" +
-        "apply_mode=confirm 时只生成预览，返回 pending 后说明 message 并结束本轮，由用户在右栏确认。apply_mode=auto 时直接生效。full_auto 授权当前项目改名，其他项目操作仍要审阅。返回 applied 后继续。" +
+        "apply_mode=confirm 时只生成预览，返回 pending 后说明 message 并结束本轮，由用户在右栏确认。apply_mode=auto 时归档和恢复仍需确认，其他操作直接生效。full_auto 授权当前项目改名，其他项目操作仍要审阅。返回 applied 后继续。" +
         "apply 带 proposal_id，仅在用户明确要求在聊天中执行时申请 DSH 一次性批准。确认后用 list 核对结果。",
       parameters: {
         action: { type: "string", required: true, enum: ["list", ...projectActions, "apply"] },

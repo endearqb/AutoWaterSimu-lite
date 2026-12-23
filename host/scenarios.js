@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { requireOpenLoop } from "../shared/document.js";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { digest, Fault, writeJson } from "./projects.js";
@@ -40,7 +41,10 @@ export class Scenarios {
   }
   load(entry,id) {
     const info = this.info(entry,id);
-    return {...readFrozen(path.join(this.directory(entry),id),info), info};
+    const frozen = readFrozen(path.join(this.directory(entry),id),info);
+    requireOpenLoop(frozen.model);
+    requireOpenLoop(frozen.job.payload);
+    return {...frozen, info};
   }
   save(entry,name,record,frozen) {
     if (typeof name !== "string" || !name.trim() || name.trim().length > 80 || /\p{Cc}/u.test(name))

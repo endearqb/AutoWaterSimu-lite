@@ -10,6 +10,7 @@ export function Cell({
   numeric = false,
   highlight = false,
   proposed = false,
+  placeholder = "未填写",
 }) {
   const [draft, setDraft] = useState(null),
     cancelled = useRef(false);
@@ -63,7 +64,7 @@ export function Cell({
         data-ai-proposed={proposed || undefined}
         title={proposed ? "Agent 建议 · 待确认" : highlight ? "Agent 修改 · 已应用" : undefined}
         value={draft?.text ?? String(value ?? "")}
-        placeholder="未填写"
+        placeholder={placeholder}
         onFocus={() =>
           setDraft(
             (prev) =>

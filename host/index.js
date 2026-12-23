@@ -39,6 +39,7 @@ export function apply(ctx) {
   ctx.effect(() => {
     const release = acquireWriter(projects.root);
     try {
+      projects.recoverWrites();
       runs.recover();
     } catch (e) {
       release();
@@ -52,8 +53,8 @@ export function apply(ctx) {
     const detach = ctx.jobs.attachController("autowater-workbench");
     return async () => {
       try {
-        await setup.close();
-        await runs.close();
+        const closed = await Promise.allSettled([projects.close(), runs.close(), setup.close()]);
+        for (const task of closed) if (task.status === "rejected") logUnexpected(ctx, "shutdown", task.reason);
       } finally {
         detach();
         release();
@@ -75,7 +76,7 @@ export function apply(ctx) {
     name: "autowatersimu:workbench", order: 1150, interpolate: false,
     text: "在 AutoWaterSimu 工作台建模、画流程或运行仿真时，先用本会话的 aw_read_model(view=overview) 读绑定状态、authoring_mode 和 apply_mode，再用 aw_update_model 修改，项目的新建、切换、重命名、复制和归档用 aw_project。" +
       "authoring_mode=blank 时在当前项目逐批用 mode=preview 搭建（标准 BSM1 也在本图搭建），首批只提议组分和设备节点，再按确认的节点分批配置连线、初值和运行设置，每批最多 32 项。用户要求从示例新建时请按 aw_project(action=list) 列出的模板选择；从空白项目切换示例请用户在「新建 → 示例」选择。" +
-      "apply_mode 由工程师在工作台切换。auto 和 full_auto 下当前项目的修改直接保存，回执给出新修订后继续下一批；full_auto 只覆盖本会话的当前项目，其他项目的操作仍需审阅。confirm 下返回 pending 后说明预览内容并结束本轮；工程师点「确认并继续」后，会话会收到含项目和修订的回执，读概览后继续未完成的下一批。「仅应用」只保存当前批。aw_project 返回 pending 时说明活动项目、预览对象和确认按钮后结束本轮。" +
+      "apply_mode 由工程师在工作台切换。auto 和 full_auto 下当前项目的修改直接保存，回执给出新修订后继续下一批；full_auto 只覆盖本会话的当前项目，其他项目的操作仍需审阅。归档和恢复在所有模式下都要确认。confirm 下返回 pending 后说明预览内容并结束本轮；工程师点「确认并继续」后，会话会收到含项目和修订的回执，读概览后继续未完成的下一批。「仅应用」只保存当前批。aw_project 返回 pending 时说明活动项目、预览对象和确认按钮后结束本轮。" +
       "用户要求运行时用 aw_run(action=run) 一次完成预检和启动，只要求预检时用 prepare。计算在后台进行，完成时会话会收到通知，期间不要轮询或 sleep。" +
       "沉淀池选型、节点配置与一维预跑标定三区见 skill aw-clarifier-setup。" +
       "UDM 反应池的写法、多池批量和绑定顺序见 skill aw-udm-authoring；运行对比与结果读取见 aw-run-compare；标准 BSM1 稳态和天气续跑见 aw-bsm1-benchmark；物流、生产等非水处理或固体物料模型见 aw-custom-quantities。按任务需要加载。" +

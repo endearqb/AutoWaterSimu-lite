@@ -1,4 +1,4 @@
-import { writeJson } from "./json-file.js";
+import { writeJson, writeGroup, recoverWrites } from "./json-file.js";
 import { seriesSummary } from "../shared/inlet-series.js";
 import { compileTransfers } from "./transfers.js";
 import fs from "node:fs";
@@ -136,6 +136,10 @@ export class Projects {
   constructor(root) {
     this.root = fs.realpathSync(root);
     this.udm = new UdmDrafts(this);
+    this.authorities = new Map();
+    this.authorizationRevisions = new Map();
+    this.proposalScopes = new WeakMap();
+    this.closed = false;
     this.proposals = new Map();
     this.latest = new Map();
     this.templateSnapshots = new WeakMap();
@@ -146,10 +150,15 @@ export class Projects {
     // Per session: model edits saved in 自动应用 mode, newest last, with the file before and after.
     this.undoStacks = new Map();
   }
+  recoverWrites() {
+    recoverWrites(this.root);
+  }
   get registry() {
     return path.join(this.root, "bindings.json");
   }
   entries() {
+    if (fs.existsSync(path.join(this.root,".aw-pending.json")))
+      throw new Fault("SAVE_RECOVERY_REQUIRED",409,"上次项目保存未完成，请检查工作区并重新启动宿主");
     return JSON.parse(fs.readFileSync(this.registry, "utf8"));
   }
   createWorkspace(sessionId, capabilityHash, parent, templateId = "mixed_tank") {
@@ -188,17 +197,17 @@ export class Projects {
       throw new Fault("LOCATION_UNWRITABLE", 422, "无法在所选位置创建工作区，请选择可写文件夹");
     }
     try {
-      writeJson(path.join(dir, "model.json"), {
+      const initial = {
         schema_version: "aw_project.v1",
         project_id: id,
         revision: 1,
         model_family: templateId === "udm_blank" ? "udm" : "material_balance",
         editor,
-      });
-      installRecovery(this, entry);
-      writeJson(this.registry, [...entries, entry]);
+      };
+      writeGroup(this.root, [[path.join(dir, "model.json"), initial],
+        ...recoveryFiles(this, entry), [this.registry, [...entries, entry]]]);
     } catch (e) {
-      fs.rmSync(dir, { recursive: true, force: true });
+      if (!fs.existsSync(path.join(this.root, ".aw-pending.json"))) fs.rmSync(dir, { recursive: true, force: true });
       throw e;
     }
     return entry;
@@ -224,13 +233,10 @@ export class Projects {
       )
         throw denied();
       const renewed = {...entry, capabilityHash};
-      writeJson(this.registry, entries.map(p => p === entry ? renewed : p));
-      try {
-        if (renewed.projectId.startsWith("w_")) installRecovery(this, renewed, recovery);
-      } catch (err) {
-        writeJson(this.registry, entries);
-        throw err;
-      }
+      const registry = [this.registry, entries.map(p => p === entry ? renewed : p)];
+      if (renewed.projectId.startsWith("w_")) writeGroup(this.root, [...recoveryFiles(this, renewed), registry]);
+      else writeJson(...registry);
+      this.revoke(entry);
       return;
     }
     if (
@@ -246,15 +252,51 @@ export class Projects {
     delete bound.ticketHash;
     writeJson(this.registry, entries.map(p => p === entry ? bound : p));
   }
+  // Each capability or authorization change invalidates pending work, including off→on.
+  scope(entry) {
+    if (this.closed) throw new Fault("HOST_STOPPING", 503);
+    const active = this.session(entry.sessionId, entry.projectId);
+    if (active.capabilityHash !== entry.capabilityHash || active.applyMode !== entry.applyMode) throw denied();
+    let scope = this.authorities.get(entry.sessionId);
+    if (!scope) {
+      const controller = new AbortController();
+      scope = {id:randomUUID(), controller, signal:controller.signal};
+      this.authorities.set(entry.sessionId, scope);
+    }
+    return scope;
+  }
+  assertScope(entry, scope) {
+    if (!scope || scope.signal.aborted || scope !== this.scope(entry))
+      throw new Fault("AUTHORIZATION_CHANGED", 409, "会话授权或当前项目已改变，请重新核对");
+  }
+  authorizationRevision(entry) {
+    return this.authorizationRevisions.get(entry.sessionId) ?? 0;
+  }
+  revoke(entry) {
+    const owner = entry.sessionId;
+    this.authorizationRevisions.set(owner,this.authorizationRevision(entry)+1);
+    this.fullAutoProjects.delete(owner);
+    this.authorities.get(owner)?.controller.abort(new Fault("AUTHORIZATION_CHANGED",409,"项目或授权已改变"));
+    this.authorities.delete(owner);
+    this.invalidate(entry);
+  }
+  close() {
+    this.closed = true;
+    for (const scope of this.authorities.values()) scope.controller.abort(new Fault("HOST_STOPPING",503));
+    this.authorities.clear();
+    return this.udm.close();
+  }
   /** The project grant temporarily takes precedence over the session's saved edit preference. */
-  applyMode(entry) {
+  applyMode(entry, active) {
     const granted = this.fullAutoProjects.get(entry.sessionId);
-    if (granted && granted === this.catalog(entry).active) return "full_auto";
+    if (granted && granted === (active ?? this.catalog(entry).active)) return "full_auto";
     return entry.applyMode === "auto" ? "auto" : "confirm";
   }
   enableFullAuto(entry, modelId) {
     if (modelId !== this.catalog(entry).active)
       throw new Fault("PROJECT_CHANGED", 409, "请在当前项目重新选择全自动");
+    if (this.fullAutoProjects.get(entry.sessionId) === modelId) return;
+    this.revoke(entry);
     this.fullAutoProjects.set(entry.sessionId, modelId);
   }
   /** Only the workbench sets the mode; no model tool can. */
@@ -262,18 +304,26 @@ export class Projects {
     if (!applyModes.includes(mode)) throw new Fault("INVALID_INPUT", 422, "mode");
     const entries = this.entries();
     const row = entries.find((p) => p.sessionId === entry.sessionId && p.projectId === entry.projectId);
-    if (!row) throw denied();
+    if (!row || row.capabilityHash !== entry.capabilityHash) throw denied();
+    if (this.applyMode(row) === mode) return;
     if (mode === "confirm") delete row.applyMode;
     else row.applyMode = mode;
     writeJson(this.registry, entries);
-    entry.applyMode = row.applyMode;
-    this.fullAutoProjects.delete(entry.sessionId);
+    if (mode === "confirm") delete entry.applyMode;
+    else entry.applyMode = row.applyMode;
+    this.revoke(entry);
   }
   /**
    * Applies an agent preview at once for a session in 自动应用 mode. Model edits keep the
    * project file from before so the engineer can step back through them.
    */
   autoApply(entry, p) {
+    this.assertScope(entry, this.proposalScopes.get(p));
+    if (p.status === "applied") return p;
+    const mode = this.applyMode(entry);
+    if (mode === "confirm" || ["archive","restore"].includes(p.project_action) ||
+        (mode === "full_auto" && p.project_action && !(p.project_action === "rename" && p.target_id === p.project_id)))
+      throw new Fault("APPROVAL_REQUIRED",403);
     const undoable = !p.project_action && !p.binding_batch;
     const file = this.file(entry, p.project_id);
     const before = undoable ? fs.readFileSync(file, "utf8") : null;
@@ -391,12 +441,12 @@ export class Projects {
       );
     return model;
   }
-  switch(entry, catalog, id) {
+  switch(entry, catalog, id, writes = []) {
     if (!catalog.items.some((p) => p.id === id)) throw denied();
     if (catalog.active === id) return;
     catalog.active = id;
-    this.saveCatalog(entry, catalog);
-    this.fullAutoProjects.delete(entry.sessionId);
+    this.saveCatalog(entry, catalog, writes);
+    this.revoke(entry);
   }
   import(entry, request) {
     this.current(entry, request.model_id, request.expected_revision);
@@ -412,12 +462,12 @@ export class Projects {
     const dir = path.join(this.area(entry), id);
     fs.mkdirSync(dir, { mode: 0o700 });
     try {
-      writeJson(path.join(dir, "model.json"), model);
       catalog.items.push({ id, name: model.editor.name });
-      this.switch(entry, catalog, id);
+      this.switch(entry, catalog, id, [[path.join(dir, "model.json"), model]]);
       return model;
     } catch (e) {
-      fs.rmSync(dir, { recursive: true, force: true });
+      // Keep a partially restored directory available for another recovery attempt.
+      if (!fs.existsSync(path.join(this.root, ".aw-pending.json"))) fs.rmSync(dir, { recursive: true, force: true });
       throw e;
     }
   }
@@ -577,13 +627,14 @@ export class Projects {
       model = this.read(entry, catalog.active);
     if (displayed !== undefined) this.recordDisplay(entry, displayed, catalog, model);
     const p = this.expire(this.proposals.get(this.latest.get(entry.sessionId)));
+    const drafts = model.model_family === "udm" ? this.udm.reader(entry, model, catalog.generation) : null;
     const editors = model.model_family === "udm" ? model.editor.nodes.filter((n) => n.type === "udm").map((node) => {
       try {
         const applied = appliedCandidate(model, node.id);
         return {
           node_id: node.id, node_label: node.data.label || node.id, initial: node.data,
           keys: components(model.editor), candidate: applied ?? udmSeed(model, node.id),
-          applied, draft: this.udm.state(entry, model, node.id),
+          applied, draft: drafts(node.id),
         };
       } catch (error) {
         return { node_id: node.id, error: error.message };
@@ -597,7 +648,8 @@ export class Projects {
       review: p?.project_id === model.project_id && !(p.project_action && p.status === "applied")
         ? { ...p, ...(p.auto && { undoable: this.undoable(entry)?.proposal_id === p.proposal_id ||
           (p.status === "undone" && !!this.undoable(entry)) }) } : null,
-      apply_mode: this.applyMode(entry),
+      apply_mode: this.applyMode(entry, catalog.active),
+      authorization_revision: this.authorizationRevision(entry),
     };
   }
   previewProject(entry, args, source = "workbench") {
@@ -663,16 +715,19 @@ export class Projects {
     if (create) this.templateSnapshots.set(p, source_document);
     return p;
   }
-  // Rename, copy and restore from the workbench are direct edits, checked like a reviewed proposal.
+  // Rename and copy from the workbench are direct edits, checked like a reviewed proposal.
   applyProject(entry, args) {
-    if (!["rename", "duplicate", "restore"].includes(args.action))
+    if (!["rename", "duplicate"].includes(args.action))
       throw new Fault("INVALID_MODE", 422, "该项目操作需要先预览确认");
     const p = this.previewProject(entry, args, "workbench");
     return this.decide(entry, p.proposal_id, "approve", p.digest);
   }
-  saveCatalog(entry, catalog) {
-    catalog.generation++;
-    writeJson(path.join(this.area(entry), "catalog.json"), catalog);
+  saveCatalog(entry, catalog, writes = []) {
+    const next = {...catalog, generation:catalog.generation + 1};
+    const pair = [path.join(this.area(entry), "catalog.json"), next];
+    if (writes.length) writeGroup(this.root, [...writes, pair]);
+    else writeJson(...pair);
+    catalog.generation = next.generation;
     this.invalidate(entry);
   }
   applyProjectAction(entry, p) {
@@ -695,14 +750,19 @@ export class Projects {
     if (p.project_action === "duplicate") {
       const copy = structuredClone(target);
       copy.editor.name = p.preview.name;
+      // Only a local copy may drop bindings left behind by deleted nodes.
+      const ids = new Set(copy.editor.nodes.map(node => node.id));
+      for (const id of Object.keys(copy.udm_workspace?.bindings ?? {}))
+        if (!ids.has(id)) delete copy.udm_workspace.bindings[id];
       return this.import(entry, { ...req, document: copy });
     }
     const archived = catalog.archived ?? [];
+    const writes = [];
     if (p.project_action === "rename") {
       // A name is catalog metadata: generation records it, the model revision stays.
       target.editor.name = p.preview.name;
       catalog.items.find(item => item.id === p.target_id).name = p.preview.name;
-      writeJson(this.file(entry, p.target_id), target);
+      writes.push([this.file(entry, p.target_id), target]);
     } else if (p.project_action === "archive") {
       const item = catalog.items.find(i => i.id === p.target_id);
       catalog.items = catalog.items.filter(i => i !== item);
@@ -712,8 +772,9 @@ export class Projects {
       catalog.archived = archived.filter(i => i !== item);
       catalog.items.push({ id: item.id, name: item.name });
     } else throw new Fault("INVALID_MODE");
-    this.saveCatalog(entry, catalog);
-    return this.read(entry, catalog.active);
+    const active = target.project_id === catalog.active ? target : this.read(entry, catalog.active);
+    this.saveCatalog(entry, catalog, writes);
+    return active;
   }
   preview(entry, args, source = "workbench") {
     const model = this.current(entry, args.project_id, args.expected_revision);
@@ -820,6 +881,7 @@ export class Projects {
       status: "pending", ttl_seconds: proposalTtlSeconds, expires_at: Date.now() + proposalTtlSeconds * 1000,
     };
     p.digest = digest(JSON.stringify(p));
+    this.proposalScopes.set(p, this.scope(entry));
     this.proposals.set(p.proposal_id, p);
     this.latest.set(entry.sessionId, p.proposal_id);
     if (this.proposals.size > 200) {
@@ -860,6 +922,7 @@ export class Projects {
       return p;
     }
     if (decision !== "approve") throw new Fault("INVALID_DECISION");
+    this.assertScope(entry, this.proposalScopes.get(p));
     const model = this.current(entry, p.project_id, p.base_revision);
     if (p.override_batch) return this.udm.applyOverrides(entry, model, p);
     if (p.binding_batch) return this.udm.applyBindings(entry,model,p);
@@ -889,21 +952,19 @@ export class Projects {
   }
 }
 
-export function installRecovery(projects, entry, previous) {
+function recoveryFiles(projects, entry) {
   const project = entry.projectId,
     dir = projects.area(entry);
   const code = randomBytes(24).toString("hex");
   const metadata = path.join(dir, ".aw-recovery.json");
-  writeJson(metadata, {
+  return [[metadata, {
     owner: entry.sessionId,
     previous: entry.capabilityHash,
     expires: Number.MAX_SAFE_INTEGER,
     ticketHash: digest(code),
-  });
-  try {
-    writeJson(path.join(dir, "恢复项目.json"), { [project]: code });
-  } catch (err) {
-    if (previous) writeJson(metadata, previous);
-    throw err;
-  }
+  }], [path.join(dir, "恢复项目.json"), { [project]: code }]];
+}
+
+export function installRecovery(projects, entry) {
+  writeGroup(projects.root, recoveryFiles(projects, entry));
 }

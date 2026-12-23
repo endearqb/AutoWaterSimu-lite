@@ -39,5 +39,6 @@ export async function applyWithApproval(ctx, projects, entry, proposalId, exec, 
     if (p.status === "pending") p.status = response === "rejected" ? "rejected" : "cancelled";
     throw new Fault("APPROVAL_" + response.toUpperCase(), 403);
   }
+  exec.signal?.throwIfAborted();
   return projects.decide(entry, p.proposal_id, "approve", p.digest);
 }

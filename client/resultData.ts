@@ -136,12 +136,12 @@ export function useQuery<T>(request: Request, op: string, args: Record<string, u
     return () => {
       stale = true;
       if (queue.next === read) queue.next = undefined;
-      if (serialScope === undefined) c.abort();
+      c.abort();
     };
   }, [key, allPages, serialScope]);
   const current = state.key === key && state.scope === serialScope;
   return {
-    value: current || (key && keep && !state.error && state.scope === serialScope) ? state.value : undefined,
+    value: current || (key && keep && serialScope !== undefined && !state.error && state.scope === serialScope) ? state.value : undefined,
     error: current ? state.error : undefined,
     loading: !!key && !current,
   };

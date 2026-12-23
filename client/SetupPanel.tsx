@@ -34,7 +34,8 @@ export interface SetupStatus {
 }
 
 export interface SetupProps {
-  request(op: string, body: Record<string, never>): Promise<SetupStatus>;
+  request(op: string, body: Record<string, never>, signal?: AbortSignal): Promise<SetupStatus>;
+  visible?(): boolean;
   upload(file: File): Promise<SetupStatus>;
   workspaceDirectory: string;
 }
@@ -53,44 +54,57 @@ export interface SetupController {
   workspaceDirectory: string;
 }
 
-export function useSetup({ request, upload, workspaceDirectory }: SetupProps): SetupController {
+export function useSetup({ request, upload, workspaceDirectory, visible }: SetupProps): SetupController {
   const [status, setStatus] = useState<SetupStatus | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const sequence = useRef(0);
+  const isVisible = useRef(visible);
+  isVisible.current = visible;
   const latest = useRef(request);
   latest.current = request;
 
   useEffect(() => {
-    let stopped = false;
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
+      const seq = sequence.current;
+      const hidden = document.hidden || isVisible.current?.() === false;
       try {
-        const v = await latest.current("setup-status", {});
-        if (!stopped) setStatus(v);
+        if (!hidden) {
+          const v = await latest.current("setup-status", {}, controller.signal);
+          if (!controller.signal.aborted && seq === sequence.current) setStatus(v);
+        }
       } catch (e) {
-        if (!stopped) setErr(e instanceof Error ? e.message : String(e));
+        if (!controller.signal.aborted && seq === sequence.current) setErr(e instanceof Error ? e.message : String(e));
       }
-      if (!stopped) timer = setTimeout(refresh, 1500);
+      if (!controller.signal.aborted) timer = setTimeout(refresh, hidden ? 5000 : 1500);
     }
-    refresh();
+    void refresh();
     return () => {
-      stopped = true;
+      controller.abort();
+      sequence.current++;
       clearTimeout(timer);
     };
   }, []);
 
   async function prepare() {
+    const seq = ++sequence.current;
     setBusy(true);
     setErr("");
     try {
       const v = file ? await upload(file) : await request("setup-start", {});
+      if (seq !== sequence.current) return;
       setStatus(v);
       setFile(null);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      if (seq === sequence.current) setErr(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      if (seq === sequence.current) {
+        sequence.current++;
+        setBusy(false);
+      }
     }
   }
 

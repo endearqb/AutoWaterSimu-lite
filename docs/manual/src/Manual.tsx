@@ -238,7 +238,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
             <ol className={css.steps}>
               <li><strong>添加插件</strong>打开 DSH「插件 → 添加插件」，粘贴 <code>{repo}</code>，安装后点「立即启用」。<CopyButton text={repo} label="仓库地址" /></li>
               <li><strong>打开工作台</strong>在聊天框输入 <code>/开始建模</code>，或点左侧栏 <b>AutoWaterSimu Lite</b>。先选「空白 UDM 项目」，再点「新建 → 示例 → UDM开环BSM1项目 → 确认新建并切换」。</li>
-              <li><strong>准备计算环境</strong>点底部运行条的「计算环境 → 准备计算环境」。使用离线 ZIP 时点「选择离线计算包…」，再点「确认导入计算包」，等待自检显示「已就绪」。</li>
+              <li><strong>准备计算环境</strong>安装、修复或导入离线计算包需要宿主所有者操作。点底部运行条的「计算环境 → 准备计算环境」。使用离线 ZIP 时点「选择离线计算包…」，再点「确认导入计算包」，等待自检显示「已就绪」。</li>
               <li><strong>预检并运行</strong>「预检运行」核对冻结输入，项目快照与计算输入各限 8 MiB。点「确认运行」开始求解，完成后进入「结果」。</li>
             </ol>
             <p>使用 <a href="https://www.npmjs.com/package/dsh-autowatersimu-lite">npm 包</a>安装到已有的 <code>web</code> 配置时，无需添加索引。<code>{npmInstall}</code> <CopyButton text={npmInstall} label="安装命令" /></p>
@@ -474,11 +474,11 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               <thead><tr><th>模式</th><th>Agent 的修改</th><th>要求计算时</th></tr></thead>
               <tbody>
                 <tr><td><b>每次确认</b>（默认）</td><td>在右栏确认预览后生效</td><td>预检后请求一次运行批准</td></tr>
-                <tr><td><b>自动应用</b></td><td>模型修改、反应池绑定和项目操作直接生效，可逐批撤销（最多 20 批）</td><td>预检后请求一次运行批准</td></tr>
+                <tr><td><b>自动应用</b></td><td>模型修改和反应池绑定直接生效，归档和恢复需要确认。可撤销最近 20 批普通模型修改</td><td>预检后请求一次运行批准</td></tr>
                 <tr><td><b>全自动</b>（含运行）</td><td>当前项目的修改直接生效；涉及其他项目仍需审阅</td><td>预检通过后直接启动</td></tr>
               </tbody>
             </table>
-            <p className={css.muted}>「全自动」只能由你在工作台为本会话的当前项目开启，切换项目或重启宿主后恢复为之前的模式。</p>
+            <p className={css.muted}>「全自动」只能由你在工作台为本会话的当前项目开启，切换项目或重启宿主后恢复为之前的模式。授权状态改变后，旧确认单失效，请重新预检。归档和恢复始终需要确认。</p>
 
             <div className={css.pair}>
               <Live id="proposal" scene="proposal" height={700} compact={620} resettable

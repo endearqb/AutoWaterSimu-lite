@@ -2,14 +2,14 @@ import { inspectHydraulics } from "../shared/hydraulics.js";
 import { compactReview, reviewDetails, reviewReceipt } from "./run-review.js";
 import { catalogEntry, catalogForcing } from "./input-catalog.js";
 import { templateDocument } from "./templates.js";
-import { requirePeer, requireSessionAccess } from "./admission.js";
+import { requireOwner, requirePeer, requireSessionAccess } from "./admission.js";
 import { enterWorkspace } from "./workspace-entry.js";
 import { decideFromWorkbench } from "./proposal-decision.js";
-import { waterPoint, massPoint, weatherCharts } from "./engineering.js";
+import { weatherCharts } from "./engineering.js";
 import { logUnexpected } from "./log.js";
 import { Fault } from "./projects.js";
-import { readResult, queryFields } from "./results.js";
-import { sankeyPoint, sankeyKeys } from "./result-sankey.js";
+import { queryFields } from "./results.js";
+import { sankeyKeys } from "./result-sankey.js";
 import { parseDocumentText } from "../shared/document.js";
 import { API, BUILD } from "../shared/version.js";
 
@@ -113,11 +113,11 @@ export function registerRoutes(ctx, projects, runs, setup) {
         "node_id",
         "expected_draft_revision",
       ],
-      run: (e, d) => projects.udm.preview(e, d),
+      run: (e, d, signal) => projects.udm.preview(e, d, signal),
     },
     "udm-override-preview": {
       keys:["model_id","expected_revision","expected_generation","node_id","zone_id","overrides"],
-      run:(e,d) => projects.udm.previewOverrides(e,d),
+      run:(e,d,signal) => projects.udm.previewOverrides(e,d,"workbench",signal),
     },
     "udm-bind-preview": {
       keys:["model_id","expected_revision","expected_generation","targets"],
@@ -142,14 +142,14 @@ export function registerRoutes(ctx, projects, runs, setup) {
       ],
       run: (e, d) => projects.udm.discard(e, d),
     },
-    "run-mass": { keys:["run_id","index","component"], run:(entry,args) => massPoint(runs,entry,args) },
-    "run-sankey": { keys:sankeyKeys, run:(entry,args) => sankeyPoint(runs,entry,args) },
-    "run-water": { keys:["run_id","index"], run:(entry, args) => waterPoint(runs,entry,args) },
+    "run-mass": { keys:["run_id","index","component"], run:(entry,args,signal) => runs.query(entry,"run-mass",args,signal) },
+    "run-sankey": { keys:sankeyKeys, run:(entry,args,signal) => runs.query(entry,"run-sankey",args,signal) },
+    "run-water": { keys:["run_id","index"], run:(entry,args,signal) => runs.query(entry,"run-water",args,signal) },
     "run-weather": { keys:["chart","mode"], run:(_entry, args) => weatherCharts(args) },
     "run-result": {
       keys: queryFields,
-      run: (entry, { session_id, project_id, ...args }) =>
-        readResult(runs, entry, args),
+      run: (entry, { session_id, project_id, ...args }, signal) =>
+        runs.query(entry,"run-result",args,signal),
     },
     "run-prepare": {
       keys: [
@@ -158,18 +158,18 @@ export function registerRoutes(ctx, projects, runs, setup) {
         "expected_generation",
         "time_limit_sec", "engine", "parent_run_id", "parent_index", "steady_run_id", "dry_run_id", "weather", "scenario_id","base_scenario_id",
       ],
-      run: async (e, d) => reviewReceipt(runs,e,await runs.prepare(e,d),d.base_scenario_id),
+      run: async (e, d, signal) => reviewReceipt(runs,e,await runs.prepare(e,d,signal),d.base_scenario_id),
     },
     "run-details": {keys:["run_id","job_sha256","section","node_id","offset"],run:(e,d)=>reviewDetails(runs,e,d)},
-    "run-reprepare": {keys:["run_id","job_sha256"],run:async(e,d)=>compactReview(await runs.reprepare(e,d.run_id,d.job_sha256))},
+    "run-reprepare": {keys:["run_id","job_sha256"],run:async(e,d,signal)=>compactReview(await runs.reprepare(e,d.run_id,d.job_sha256,signal))},
     "run-scenario-save": {keys:["run_id","job_sha256","name"],run:(e,d)=>runs.saveScenario(e,d)},
     "run-scenarios": {keys:[],run:e=>({scenarios:runs.scenarios.list(e)})},
     "run-scenario-compare": {keys:["base_scenario_id","scenario_id"],run:(e,d)=>runs.scenarios.compare(e,d.base_scenario_id,d.scenario_id)},
     "run-start": {
       keys: ["run_id", "job_sha256"],
-      run: (e, d) => runs.start(e, d.run_id, d.job_sha256),
+      run: (e, d, signal) => runs.start(e, d.run_id, d.job_sha256, undefined, signal),
     },
-    "run-status": { keys: ["run_id"], run: (e, d) => runs.status(e, d.run_id) },
+    "run-status": { keys: ["run_id"], run: (e, d, signal) => runs.status(e, d.run_id, signal) },
     "run-list": {
       keys: [],
       run: (e) => ({
@@ -254,6 +254,7 @@ export function registerRoutes(ctx, projects, runs, setup) {
         handler: async (req, res, peer) => {
           try {
             const caller = requirePeer(ctx.connection, req, peer);
+            if (operation === "setup-start") requireOwner(caller);
             if (req.method !== "POST")
               throw new Fault("METHOD_NOT_ALLOWED", 405);
             if (
@@ -305,7 +306,18 @@ export function registerRoutes(ctx, projects, runs, setup) {
               throw new Fault("PROJECT_CHANGED", 409);
             if (operation === "decide" && d.decision === "approve_and_continue")
               requireSessionAccess(ctx, caller, entry.sessionId, "session/prompt", { request: { sessionId: entry.sessionId } });
-            const value = await route.run(entry, d);
+            const disconnected = new AbortController();
+            const stop = () => disconnected.abort();
+            res.once("close", stop);
+            let value;
+            try {
+              const signal = AbortSignal.any([disconnected.signal, runs.shutdown.signal, caller.signal]);
+              signal.throwIfAborted();
+              value = await route.run(entry, d, signal);
+              if (signal.aborted || res.destroyed) return;
+            } finally {
+              res.off("close", stop);
+            }
             reply(
               res,
               200,
@@ -315,6 +327,7 @@ export function registerRoutes(ctx, projects, runs, setup) {
                   ...(operation === "decide" && value.continuation ? { continuation: value.continuation } : {}) },
             );
           } catch (err) {
+            if (res.destroyed || runs.shutdown.signal.aborted) return;
             if (!(err instanceof Fault)) logUnexpected(ctx, operation, err);
             reply(res, err instanceof Fault ? err.status : 500, {
               error: err instanceof Fault ? err.code : "PROJECT_UNAVAILABLE",

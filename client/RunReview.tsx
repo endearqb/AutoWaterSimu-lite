@@ -33,6 +33,8 @@ export type RunReview = {
   job_sha256: string;
   expires_at: number;
   source_revision: number;
+  active_compute_revision?: number;
+  authorization_revision?: number;
   compute_revision?: number;
   generation: number;
   time_limit_sec: number;

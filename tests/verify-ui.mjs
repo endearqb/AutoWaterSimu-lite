@@ -291,6 +291,17 @@ try {
         await section.screenshot({ path: path.join(dir, "run-bar.png"), animations: "disabled" });
       }
     }
+    stage = "engineering draft";
+    const engineering = section.getByRole("tab",{name:"工程读数",exact:true});
+    await engineering.click();
+    const metric = section.getByRole("combobox",{name:"指标",exact:true});
+    await metric.selectOption("business_concentration");
+    const assumption = section.getByRole("textbox",{name:"换算假设与来源"});
+    await assumption.fill("回归测试");
+    await section.getByRole("tab",{name:"曲线",exact:true}).click();
+    await engineering.click();
+    assert.equal(await assumption.inputValue(),"回归测试");
+    await section.getByRole("tab",{name:"曲线",exact:true}).click();
     stage = "compare";
     await button("对照").click();
     await p.getByRole("menuitem").first().click();
@@ -341,10 +352,26 @@ try {
   );
   process.exitCode = 1;
 } finally {
-  await browser?.close();
-  if (host && host.exitCode === null && !host.signalCode) {
-    const exit = once(host, "exit");
-    host.kill("SIGTERM");
-    await exit;
+  try {
+    await browser?.close();
+  } finally {
+    if (host && host.exitCode === null && !host.signalCode) {
+      const exit = once(host, "exit");
+      // DSH allows five seconds for shutdown. Fail explicitly if the isolated
+      // host outlives this grace period, then clean up only our own child.
+      const retry = setTimeout(() => {
+        console.error("DSH test host still running 10 seconds after SIGTERM");
+        process.exitCode = 1;
+        host.kill("SIGTERM");
+      }, 10000);
+      const stop = setTimeout(() => host.kill("SIGKILL"), 20000);
+      try {
+        host.kill("SIGTERM");
+        await exit;
+      } finally {
+        clearTimeout(retry);
+        clearTimeout(stop);
+      }
+    }
   }
 }

@@ -114,10 +114,11 @@ export interface RunPanelModel {
 }
 
 interface RunPanelProps {
+  authorizationRevision?: number;
   model: RunPanelModel;
   capacity: Capacity;
   generation: number;
-  request: (op: string, body: Record<string, unknown>) => Promise<unknown>;
+  request: (op: string, body: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
   onResult?: (runId: string) => void;
   controls: React.Ref<RunControlsHandle>;
   configureUdm?: () => void;
@@ -205,6 +206,7 @@ function SetupBridge({
 }
 
 export default function RunPanel({
+  authorizationRevision,
   model,
   capacity,
   generation,
@@ -261,6 +263,7 @@ export default function RunPanel({
   const selection = useRef("");
   const followLatest = useRef(true);
   const epoch = useRef(0);
+  const action = useRef<AbortController | null>(null);
   const active = useRef(false);
   const started = useRef("");
   const open = useRef(onResult);
@@ -290,19 +293,23 @@ export default function RunPanel({
     let mounted = true;
     let reading = false;
     let verified = "";
+    let lastList = 0;
+    const pollController = new AbortController();
     async function poll() {
-      if (reading || document.hidden) return;
+      if (reading || document.hidden || action.current) return;
+      if (!active.current && lastList && !plate.current?.checkVisibility() && Date.now()-lastList < 6000) return;
+      lastList = Date.now();
       reading = true;
       try {
         const seq = epoch.current;
-        const { runs } = (await last.current("run-list", {})) as { runs: RunSummary[] };
+        const { runs } = (await last.current("run-list", {}, pollController.signal)) as { runs: RunSummary[] };
         if (!mounted || seq !== epoch.current) return;
         setList(runs);
         if (followLatest.current) selection.current = runs[0]?.run_id || "";
         if (selection.current) {
           const id = selection.current;
           if (!active.current && id === verified) return;
-          const v = (await last.current("run-status", { run_id: id })) as RunRecord;
+          const v = (await last.current("run-status", { run_id: id }, pollController.signal)) as RunRecord;
           if (mounted && seq === epoch.current && selection.current === id) {
             setRun(v);
             verified = id;
@@ -329,6 +336,9 @@ export default function RunPanel({
     document.addEventListener("visibilitychange", poll);
     return () => {
       mounted = false;
+      pollController.abort();
+      action.current?.abort();
+      epoch.current++;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", poll);
     };
@@ -337,10 +347,12 @@ export default function RunPanel({
   async function act(op: string, body: Record<string, unknown>) {
     setBusy(true);
     setErr("");
-    epoch.current++;
+    action.current?.abort();
+    const controller = action.current = new AbortController();
+    const sequence = ++epoch.current;
     try {
-      const v = await request(op, body);
-      epoch.current++;
+      const v = await request(op, body, controller.signal);
+      if (controller.signal.aborted || sequence !== epoch.current) return;
       if (op === "run-prepare" || op === "run-reprepare") {
         setExpiredId(null); setStaleMessage(""); setShowSettings(false);
         setReview(v as RunReview);
@@ -359,11 +371,12 @@ export default function RunPanel({
       }
       return v;
     } catch (e) {
+      if (controller.signal.aborted || sequence !== epoch.current) return;
       const fault = e as HostError;
       const msg = fault?.code ? fault.code + " · " + (fault.detail ?? fault.message) : e instanceof Error ? e.message : String(e);
       if (
         op === "run-start" &&
-        /^(INTENT_EXPIRED|INTENT_REPLACED|INVALID_INTENT|REVISION_CONFLICT|PROJECT_CHANGED)\b/.test(msg)
+        /^(INTENT_EXPIRED|INTENT_REPLACED|INVALID_INTENT|AUTHORIZATION_CHANGED|REVISION_CONFLICT|PROJECT_CHANGED)\b/.test(msg)
       ) {
         setExpiredId(String(body.run_id ?? ""));
         setStaleMessage(fault.detail ?? msg);
@@ -372,7 +385,10 @@ export default function RunPanel({
       }
       return undefined;
     } finally {
-      setBusy(false);
+      if (action.current === controller) {
+        action.current = null;
+        if (!controller.signal.aborted) setBusy(false);
+      }
     }
   }
 
@@ -403,6 +419,9 @@ export default function RunPanel({
   function staleReason() {
     if (!review) return "";
     if (expiredId === review.run_id && staleMessage) return staleMessage;
+    if (review.authorization_revision !== authorizationRevision) return "会话授权已改变，请重新预检。";
+    if (review.active_compute_revision !== undefined && review.active_compute_revision !== computeRevision(model))
+      return "工艺输入已改变，请重新预检。";
     if (!review.scenario && review.engine !== engine) return "计算引擎已改变，请重新预检。";
     // Moving nodes or marking zones leaves the computed input, and so this review, unchanged.
     if ((!review.scenario && (review.compute_revision ?? review.source_revision) !== computeRevision(model)) || review.generation !== generation)
@@ -477,10 +496,8 @@ export default function RunPanel({
           ...(model.model_family !== "bsm1_open_steady" ? [{ value: "lsoda", label: "LSODA" }] : [])]} />
     </div>;
     if (key === "max_step_h") return <label key={key} className={css.field}>内部最大步长 (h)
-      <input key={model.revision} aria-label="计算参数 max_step_h" placeholder="自动" type="number" min="0" step="any"
-        defaultValue={String(calcParams[key] ?? "")} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
-        onBlur={e => { const value = e.target.value ? Number(e.target.value) : null;
-          if (value !== (calcParams[key] ?? null)) onSettingCommit(key, value, model.revision); }} /></label>;
+      <Cell label="计算参数 max_step_h" numeric value={calcParams[key] ?? ""} revision={model.revision}
+        placeholder="自动" onCommit={(value: unknown, rev: number) => onSettingCommit(key, value, rev)} /></label>;
     const unit = calcParamUnits[key];
     return (
       <label key={key} className={css.field}>

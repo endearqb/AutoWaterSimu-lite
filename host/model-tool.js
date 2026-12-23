@@ -18,20 +18,22 @@ const field = (type) => ({ type, required: true });
 const fieldOpt = (type) => ({ type });
 
 // One line per reactor so the agent can batch drafts and bindings without reading each pool.
-function draftStatus(projects, entry, model, id) {
-  const d = projects.udm.state(entry, model, id), b = model.udm_workspace?.bindings?.[id];
+function draftStatus(read, model, id) {
+  const d = read(id), b = model.udm_workspace?.bindings?.[id];
   const state = !d || d.discarded ? "none" : d.needs_recheck ? "stale" : !d.review ? "draft" :
     d.review.issues.length ? "issues" : d.review.digest === appliedDigest(model, id) ? "applied" : "validated";
   return { draft_revision: d?.revision ?? 0, state, ...(b && { bound: b.model_id.slice(0, 8) + " v" + b.version }) };
 }
 
 // Save one pool's draft and check it at once; an absent compute environment leaves issues null.
-async function saveChecked(projects, entry, request) {
+async function saveChecked(projects, entry, request, signal) {
+  signal.throwIfAborted();
   const saved = projects.udm.save(entry, request, "agent");
   try {
-    const d = await projects.udm.preview(entry, { ...request, expected_draft_revision: saved.revision });
+    const d = await projects.udm.preview(entry, { ...request, expected_draft_revision: saved.revision }, signal);
     return { d, issues: d.review?.issues ?? null };
   } catch (e) {
+    signal.throwIfAborted();
     if (!(e instanceof Fault)) throw e;
     return { d: saved, issues: null, validation: e.code === "ENV_NOT_READY" ? e.message : e.code + " · " + e.message };
   }
@@ -100,7 +102,10 @@ export function registerModelTools(ctx, projects, output) {
           (!args.object_id && reactors.length === 1 ? reactors[0] : null);
         if (model.model_family === "udm") {
           summary.reactor_ids = reactors.map((n) => n.id);
-          if (!args.object_id) summary.reactor_drafts = Object.fromEntries(reactors.map((n) => [n.id, draftStatus(projects, entry, model, n.id)]));
+          if (!args.object_id) {
+            const drafts = projects.udm.reader(entry, model, overview.generation);
+            summary.reactor_drafts = Object.fromEntries(reactors.map(n => [n.id, draftStatus(drafts, model, n.id)]));
+          }
         }
         if (target && model.model_family === "udm") {
           const draft = projects.udm.state(entry, model, target.id);
@@ -181,8 +186,10 @@ export function registerModelTools(ctx, projects, output) {
       output: { ...output, render: render.update },
       async execute(args, exec) {
         const entry = projects.session(exec.agent?.id);
+        const signal = AbortSignal.any([projects.scope(entry).signal, exec.signal].filter(Boolean));
+        signal.throwIfAborted();
         if (args.mode === "batch_override")
-          return settle(projects, entry, await projects.udm.previewOverrides(entry,{...args,model_id:args.project_id},"chat"));
+          return settle(projects, entry, await projects.udm.previewOverrides(entry,{...args,model_id:args.project_id},"chat",signal));
         if (args.mode === "bind_model_version")
           return settle(projects, entry, projects.udm.previewBindings(entry,{...args,model_id:args.project_id},"chat"));
         if (args.mode === "udm_draft" || args.mode === "udm_validate") {
@@ -200,9 +207,10 @@ export function registerModelTools(ctx, projects, output) {
             const drafts = [];
             for (const t of targets) {
               try {
-                const r = await saveChecked(projects, entry, { ...request, node_id: t.node_id, expected_draft_revision: t.expected_draft_revision });
+                const r = await saveChecked(projects, entry, { ...request, node_id: t.node_id, expected_draft_revision: t.expected_draft_revision }, signal);
                 drafts.push({ node_id: t.node_id, draft_revision: r.d.revision, issues: r.issues, ...(r.validation && { validation: r.validation }) });
               } catch (e) {
+                signal.throwIfAborted();
                 if (!(e instanceof Fault)) throw e;
                 let detail = e.message;
                 if (e.code === "DRAFT_CONFLICT") {
@@ -217,11 +225,11 @@ export function registerModelTools(ctx, projects, output) {
             return { project_id: args.project_id, status: "draft", saved: drafts.filter(d => !d.error).length, passed, drafts };
           }
           if (args.mode === "udm_draft") {
-            const r = await saveChecked(projects, entry, request);
+            const r = await saveChecked(projects, entry, request, signal);
             return { project_id: r.d.project_id, node_id: r.d.node_id, draft_revision: r.d.revision, candidate: r.d.candidate,
               issues: r.issues, ...(r.validation && { validation: r.validation }), author: r.d.author, status: "draft" };
           }
-          const d = await projects.udm.preview(entry, request);
+          const d = await projects.udm.preview(entry, request, signal);
           return {
             project_id: d.project_id,
             node_id: d.node_id,

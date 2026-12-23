@@ -1,6 +1,6 @@
 {
   "name": "dsh-autowatersimu-lite",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "AutoWaterSimu Lite 水处理建模工作台与 NumPy/SciPy CPU 求解器",
   "type": "module",
   "main": "./host/index.js",

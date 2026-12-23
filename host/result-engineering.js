@@ -33,8 +33,8 @@ export async function reactionWorker(projects, flag, input, {timeout, maxBuffer}
   if (!python || !path.isAbsolute(python)) throw new Fault("ENV_NOT_READY", 503, "复算反应项需要 NumPy 计算环境");
   try {
     const child = exec(python, [fileURLToPath(new URL("./numpy_worker.py", import.meta.url)), flag], {
-      timeout, maxBuffer, env:{PATH:process.env.PATH, PYTHONUTF8:"1", PYTHONNOUSERSITE:"1", PYTHONDONTWRITEBYTECODE:"1",
-        PYTHONPATH:runtime?.protected ? "" : fileURLToPath(new URL("../lib/", import.meta.url))},
+      timeout, maxBuffer, signal:projects?.signal, windowsHide:true, env:{PATH:process.env.PATH, PYTHONUTF8:"1", PYTHONNOUSERSITE:"1", PYTHONDONTWRITEBYTECODE:"1",
+        PYTHONPATH:runtime?.protected ? "" : fileURLToPath(new URL("../core/", import.meta.url))},
     });
     child.child.stdin.on("error", () => {});
     child.child.stdin.end(JSON.stringify(input));

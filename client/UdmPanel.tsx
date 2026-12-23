@@ -31,7 +31,7 @@ import glass from "./liquidGlass.module.css";
 import css from "./UdmPanel.module.css";
 
 type Tab = "matrix" | "params" | "vars" | "about";
-type Act = (op: string, body: Record<string, unknown>) => Promise<boolean | undefined>;
+type Act = (op: string, body: Record<string, unknown>, signal?: AbortSignal) => Promise<boolean | undefined>;
 const UNITS = ["1/h", "1/d", "mg/L", "mg/L/h", "mg/L/d", "1", "h"];
 const TONES: Record<Tone, TagTone> = { ok: "success", warn: "warning", err: "danger", info: "info", todo: "outline" };
 const fmt = (n: number) => String(Math.round(n * 1e6) / 1e6);
@@ -209,6 +209,24 @@ export default function UdmPanel({
   const panelTitle = <small>{t("udm.panel.title")}</small>;
   const [tab, setTab] = useState<Tab>("matrix");
   const [saving, setSaving] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const validation = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; validation.current?.abort(); };
+  }, []);
+  async function validate(op: string, data: Record<string, unknown>) {
+    if (!mounted.current) return;
+    const controller = validation.current = new AbortController();
+    setChecking(true);
+    try {
+      return await act(op, data, controller.signal);
+    } finally {
+      validation.current = null;
+      if (mounted.current) setChecking(false);
+    }
+  }
   const [issueAt, setIssueAt] = useState(0);
   const [focusTarget, requestFocus] = useState<string | null>(null);
   const [scope, setScope] = useState("");
@@ -262,7 +280,8 @@ export default function UdmPanel({
             <strong>{label}</strong>
             {panelTitle}
           </div>
-          <CloseButton onClose={onClose} />
+          {checking && <Button variant="outline" size="sm" onClick={() => validation.current?.abort()}>取消校验</Button>}
+        <CloseButton onClose={onClose} />
         </div>
         <p role="alert" className={css.notice}>{editor.error || "此单元没有可编辑的反应模型"}</p>
       </section>
@@ -357,7 +376,7 @@ export default function UdmPanel({
         setLocal((prev) => ({ ...prev, candidate: null, origin: null }));
         current = { ...base, expected_draft_revision: s.revision + 1 };
       }
-      if (check && (await act("udm-preview", current)))
+      if (check && (await validate("udm-preview", current)))
         setLocal((prev) => ({ ...prev, reviewRevision: current.expected_draft_revision }));
     } finally {
       setSaving(false);
@@ -550,7 +569,7 @@ export default function UdmPanel({
         <Button size="sm" disabled={locked || s.dirty || !scopeCount || !chosen.length ||
           chosen.some(([,v]) => !Number.isFinite(Number(v)))} onClick={async () => {
             const values = Object.fromEntries(chosen.map(([k,v]) => [k,v.trim() ? Number(v) : null]));
-            if (await act("udm-override-preview", {model_id:model.project_id, expected_revision:model.revision,
+            if (await validate("udm-override-preview", {model_id:model.project_id, expected_revision:model.revision,
               expected_generation:generation, node_id:editor.node_id, ...(scope && {zone_id:scope}), overrides:values})) onClose();
           }}>预览批量覆盖</Button>
       </details>}
@@ -832,6 +851,7 @@ export default function UdmPanel({
             </>
           )}
         </div>
+        {checking && <Button variant="outline" size="sm" onClick={() => validation.current?.abort()}>取消校验</Button>}
         <CloseButton onClose={onClose} />
       </div>
       {s.conflicted && (

@@ -107,6 +107,7 @@ function Panel({ session, navigation, startExtra }: {
       draftSignature(prev) === draftSignature(data) &&
       prev.review?.status === data.review?.status &&
       prev.review?.undoable === data.review?.undoable &&
+      prev.authorization_revision === data.authorization_revision &&
       prev.apply_mode === data.apply_mode
     )
       return;
@@ -129,22 +130,27 @@ function Panel({ session, navigation, startExtra }: {
   }
   async function request(op: string, body = {}, signal?: AbortSignal) {
     const seq = ++requestId.current;
+    if (op !== "read") applied.current = seq;
     const result = await call(op, session, grant, body, signal);
     if (!signal?.aborted) accept(result, seq);
     return result;
   }
   useEffect(() => {
+    applied.current = ++requestId.current;
     latest.current = null;
     setState(null);
     if (!grant) return;
     const controller = new AbortController();
     let running = false;
+    let lastRead = 0;
     const stop = () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
     const refresh = async () => {
-      if (running || document.hidden) return;
+      if (running || busy.current || document.hidden) return;
+      if (lastRead && !panel.current?.checkVisibility() && Date.now() - lastRead < 6000) return;
+      lastRead = Date.now();
       running = true;
       try {
         const stamp = panel.current?.checkVisibility() && displayed.current;
@@ -168,24 +174,27 @@ function Panel({ session, navigation, startExtra }: {
       stop();
     };
   }, [session, grant]);
-  async function act(op, body) {
+  async function act(op: string, body: Record<string, unknown>, signal?: AbortSignal) {
     if (busy.current) {
       setMessage("上次更改正在保存，请稍后重试");
       return;
     }
     busy.current = true;
     setPending(true);
-    const arranging = op === "edit-preview" && body.topology?.length === 1 && body.topology[0].kind === "arrange_layout";
+    const arranging = op === "edit-preview" && Array.isArray(body.topology) && body.topology.length === 1 && body.topology[0].kind === "arrange_layout";
     if (arranging) setMessage("正在整理流程图…");
     try {
-      const layoutEdit = op === "edit-preview" || (op === "edit" && ["connect", "reconnect"].includes(body.operation?.kind));
-      const result = await request(op, layoutEdit ? { ...body, viewport: canvasViewport(panel.current) } : body);
+      const kind = (body.operation as {kind?:string} | undefined)?.kind;
+      const layoutEdit = op === "edit-preview" || (op === "edit" && (kind === "connect" || kind === "reconnect"));
+      const result = await request(op, layoutEdit ? { ...body, viewport: canvasViewport(panel.current) } : body, signal);
+      if (signal?.aborted) return;
       // A decided proposal reports itself on its card; the canvas shows a switched project.
       if (arranging || op === "udm-override-preview" || op === "project-preview") setMessage("");
       else if (op === "enable-full-auto") setMessage(fullAutoNotice);
       else setMessage(op === "decide" ? (result.continuation === "queued" ? "已通知助手继续" : "") : "已保存");
       return true;
     } catch (e) {
+      if (signal?.aborted) { setMessage("已取消校验，已保存的草稿保留"); return; }
       const err = e as HostError;
       if (arranging && err.code === "NO_CHANGES") {
         setFault(null);
@@ -396,13 +405,14 @@ function Panel({ session, navigation, startExtra }: {
                 act={act}
                 pending={pending}
                 report={setMessage}
-                runRequest={async (op, body) =>
-                  (await call(op, session, grant, body)).value
+                runRequest={async (op, body, signal) =>
+                  (await call(op, session, grant, body, signal)).value
                 }
                 setup={{
                   workspaceDirectory: workspacePath(state),
-                  request: async (op: string, body: Record<string, never>) =>
-                    (await call(op, session, grant, body, undefined)).value,
+                  visible: () => panel.current?.checkVisibility() ?? false,
+                  request: async (op: string, body: Record<string, never>, signal?: AbortSignal) =>
+                    (await call(op, session, grant, body, signal)).value,
                   upload: async (file: File) => {
                     const r = await fetch(API + "/setup-upload", {
                       method: "POST",

@@ -1,7 +1,7 @@
 import { registerDomainTools } from "./model-session.js";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { Fault } from "./projects.js";
-import { queryFields, readResult } from "./results.js";
+import { queryFields } from "./results.js";
 import { resultReceipt } from "./agent-receipt.js";
 const numericFields = new Set(["from_h", "to_h", "time_h", "business_factor"]);
 export function registerResults(ctx, runs, projects) {
@@ -120,7 +120,7 @@ export function registerResults(ctx, runs, projects) {
       },
       async execute(args, exec) {
         try {
-          return await readResult(runs, projects.session(exec.agent.id), args);
+          return await runs.query(projects.session(exec.agent.id), "run-result", args, exec.signal);
         } catch (e) {
           return {
             ok: false,

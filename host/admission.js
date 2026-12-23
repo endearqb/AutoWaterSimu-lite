@@ -11,6 +11,32 @@ export function requirePeer(connection, req, peer) {
   return admission.peer;
 }
 
+const ownerRequired = () => new Fault("OWNER_REQUIRED", 403, "共享计算环境只能由宿主所有者安装或修复");
+
+export function requireOwner(peer) {
+  if (peer?.principal?.kind !== "owner" || peer.signal?.aborted) throw ownerRequired();
+}
+
+// DSH rc.2 records a principal on remote prompts only. Tool arguments cannot prove ownership.
+export async function requireOwnerTurn(ctx, exec) {
+  const session = exec.agent?.session;
+  const start = session && ctx.agents.turnBoundaryOf?.(session)?.openTurnStartSeq;
+  if (!Number.isSafeInteger(start) || start < 0 || !session.isOwnSeq(start)) throw ownerRequired();
+  const events = await session.readEvents();
+  if (events[start]?.type !== "turn/start" || ctx.agents.turnBoundaryOf(session).openTurnStartSeq !== start)
+    throw ownerRequired();
+  let owner = false;
+  for (let i = start+1; i < events.length; i++) {
+    const event = events[i];
+    if (!session.isOwnSeq(i) || event?.type !== "user/message") continue;
+    const source = event.data?.source;
+    if (source?.principal !== undefined && source.principal?.kind !== "owner") throw ownerRequired();
+    if (source?.kind === "user") owner = true;
+  }
+  if (!owner || exec.signal?.aborted) throw ownerRequired();
+  return start;
+}
+
 // Match the session resource checks of the DSH command and prompt entry points.
 export function requireSessionAccess(ctx, peer, sessionId, action, args) {
   if (typeof sessionId !== "string" || !sessionId || sessionId.length > 256) throw new Fault("INVALID_SESSION", 400);

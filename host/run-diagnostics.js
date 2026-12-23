@@ -55,6 +55,11 @@ export function verifyDiagnostics(job, result) {
     if (r.max_grid_fraction <= 1) requireValid(r === last && success);
   }
   if (success) requireValid(last.max_grid_fraction <= 1 && grid.max_grid_fraction === last.max_grid_fraction);
-  else requireValid((grid.reason === "invalid_state") === !!issue && isDeepStrictEqual(issue, last.issue));
+  else {
+    requireValid((grid.reason === "invalid_state") === !!issue && isDeepStrictEqual(issue, last.issue));
+    requireValid(last.status === (["invalid_state","integration_failed"].includes(grid.reason) ? "failed" : "valid"));
+    if (grid.reason === "precision_limit") requireValid(last.tolerance === minimum);
+    if (grid.reason === "refinement_limit") requireValid(rounds.length === 7);
+  }
   return grid;
 }

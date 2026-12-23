@@ -2,17 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { computeDigest, digest, Fault, writeJson } from "./projects.js";
-import { computeRevision } from "../shared/document.js";
+import { computeRevision, requireOpenLoop } from "../shared/document.js";
 import { appliedCandidate, validateKinetics } from "./udm.js";
 import { buildJob } from "./build-job.js";
 import { checkOutputBudget } from "./compile-job.js";
 import { steadyEvaluation } from "./bsm1-steady-evaluation.js";
-import { applyContinuation, continuationPoint } from "./continuation.js";
-import { weatherAssessment } from "./weather-assessment.js";
-import { prepareWeather } from "./bsm1-weather.js";
+import { ResultReader } from "./result-reader.js";
 import validators from "../lib/contracts.cjs";
 import { bsm1ConcentrationUnit } from "./bsm1.js";
-import { launchWorker, numpyCheck } from "./worker.js";
+import { launchWorker, numpyCheck, workerExit, reportJSON } from "./worker.js";
 import {
   checked,
   uuid,
@@ -20,17 +18,14 @@ import {
   frozenDigest,
   jsonBytes,
   saveRecord,
-  verifyResult,
-  verifyFailure,
-  verifySaved,
-  VerifiedResults,
+  ownedRun,
+  readVerified,
 } from "./run-files.js";
 import { BUILD } from "../shared/version.js";
 import { Scenarios, readFrozen } from "./scenarios.js";
 
 const live = new Set(["preparing", "running", "stopping"]);
 const now = () => new Date().toISOString();
-const missing = () => new Fault("RUN_NOT_FOUND", 404);
 const asError = (e) => ({
   code: e instanceof Fault ? e.code : "WORKER_FAILED",
   ...(e instanceof Fault && e.context && {context:e.context}),
@@ -59,7 +54,8 @@ export class Runs {
     this.scenarios = new Scenarios(projects);
     this.pendingRecovery = new Set();
     this.shutdown = new AbortController();
-    this.resultCache = new VerifiedResults();
+    this.reader = new ResultReader();
+    this.pending = new Set();
   }
   folder(entry, model) {
     if (this.pendingRecovery.has(entry.projectId)) {
@@ -98,23 +94,31 @@ export class Runs {
       r = runRecord(dir);
     if (!live.has(r.status)) return;
     if (r.status !== "stopping" && r.exit_code === 0 && r.result_sha256) {
-      try {
-        r.output = verifySaved(dir, r);
-        finish(dir, r, "succeeded");
-        return;
-      } catch (_verificationError) {
-        // Unverifiable saved output is marked interrupted below.
-      }
+      const work = this.reader.verify({op:"saved",dir,record:r}).then(output => {
+        r.output = output;
+        finish(dir,r,"succeeded");
+      }, () => finish(dir,r,"interrupted",{code:"HOST_RESTARTED",message:"重启后无法核验结果，保留冻结输入"}));
+      this.track(work);
+      return;
     }
     finish(dir, r, "interrupted", {
       code: "HOST_RESTARTED",
       message: "宿主已重启，保留冻结输入",
     });
   }
-  async prepare(entry, args) {
+  track(promise) {
+    this.pending.add(promise);
+    const remove = () => this.pending.delete(promise);
+    promise.then(remove,remove);
+  }
+  async prepare(entry, args, cancel) {
+    const scope = this.projects.scope(entry);
+    const signal = AbortSignal.any([scope.signal,this.shutdown.signal,cancel].filter(Boolean));
+    signal.throwIfAborted();
     let {model_id, expected_revision, time_limit_sec, engine, steady_run_id, dry_run_id, weather, parent_run_id, parent_index, scenario_id} = args;
     const generation = this.projects.catalog(entry).generation;
     const current = this.projects.current(entry, model_id, expected_revision);
+    requireOpenLoop(current);
     const frozen = scenario_id === undefined ? null : this.scenarios.load(entry,scenario_id);
     if (frozen && ([steady_run_id,dry_run_id,weather,parent_run_id,parent_index].some(v=>v!==undefined) ||
       (engine !== undefined && engine !== frozen.info.engine) ||
@@ -141,9 +145,9 @@ export class Runs {
     if (parent_run_id !== undefined || parent_index !== undefined) {
       if (typeof parent_run_id !== "string" || !uuid.test(parent_run_id) || benchmark || [steady_run_id,dry_run_id,weather].some(v => v !== undefined))
         throw new Fault("INVALID_PARENT", 422, "请选择当前项目的普通父运行和保存点");
-      const source = this.result(entry, parent_run_id);
-      parent = applyContinuation(job.payload, model, source, parent_index);
-      assessment = weatherAssessment(job.payload, source, parent.seed);
+      const continuation = await this.query(entry,"continuation",{run_id:parent_run_id,index:parent_index,payload:job.payload},signal);
+      ({parent,assessment} = continuation);
+      job.payload = continuation.payload;
       validators.validateContract("simulation_input", job.payload);
     }
     if (!frozen && (steady_run_id !== undefined || dry_run_id !== undefined || weather !== undefined)) {
@@ -153,7 +157,9 @@ export class Runs {
       if (!benchmark || (!wet && weather !== "dry") || (wet ? steady_run_id : dry_run_id) !== undefined ||
           typeof sourceId !== "string" || !uuid.test(sourceId))
         throw new Fault("INVALID_BSM1_SEED", 422, "旱天需要稳态运行 ID，雨天和暴雨需要天气名称与旱天运行 ID");
-      seed = prepareWeather(job.payload, this.result(entry, sourceId), model_id, weather);
+      const prepared = await this.query(entry,"weather",{run_id:sourceId,weather,payload:job.payload},signal);
+      job.payload = prepared.payload;
+      seed = prepared.seed;
       validators.validateContract("simulation_input", job.payload);
     }
     const transfers = job.payload.formula_transfers ?? [];
@@ -168,14 +174,17 @@ export class Runs {
     if (engine !== "numpy") throw new Fault("UNSUPPORTED_ENGINE", 422, "Lite 使用 NumPy/SciPy CPU 引擎");
     const computeHash = computeDigest(model);
     const {simulation_input_id:_inputId, ...physical} = job.payload;
-    const key = digest(jsonBytes([generation,model_id,scenario_id ?? null,computeRevision(model),computeHash,physical,engine,time_limit_sec,parent?.seed]));
-    return this.shareReview(entry.sessionId, key, async () => {
+    const activeHash = computeDigest(current);
+    const key = digest(jsonBytes([scope.id,generation,model_id,computeRevision(current),activeHash,scenario_id ?? null,computeRevision(model),computeHash,physical,engine,time_limit_sec,parent?.seed]));
+    return this.shareReview(entry.sessionId, key, async superseded => {
+      const checkSignal = AbortSignal.any([signal,superseded]);
+      checkSignal.throwIfAborted();
       const reactors = [];
       const validation = {passed:new Set(), hits:0};
       const invalidReactors = [];
       for (const n of job.payload.nodes.filter((n) => !benchmark && n.node_type === "udm")) {
         const candidate = appliedCandidate(model, n.node_id);
-        const issues = await validateKinetics(this.projects, model, candidate, n.node_id, engine, validation);
+        const issues = await validateKinetics(this.projects, model, candidate, n.node_id, engine, validation, checkSignal);
         if (this.shutdown.signal.aborted) throw new Fault("HOST_STOPPING",503);
         if (issues.length) invalidReactors.push({node_id:n.node_id,issues});
         reactors.push({ node_id: n.node_id, udm: candidate, binding: model.udm_workspace.bindings[n.node_id] });
@@ -191,7 +200,7 @@ export class Runs {
           inputFile = path.join(this.projects.root, ".aw-preflight-" + id + ".json");
           writeJson(inputFile, job.payload);
         }
-        version = await numpyCheck(this.ctx, this.projects, AbortSignal.any([this.shutdown.signal, AbortSignal.timeout(30000)]), inputFile);
+        version = await numpyCheck(this.ctx, this.projects, AbortSignal.any([checkSignal, AbortSignal.timeout(30000)]), inputFile);
       } catch (e) {
         if (e instanceof Fault) throw e;
         throw new Fault("ENV_NOT_READY", 503, engine + " · " + e.message);
@@ -208,16 +217,20 @@ export class Runs {
           (variableVolume || explicitSolver || transfers.length || job.payload.hydraulics)
           ? { transport_audit: 1, max_step_h: parameters.max_step_h ?? null } : {}),
       };
+      checkSignal.throwIfAborted();
+      this.projects.assertScope(entry,scope);
       const activeModel = this.projects.read(entry);
       if (activeModel.project_id !== model_id || this.projects.catalog(entry).generation !== generation)
         throw new Fault("PROJECT_CHANGED",409);
-      if (!frozen && (computeRevision(activeModel) !== computeRevision(model) || computeDigest(activeModel) !== computeHash))
+      if (computeRevision(activeModel) !== computeRevision(current) || computeDigest(activeModel) !== activeHash)
         throw new Fault("REVISION_CONFLICT",409,"计算输入已改变，请重新预检");
       const model_sha256 = frozenDigest(model),
         job_sha256 = frozenDigest(job);
       const evaluation = parent ? null : steadyEvaluation(job.payload);
       const review = {
         generation,
+        authorization_revision:this.projects.authorizationRevision(entry),
+        active_compute_revision:computeRevision(current),
         run_id: id,
         model_id,
         source_revision: model.revision,
@@ -269,7 +282,7 @@ export class Runs {
       };
       const referenceInput = frozen?.referenceInput ?? (assessment?.standard_history ?
         {weather:assessment.weather,roles:assessment.roles,parent} : null);
-      return {review,job,model,args:{model_id,time_limit_sec,engine,scenario_id,
+      return {review,job,model,scope,activeHash,activeRevision:computeRevision(current),args:{model_id,time_limit_sec,engine,scenario_id,
         ...(frozen ? {} : {steady_run_id,dry_run_id,weather,parent_run_id,parent_index})},
         ...(referenceInput && {referenceInput})};
     });
@@ -277,14 +290,15 @@ export class Runs {
   shareReview(owner,key,check) {
     const pending = this.issuing.get(owner);
     if (pending?.key === key) return pending.promise;
+    pending?.controller.abort(new Fault("INTENT_REPLACED",409,"新预检已取代本次请求"));
     const current = this.intents.get(owner);
     if (current?.key === key && Date.now() < current.review.expires_at) {
       this.issuing.delete(owner);
       return current.review;
     }
-    const ticket = {key};
+    const ticket = {key,controller:new AbortController()};
     this.issuing.set(owner,ticket);
-    ticket.promise = check().then(next => {
+    ticket.promise = check(ticket.controller.signal).then(next => {
       if (this.issuing.get(owner) !== ticket)
         throw new Fault("INTENT_REPLACED",409,"后一次预检已取代本次请求，请重新核对所选工况");
       const old = this.intents.get(owner);
@@ -298,60 +312,53 @@ export class Runs {
     }).finally(() => {
       if (this.issuing.get(owner) === ticket) this.issuing.delete(owner);
     });
+    this.track(ticket.promise);
     return ticket.promise;
   }
   record(entry, id) {
-    if (!uuid.test(id)) throw missing();
-    const dir = path.join(
-      this.folder(entry, this.projects.catalog(entry).active),
-      id,
-    );
-    if (!fs.existsSync(dir)) throw missing();
-    const r = runRecord(checked(dir));
-    if (r.owner !== entry.sessionId || r.run_id !== id) throw missing();
-    return { dir, r };
+    return ownedRun(this.folder(entry,this.projects.catalog(entry).active),entry,id);
   }
-  result(entry, id, cacheQuery = false) {
+  // Synchronous access for local script callers. All host and Agent queries use the reader.
+  result(entry, id) {
+    return readVerified(this.record(entry,id));
+  }
+  async query(entry, op, args, cancel) {
+    const scope = this.projects.scope(entry);
+    const signal = AbortSignal.any([scope.signal,this.shutdown.signal,cancel].filter(Boolean));
+    const {active,generation} = this.projects.catalog(entry);
+    const base = this.folder(entry,active);
+    const model = ["continuation","parent","weather","run-sankey"].includes(op) || args.mode === "sankey"
+      ? this.projects.read(entry,active) : undefined;
+    const runtime = this.projects.runtime?.();
+    const value = await this.reader.read({op, args, entry, base, model,
+      runtime:{python:runtime?.python ?? process.env.AW_PYTHON}},signal);
+    signal.throwIfAborted();
+    this.projects.assertScope(entry,scope);
+    const latest = this.projects.catalog(entry);
+    if (latest.active !== active || latest.generation !== generation ||
+        (model && this.projects.read(entry,active).revision !== model.revision))
+      throw new Fault("PROJECT_CHANGED",409);
+    return value;
+  }
+  async status(entry, id, cancel) {
+    const scope = this.projects.scope(entry);
     const { r, dir } = this.record(entry, id);
-    if (r.status !== "succeeded")
-      throw new Fault(
-        r.error?.code === "ARTIFACT_INVALID"
-          ? "ARTIFACT_INVALID"
-          : "RESULT_UNAVAILABLE",
-        422,
-        r.run_id +
-          " · " +
-          r.status +
-          " · " +
-          (r.error?.message ?? "需要已成功的运行"),
-      );
+    const signal = AbortSignal.any([scope.signal,this.shutdown.signal,cancel].filter(Boolean));
+    const failed = r.status === "failed" && r.error?.code === "WORKER_FAILED" &&
+      r.result_sha256 && (r.grid_accuracy || r.error?.context);
     try {
-      return verifySaved(dir, r, true, cacheQuery ? this.resultCache : undefined);
-    } catch (e) {
-      throw new Fault("ARTIFACT_INVALID", 422, r.run_id + " · " + e.message);
+      if (failed) Object.assign(r, await this.reader.read({op:"failed",dir,record:r},signal));
+      if (r.status === "succeeded") r.output = await this.reader.read({op:"saved",dir,record:r},signal);
+    } catch (error) {
+      if (error.code !== "ARTIFACT_INVALID") throw error;
+      // Invalid data must not destroy the original record or become a continuation.
+      delete r.output;
+      delete r.grid_accuracy;
+      r.status = "failed";
+      r.error = {code:"ARTIFACT_INVALID", message:error.message};
     }
-  }
-  status(entry, id) {
-    const { r, dir } = this.record(entry, id);
-    if (r.status === "failed" && r.error?.code === "WORKER_FAILED" && r.result_sha256 && (r.grid_accuracy || r.error?.context)) {
-      try {
-        Object.assign(r, verifyFailure(dir, r));
-      } catch (error) {
-        delete r.grid_accuracy;
-        r.error = {code:"ARTIFACT_INVALID", message:error.message};
-      }
-    }
-    if (r.status === "succeeded") {
-      try {
-        r.output = verifySaved(dir, r);
-      } catch (e) {
-        delete r.output;
-        finish(dir, r, "failed", {
-          code: "ARTIFACT_INVALID",
-          message: e.message,
-        });
-      }
-    }
+    signal.throwIfAborted();
+    this.projects.assertScope(entry,scope);
     return r;
   }
   history(entry) {
@@ -360,7 +367,7 @@ export class Runs {
     const rows = [];
     for (const id of fs.readdirSync(checked(base)).filter((v) => uuid.test(v))) {
       try {
-        rows.push(this.record(entry, id).r);
+        rows.push(ownedRun(base,entry,id).r);
       } catch (_unreadable) {
         // Keep intact runs listed; run-status reports the damaged record by ID.
       }
@@ -378,32 +385,30 @@ export class Runs {
           this.intentFault("INTENT_REPLACED","此确认单已被另一工况的预检替换",id);
       throw new Fault("INVALID_INTENT",409,"未找到匹配的确认单，请重新预检");
     }
+    this.projects.assertScope(entry,p.scope);
     if (Date.now() >= p.review.expires_at) throw this.intentFault("INTENT_EXPIRED","此确认单已超过 10 分钟有效期",id);
     if (this.projects.catalog(entry).generation !== p.review.generation)
       throw new Fault("PROJECT_CHANGED", 409);
     if (this.projects.catalog(entry).active !== p.review.model_id)
       throw new Fault("PROJECT_CHANGED", 409);
-    const model = p.review.scenario ? p.model : this.projects.read(entry, p.review.model_id);
+    const active = this.projects.read(entry, p.review.model_id);
+    if (computeRevision(active) !== p.activeRevision || computeDigest(active) !== p.activeHash)
+      throw this.intentFault("REVISION_CONFLICT","计算输入已改为修订 " + computeRevision(active),id);
+    const model = p.review.scenario ? p.model : active;
     if (computeRevision(model) !== p.review.compute_revision || computeDigest(model) !== p.review.compute_sha256)
-      throw this.intentFault("REVISION_CONFLICT","计算输入已改为修订 " + computeRevision(model),id);
-    const seed = p.job.metadata.continuation;
-    if (seed && !p.review.scenario) {
-      const source = this.result(entry, seed.run_id);
-      if (JSON.stringify(continuationPoint(source, model.project_id, seed.index).seed) !== JSON.stringify(seed))
-        throw new Fault("PARENT_CHANGED", 409, "父运行保存点或冻结摘要已改变，请重新预检");
-    }
+      throw this.intentFault("REVISION_CONFLICT","工况已改变",id);
     return { p, model };
   }
   intentFault(code,reason,id) {
     return new Fault(code,409,reason + "，请重新预检",{action:"reprepare",run_id:id});
   }
-  reprepare(entry,id,hash) {
+  reprepare(entry,id,hash,signal) {
     const current = this.intents.get(entry.sessionId), old = this.replaced.get(id);
     const args = current?.review.run_id === id && current.review.job_sha256 === hash ? current.args :
       old?.owner === entry.sessionId && old.hash === hash ? old.args : null;
     const model = this.projects.read(entry);
     if (!args || args.model_id !== model.project_id) throw new Fault("INVALID_INTENT",409,"请在当前项目重新预检");
-    return this.prepare(entry,{...args,expected_revision:model.revision});
+    return this.prepare(entry,{...args,expected_revision:model.revision},signal);
   }
   saveScenario(entry,{run_id,job_sha256,name}) {
     const pending = this.intents.get(entry.sessionId);
@@ -424,11 +429,19 @@ export class Runs {
       if (e.code !== "RUN_NOT_FOUND") throw e;
     }
   }
-  start(entry, id, hash, toolCall) {
+  async start(entry, id, hash, toolCall, signal) {
+    signal?.throwIfAborted();
     const repeat = this.existing(entry, id, hash);
     if (repeat) return this.status(entry, id);
     if (this.shutdown.signal.aborted) throw new Fault("HOST_STOPPING", 503);
-    const { p, model } = this.intent(entry, id, hash);
+    const ticket = this.intent(entry, id, hash);
+    const seed = ticket.p.job.metadata.continuation;
+    if (seed && !ticket.p.review.scenario) {
+      await this.query(entry,"parent",seed,signal);
+      if (this.existing(entry,id,hash)) return this.status(entry,id);
+      signal?.throwIfAborted();
+    }
+    const {p,model} = seed ? this.intent(entry,id,hash) : ticket;
     if (this.active)
       throw new Fault("BUSY", 409, "已有计算占用运行槽，请稍后重试");
     // Display-only edits can change the serialized snapshot after preflight.
@@ -497,7 +510,7 @@ export class Runs {
     saveRecord(dir, r);
     const abort = new AbortController();
     const stop = (status = "cancelled") => {
-      if (abort.signal.aborted) return;
+      if (abort.signal.aborted || !live.has(r.status)) return;
       r.status = "stopping";
       r.stop_reason = status;
       try {
@@ -511,7 +524,6 @@ export class Runs {
     const timer = setTimeout(() => stop("timed_out"), r.time_limit_sec * 1000);
     const work = async () => {
       let proc,
-        directExited = false,
         terminal = "failed",
         error;
       try {
@@ -532,42 +544,45 @@ export class Runs {
           abort.signal,
           runtime,
         );
-        const outcome = await proc.done;
-        directExited = true;
+        const outcome = await workerExit(proc,abort.signal);
         if (!abort.signal.aborted) {
           const out = proc.collected.stdout.readFrom(0);
-          if (out.lossy) throw Error("worker stdout 超限");
-          let parsed, output;
-          try {
-            parsed = JSON.parse(out.text);
-            output = verifyResult(dir, r, parsed);
-          } catch (e) {
-            throw new Fault("ARTIFACT_INVALID", 422, e.message);
-          }
+          if (outcome.signal || outcome.exitCode !== 0 && (!out.text.trim() || outcome.exitCode !== 1))
+            throw new Fault("WORKER_PROCESS_EXIT",422,"计算进程异常退出",{exit_code:outcome.exitCode});
+          if (out.lossy) throw new Fault("WORKER_REPORT_INVALID",422,"计算回执超限");
+          const verified = await this.reader.verify({op:"verify",dir,record:r,text:out.text},abort.signal);
+          const {parsed} = verified;
+          let {output} = verified;
+          const verify = async () => (await this.reader.verify({op:"verify",dir,record:r,parsed},abort.signal)).output;
+          if (output && outcome.exitCode !== 0) throw new Fault("WORKER_PROCESS_EXIT",422,"进程退出码与回执不符");
           if (output && r.engine === "numpy" && r.transport_audit === 1) {
             const replay = launchWorker(this.ctx, this.projects, ["--numpy", "--audit-job", path.join(dir, "job.json"),
               "--artifact-dir", path.join(dir, "artifacts")], abort.signal);
-            const finished = await replay.done;
+            const finished = await workerExit(replay,abort.signal);
             const text = replay.collected.stdout.readFrom(0);
-            if (finished.exitCode !== 0 || text.lossy) throw new Fault("ARTIFACT_INVALID", 422, "独立水量和传质重放未完成");
-            parsed.data.transport_audit = JSON.parse(text.text);
-            output = verifyResult(dir, r, parsed);
+            if (finished.exitCode !== 0) throw new Fault("AUDIT_FAILED",422,"独立水量和传质重放未完成");
+            parsed.data.transport_audit = reportJSON(text);
+            if (parsed.data.transport_audit?.passed !== true) throw new Fault("AUDIT_FAILED",422,"独立水量和传质重放未通过");
+            output = await verify();
           }
           if (output && r.weather_evaluation?.standard_history) {
             try {
               const ref = launchWorker(this.ctx, this.projects, ["--numpy", "--weather-reference", path.join(dir, "job.json")], abort.signal);
-              const done = await ref.done;
+              const done = await workerExit(ref,abort.signal);
               const content = ref.collected.stdout.readFrom(0);
               if (done.exitCode !== 0 || content.lossy) throw Error("逐组分参考积分未完成");
-              const response = JSON.parse(content.text);
+              const response = reportJSON(content);
               if (response.input_sha256 !== r.reference_input_sha256) throw Error("逐组分参考输入摘要错误");
               parsed.data.weather_reference = response;
-              output = verifyResult(dir, r, parsed);
+              output = await verify();
             } catch (err) {
-              parsed.data.weather_reference_error = err.message;
+              abort.signal.throwIfAborted();
+              parsed.data.weather_reference_error = "REFERENCE_FAILED · " + err.message;
               delete parsed.data.weather_reference;
+              output = await verify();
             }
           }
+          abort.signal.throwIfAborted();
           if (parsed.status === "failed" && parsed.summary.grid_accuracy?.attempts)
             r.grid_accuracy = parsed.summary.grid_accuracy;
           writeJson(path.join(dir, "result.json"), parsed);
@@ -587,12 +602,6 @@ export class Runs {
       } finally {
         try {
           if (proc) {
-            // NumPy, including its audit and reference modes, runs in one Python
-            // process. Its exit closes the artifacts and releases the compute lock.
-            if (!directExited) {
-              try { await proc.waitForExit(); }
-              catch (e) { terminal = "failed"; error ??= asError(e); }
-            }
             const log = proc.collected.stderr.readFrom(0);
             fs.writeFileSync(
               path.join(dir, "stderr.log"),
@@ -631,13 +640,17 @@ export class Runs {
   }
   async close() {
     this.shutdown.abort();
-    const checks = [...this.issuing.values()].map(ticket=>ticket.promise);
+    const checks = [...this.pending];
     this.intents.clear(); this.replaced.clear(); this.issuing.clear();
     const a = this.active;
-    if (a) {
-      a.stop();
-      await a.done;
+    try {
+      if (a) {
+        a.stop();
+        await a.done;
+      }
+    } finally {
+      await Promise.allSettled(checks);
+      await this.reader.close();
     }
-    await Promise.allSettled(checks);
   }
 }

@@ -1,8 +1,10 @@
+import { requireOpenLoop } from "../shared/document.js";
 import { compileJob } from "./compile-job.js";
 import { alkalinityUnit, bsm1Kinetics, bsm1Metadata, plant, validateBsm1 } from "./bsm1.js";
 
 // Only installed legacy template projects own an implicit kinetic definition.
 export function buildProjectJob(model, options) {
+  requireOpenLoop(model);
   if (model.model_family !== "bsm1_open_steady") return compileJob(model, options);
   validateBsm1(model.editor);
   const built = compileJob(model, options, {

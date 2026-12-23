@@ -3,7 +3,7 @@
 export function settle(projects, entry, p, { pendingMessage, appliedMessage } = {}) {
   const mode = projects.applyMode(entry);
   const localEdit = !p.project_action || (p.project_action === "rename" && p.target_id === p.project_id);
-  if (mode === "confirm" || (mode === "full_auto" && !localEdit))
+  if (["archive", "restore"].includes(p.project_action) || mode === "confirm" || (mode === "full_auto" && !localEdit))
     return { ...p, next_action: "wait_for_user", confirmation_button: "确认并继续", ...(pendingMessage && { message: pendingMessage }) };
   const applied = projects.autoApply(entry, p);
   const saved = appliedMessage ?? ("直接保存" + (applied.applied_revision ? "，当前修订 " + applied.applied_revision : "") +

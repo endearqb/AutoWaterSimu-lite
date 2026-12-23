@@ -42,11 +42,47 @@ export function launchWorker(ctx, projects, args, signal, runtime = projects.run
     },
   });
 }
+export function reportJSON(report) {
+  if (!report.lossy) {
+    try { return JSON.parse(report.text); }
+    catch { /* Diagnosed below. */ }
+  }
+  throw new Fault("WORKER_REPORT_INVALID",422,"计算回执损坏或被截断");
+}
+
+export async function workerExit(proc, signal, platform = process.platform) {
+  // DSH seals stdout when the direct process finishes. A late Windows Job teardown
+  // failure must not invalidate a complete reply from this single-process worker.
+  const result = await proc.done.catch(() => null);
+  if ((!result || signal?.aborted || platform === "win32") && proc.waitForExit) {
+    try {
+      if (await proc.waitForExit(AbortSignal.timeout(5000)) === false)
+        throw new Fault("WORKER_EXIT_TIMEOUT",504,"等待计算进程退出超时");
+    } catch (e) {
+      if (!result || platform !== "win32" || e instanceof Fault)
+        throw e instanceof Fault ? e : new Fault("WORKER_PROCESS_EXIT",503,"无法确认计算进程已退出");
+    }
+  }
+  if (!result) throw new Fault("WORKER_PROCESS_EXIT",503,"计算进程未能正常结束");
+  return result;
+}
+
 async function readCheckReport(proc, signal) {
   // The check runs entirely in the direct Python process. DSH seals collected
   // output on done; its Windows Job runner can fail later during teardown.
-  const { exitCode } = await proc.done;
-  signal?.throwIfAborted();
+  let exitCode;
+  try {
+    ({exitCode} = await workerExit(proc, signal));
+    signal?.throwIfAborted();
+  } catch (e) {
+    if (signal?.reason instanceof Fault) throw signal.reason;
+    if (signal?.aborted) {
+      const timeout = signal.reason?.name === "TimeoutError";
+      throw new Fault(timeout ? "PREFLIGHT_TIMEOUT" : "CANCELLED",timeout ? 504 : 409,
+        timeout ? "计算自检超时" : "计算自检已取消");
+    }
+    throw e;
+  }
   if (exitCode !== 0) {
     const stderr = proc.collected.stderr?.readFrom(0).text ?? "";
     // Keep only a Python exception type and a numeric Windows error. A traceback

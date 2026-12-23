@@ -211,7 +211,7 @@ export default function DataSheet({
       </div>
       <div id="aw-data-panel" role="tabpanel" aria-labelledby={"aw-data-tab-" + tab} className={css.body}>
         <div ref={scroll} className={css.scroll}>
-          {tab === "nodes" && authoring && missing.length > 0 && <MissingInitials key={revision}
+          {tab === "nodes" && authoring && missing.length > 0 && <MissingInitials key={JSON.stringify(componentFields(g))}
             rows={missing} fields={fields} nodeName={id=>String(g.nodes.find(n=>n.id===id)?.data.label||id)}
             preview={authoring.preview} disabled={authoring.disabled} open={initialFocus==="missing"}/>}
           {tab === "nodes" && (
@@ -303,7 +303,7 @@ export default function DataSheet({
               </tbody>
             </table>
           )}
-          {tab === "hydraulics" && authoring && <HydraulicInputs kinds={g.metadata?.quantity_kinds} key={revision} nodes={g.nodes} edges={g.edges} fields={componentFields(g)} {...authoring} />}
+          {tab === "hydraulics" && authoring && <HydraulicInputs kinds={g.metadata?.quantity_kinds} key={JSON.stringify([componentFields(g),g.nodes.filter(n => n.type === "input").map(n => n.id)])} nodes={g.nodes} edges={g.edges} fields={componentFields(g)} {...authoring} />}
           {tab === "transfers" && authoring && <TransferAuthoring nodes={g.nodes} edges={g.edges} groups={g.metadata?.transfer_groups ?? {}} displays={g.metadata?.transfer_display} components={keys} {...authoring} />}
           {tab === "composites" && <CompositeEditor graph={g} revision={revision} mutate={mutate} disabled={authoring?.disabled} />}
           {tab === "vocabulary" && <VocabularyEditor key={JSON.stringify(g.ui_state?.vocabulary ?? null)} graph={g} revision={revision} mutate={mutate} disabled={authoring?.disabled} />}

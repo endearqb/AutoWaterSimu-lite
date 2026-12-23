@@ -13,6 +13,7 @@ import LiquidGlassDefs from "./LiquidGlassDefs";
 import { canvasEdges, canvasNodes, isTransfer, type Graph, type GraphEdge, type GraphNode } from "./canvasGraph";
 import { useFlowLayout } from "./useFlowLayout";
 import { readViewport, saveViewport } from "./viewportStorage";
+import { ResultDrafts } from "./resultDrafts";
 import ResultCard, { type Focus } from "./ResultCard";
 import { cellValue, changedObjects, letters, query, useQuery, type CatalogRow, type Citation, type Curve, type CurveRow, type Frame, type Group, type GroupRow, type Letter, type Request, type Run, type Source } from "./resultData";
 import { clamp, finite, fmt, hourTicks, hours, logSpan, signed, useWidth } from "./resultFormat";
@@ -382,7 +383,7 @@ function Canvas({
     request,
     "run-result",
     sources && requestedComponent ? query({ mode: "frame", run_id: a, compare_run_id: b, component:requestedComponent, ...at, ...hashes }) : null,
-    { allPages: true, keep: true, serialScope: JSON.stringify([a, ids, hashes]) },
+    { allPages: true, keep: true, serialScope: JSON.stringify([a, ids, hashes, requestedComponent]) },
   );
   const f = frame.value?.frame;
   const component = f?.component ?? requestedComponent;
@@ -424,7 +425,7 @@ function Canvas({
       : selectedEdge && isTransfer(selectedEdge) && sources && component
         ? { metric: "transfer", object_id: selectedEdge.id }
         : null;
-  const track = useQuery<Curve>(request, "run-result", trackBase ? query({ mode: "curve", run_id: a, compare_run_id: b, component, ...trackBase, ...hashes }) : null, { allPages: true, keep: true });
+  const track = useQuery<Curve>(request, "run-result", trackBase ? query({ mode: "curve", run_id: a, compare_run_id: b, component, ...trackBase, ...hashes }) : null, { allPages: true });
   // Playback steps through saved points once the previous frame has arrived.
   useEffect(() => {
     if (!playing || !f || frame.loading) return;
@@ -607,6 +608,7 @@ export default function ResultView({
   nav: React.ReactNode;
   emptyAction: { label: string; open: () => void };
 }) {
+  const drafts = useRef(new Map<string, unknown>());
   const history = useQuery<{ runs: Run[] }>(request, "run-list", {});
   const runs = history.value?.runs.filter((r) => r.status === "succeeded") ?? [];
   const cited = citation?.compare_run_ids ?? (citation?.compare_run_id ? [citation.compare_run_id] : []);
@@ -668,7 +670,9 @@ export default function ResultView({
           </div>
         </>
       ) : (
-        <Canvas key={a + "|" + groups.map((g) => g.letter + g.run_id).join()} model={model} request={request} runs={runs} a={a} groups={groups} citation={citation} setBusy={setBusy} />
+        <ResultDrafts.Provider value={drafts.current}>
+          <Canvas key={a + "|" + groups.map((g) => g.letter + g.run_id).join()} model={model} request={request} runs={runs} a={a} groups={groups} citation={citation} setBusy={setBusy} />
+        </ResultDrafts.Provider>
       )}
       {busy && <span className={css.srOnly} role="status">{busy}</span>}
     </section>
