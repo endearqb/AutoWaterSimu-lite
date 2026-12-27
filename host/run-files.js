@@ -77,7 +77,7 @@ function artifactBytes(dir, artifact) {
 export function verifyResult(dir, record, result, includeSeries = false) {
   return verifyFrozenResult(dir, record, result, includeSeries, frozenInputs(dir, record));
 }
-function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input}) {
+export function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input}, readSeries) {
   const job = JSON.parse(input);
   validateContract("compute_result", result);
   insist(
@@ -129,8 +129,7 @@ function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input
       a.object_key === "jobs/" + job.job_id + "/time_series.json",
     "产物身份、类型或路径无效",
   );
-  const raw = artifactBytes(dir, a);
-  const series = JSON.parse(raw);
+  const series = readSeries ? readSeries(a) : JSON.parse(artifactBytes(dir, a));
   validateContract("material_balance_time_series", series);
   const t = series.timestamps,
     p = job.payload,

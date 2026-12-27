@@ -9,15 +9,21 @@ import manifest from "../package.json" with { type: "json" };
 import { hostEnvironment } from "../scripts/dsh.mjs";
 import { BUILD } from "../shared/version.js";
 
-test("Lite accepts DSH 0.3 from RC2 and tests against matching host packages", () => {
+test("Lite supports DSH 0.3 from RC2 and DSH 0.4 from RC1 with matching host packages", () => {
   assert.equal(BUILD, manifest.version);
   const range = manifest.engines.dsh;
   const accepts = version => semver.satisfies(version, range, { includePrerelease: true });
-  for (const version of ["0.3.0-rc.2", "0.3.0-rc.3", "0.3.0", "0.3.1"]) assert(accepts(version), version);
-  for (const version of ["0.3.0-rc.1", "0.4.0-alpha.1", "0.4.0"]) assert(!accepts(version), version);
+  for (const version of ["0.3.0-rc.2","0.3.0-rc.3","0.3.0-rc.5","0.3.0","0.3.1",
+    "0.4.0-rc.1","0.4.0-rc.2","0.4.0","0.4.1","0.4.99"]) {
+    assert(accepts(version),version);
+    assert(semver.satisfies(version,range),version);
+  }
+  for (const version of ["0.3.0-rc.1","0.4.0-alpha.1","0.4.0-alpha.3","0.5.0-alpha.1","0.5.0","1.0.0"])
+    assert(!accepts(version),version);
 
   const pin = manifest.devDependencies["@deepseek-ai/dsh-tools"];
   assert(accepts(pin));
+  assert.equal(semver.minor(pin),4);
   assert(manifest.scripts["setup:dsh"].split(/\s+/).includes(`@deepseek-ai/dsh@${pin}`));
   for (const [name, version] of Object.entries(manifest.devDependencies)) {
     if (name.startsWith("@deepseek-ai/dsh-")) assert.equal(version, pin, name);

@@ -1,7 +1,15 @@
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { NativeToolRegistry } from "@deepseek-ai/dsh-tools/pipeline";
 import { Fault } from "../shared/fault.js";
+
+export const bundledSkills = {
+  providerName: "autowatersimu-lite",
+  includeDefaultRoots: false,
+  bundledSkillDir: fileURLToPath(new URL("../skills/", import.meta.url)),
+  watch: false,
+};
 
 const domain = ["aw_project", "aw_read_model", "aw_read_result", "aw_run", "aw_update_model"];
 const skills = ["aw-clarifier-setup", "aw-softening-basis", "aw-udm-daily-rates"];
@@ -12,7 +20,7 @@ const skill = defineTool({
   output: {schema:{type:"object", additionalProperties:true}, render:(_args, value) => [{type:"text", text:value.content}]},
   execute({name}) {
     if (!skills.includes(name)) throw new Fault("UNKNOWN_SKILL", 422, "请选择随插件提供的建模技能");
-    return {name, provider:"autowatersimu-lite", content:fs.readFileSync(new URL("../skills/" + name + "/SKILL.md", import.meta.url), "utf8")};
+    return {name, provider:bundledSkills.providerName, content:fs.readFileSync(new URL("../skills/" + name + "/SKILL.md", import.meta.url), "utf8")};
   },
 });
 

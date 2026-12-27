@@ -7,7 +7,7 @@ import manifest from "../package.json" with { type: "json" };
 
 export const repo = path.resolve(import.meta.dirname, "..");
 export const runtime = path.join(repo, ".runtime");
-const cli = path.join(runtime, "dsh03-tools/node_modules/@deepseek-ai/dsh/lib/bin.js");
+const cli = path.join(runtime, "dsh04-tools/node_modules/@deepseek-ai/dsh/lib/bin.js");
 
 export function hostEnvironment(dir, parent = process.env) {
   // An outer DSH session or another development shell may already specify a project or worker.

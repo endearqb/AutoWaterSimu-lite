@@ -73,6 +73,21 @@ function checkShape(candidate) {
     throw invalid(e.message);
   }
 }
+// Only saved draft content travels with a project. Reviews, host epochs, and
+// dependency snapshots never confer approval in another workspace.
+export function portableDraft(model, file, draft, owner) {
+  const id = udmReactor(model, draft.node_id).id;
+  if (file !== "udm-draft.json" && file !== "udm-draft-" + hash(id).slice(7) + ".json")
+    throw invalid("草稿文件名与节点不符");
+  if (!Number.isSafeInteger(draft.revision) || draft.revision < 1 ||
+      !Number.isSafeInteger(draft.base_revision) || draft.base_revision < 1 || draft.base_revision > model.revision ||
+      !["agent", "human"].includes(draft.author)) throw invalid("草稿修订或作者无效");
+  checkShape(draft.candidate);
+  if (draft.agent_candidate != null) checkShape(draft.agent_candidate);
+  return {owner, project_id:model.project_id, node_id:id, revision:draft.revision,
+    base_revision:draft.base_revision, author:draft.author, candidate:draft.candidate,
+    agent_candidate:draft.agent_candidate ?? null, ...(draft.discarded === true && {discarded:true}), review:null};
+}
 function definition(candidate) {
   return {
     name: candidate.name,

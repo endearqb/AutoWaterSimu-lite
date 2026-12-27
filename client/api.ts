@@ -58,20 +58,24 @@ export function located(g: { nodes: { id: string; data: Record<string, unknown> 
   return node ? { type: "node" as const, id: node.id, label: name(node.id) } : null;
 }
 export async function call(operation, session, grant, change = {}, signal) {
+  const upload = operation === "backup-preview" || operation === "backup-confirm";
+  const {file, ...backup} = change as {file?:File};
+  const body = JSON.stringify({session_id:session,project_id:grant.project,...(upload ? backup : change)});
   const res = await fetch(API + "/" + operation, {
-    method: "POST",
-    credentials: "same-origin",
-    signal,
+    method:"POST",credentials:"same-origin",signal,
     headers: {
-      "Content-Type": "application/json",
-      "X-AW-Capability": grant.cap,
+      "Content-Type":upload ? "application/octet-stream" : "application/json",
+      "X-AW-Capability":grant.cap,
+      ...(upload && {"X-AW-Backup":encodeURIComponent(body)}),
     },
-    body: JSON.stringify({
-      session_id: session,
-      project_id: grant.project,
-      ...change,
-    }),
+    body:upload ? (file ?? new Blob()) : body,
   });
+  if (operation === "backup-download" && res.ok) {
+    if (res.headers.get("content-type") !== "application/zip") throw Error("未收到 ZIP 备份");
+    const blob = await res.blob();
+    if (!blob.size) throw Error("备份为空");
+    return blob;
+  }
   const data = await readReply(res);
   if (!res.ok) throw hostError(data);
   if (data.build !== BUILD) throw Error("HOST_BUILD_MISMATCH");

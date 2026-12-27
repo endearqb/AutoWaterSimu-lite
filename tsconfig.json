@@ -14,5 +14,5 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["react", "react-dom"]
   },
-  "include": ["client/**/*.ts", "client/**/*.tsx"]
+  "include": ["client/**/*.ts", "client/**/*.tsx", "tests/dsh-types.ts"]
 }

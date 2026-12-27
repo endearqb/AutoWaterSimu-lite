@@ -196,7 +196,12 @@ export default function Workbench({
   const nodeName = (id: string) => String(g.nodes.find((n) => n.id === id)?.data.label || id);
   const dragRev = useRef<number | null>(null),
     canvas = useRef<HTMLDivElement>(null),
-    file = useRef<HTMLInputElement>(null);
+    file = useRef<HTMLInputElement>(null),
+    backupInput = useRef<HTMLInputElement>(null),
+    backupFile = useRef<File | null>(null);
+  useEffect(() => {
+    if (review?.project_action !== "restore_file" || review.status !== "pending") backupFile.current = null;
+  }, [review?.proposal_id, review?.status]);
   useEffect(() => {
     if (requestedNode && requestedNode.project === model.project_id) {
       setDataOpen(false);
@@ -618,6 +623,17 @@ export default function Workbench({
         onChange={onFile}
         aria-label="模型文件"
       />
+      <input ref={backupInput} type="file" hidden accept=".zip,.json" aria-label="完整备份文件"
+        onChange={async event => {
+          const selected = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (!selected) return;
+          if (!selected.size || selected.size > 256 * 1024 * 1024) return report("备份为空或超过 256 MiB");
+          if (await act("backup-preview", {...base, filename:selected.name, file:selected})) {
+            backupFile.current = selected;
+            setDiagnostic(null);
+          }
+        }}/>
       <section className="aw-model-sheet" aria-label="工艺模型工作区">
       <div className="aw-canvas-size">
       <div className={clsx("aw-canvas", plantCanvas && bsmCss.diagramCanvas)} ref={canvas} tabIndex={0} aria-label="工艺画布">
@@ -666,6 +682,10 @@ export default function Workbench({
                       run: () => act("edit-preview", { ...base, topology: [{kind:"arrange_layout", id:"graph"}] }) },
                     { id: "import", label: "导入副本", run: () => file.current?.click() },
                     { id: "export", label: "导出项目", run: exportModel },
+                    { id: "backup", label: "完整备份（ZIP）", disabled:pending,
+                      run: () => act("backup-download", base) },
+                    { id: "restore-file", label: "从备份恢复副本", disabled:pending,
+                      run: () => backupInput.current?.click() },
                     { type: "separator" as const, id: "project" },
                     { id: "rename", label: "重命名当前项目", run: () => setRenaming(true) },
                     { id: "duplicate", label: "复制当前项目", run: () => act("project-apply", { ...base, action: "duplicate" }) },
@@ -693,16 +713,27 @@ export default function Workbench({
                 graph={review.preview}
                 action={review.project_action}
                 targetName={review.target_name}
-                fromChat={review.source === "chat"}
+                fromChat={review.source === "chat" && review.project_action !== "restore_file"}
                 source={review.project_name}
                 revision={review.base_revision}
                 status={review.status}
                 expiresAt={review.expires_at}
                 busy={pending}
                 decide={(decision) => {
+                  if (review.project_action === "restore_file" && decision === "approve") {
+                    if (review.source !== "chat" && !backupFile.current) {
+                      report("请重新选择备份文件，核对预览后再确认");
+                      backupInput.current?.click();
+                      return;
+                    }
+                    void act("backup-confirm", {proposal_id:review.proposal_id, digest:review.digest,
+                      file:review.source === "chat" ? undefined : backupFile.current});
+                    return;
+                  }
                   void act("decide", { proposal_id: review.proposal_id, digest: review.digest, decision });
                 }}
                 retry={() => {
+                  if (review.project_action === "restore_file") { backupInput.current?.click(); return; }
                   void act("project-preview", { ...base, retry_proposal_id: review.proposal_id, action: review.project_action,
                     template_id: review.template_id, target_id: review.target_id, name: review.requested_name });
                 }}

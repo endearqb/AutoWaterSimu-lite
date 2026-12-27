@@ -25,6 +25,7 @@ export function approvalReason(p) {
 export async function applyWithApproval(ctx, projects, entry, proposalId, exec, toolName) {
   const p = projects.proposal(entry, proposalId);
   if (p.status !== "pending") return p;
+  if (p.project_action === "restore_file") throw new Fault("OWNER_REQUIRED",403,"完整备份只能由宿主所有者在工作台确认恢复");
   const approval = ctx.get("approval");
   if (!approval) throw new Fault("APPROVAL_UNAVAILABLE", 403);
   const response = await approval.request({

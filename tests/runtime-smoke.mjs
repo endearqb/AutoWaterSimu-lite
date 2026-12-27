@@ -8,6 +8,7 @@ import { Projects, digest } from "../host/projects.js";
 import { acquireWriter } from "../host/lock.js";
 import { Setup } from "../host/setup.js";
 import { Runs } from "../host/runs.js";
+import { checkRestore } from "./backup-smoke.mjs";
 import { packageContext } from "./package-context.mjs";
 
 const baseline = JSON.parse(fs.readFileSync(new URL("./p0-baseline.json", import.meta.url)));
@@ -99,6 +100,11 @@ try {
       assert.equal(initial,nodes.n_tank.COD.at(-1));
       // LSODA's dense output at t=0 can differ from its exact initial input by one ULP.
       assert(Math.abs(child.series.node_data.n_tank.COD[0]-initial) <= 1e-12*Math.max(1,Math.abs(initial)));
+      const scenario = runs.saveScenario(entry,{...continuation,name:"续算工况"});
+      const replay = await runs.prepare(entry,{...params,scenario_id:scenario.scenario_id});
+      await runs.start(entry,replay.run_id,replay.job_sha256);
+      await waitForJob();
+      assert.equal((await runs.status(entry,replay.run_id)).status,"succeeded");
       // An impossible negative feed exhausts retries. No failed state can seed a new run.
       model.editor.edges[0].data.concentration_transform.COD.b = -11;
       model.editor.metadata.calculationParameters.solver_method = "bdf_sparse";
@@ -137,6 +143,7 @@ try {
       assert.equal(nodes.C3L1.tracer[0], 0);
       assert(nodes.C3L1.tracer.at(-1) > 0 && nodes.C3L1.tracer.at(-1) <= 20.001);
     }
+    await checkRestore({projects,runs,entry,review,saved,template_id,reading:Object.keys(expected.readings)[0]});
     console.log(JSON.stringify({template_id,engine:review.worker_version,hours,points,artifact:saved.artifact.checksum}));
   }
 } finally {

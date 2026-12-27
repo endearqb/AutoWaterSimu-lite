@@ -26,7 +26,9 @@ async function until(f, ms = 16000) {
   throw Error("Timeout for " + f.toString().slice(0, 180));
 }
 let host,
+  chrome,
   browser,
+  context,
   stage = "profile";
 try {
   const dsh = liteHost(dir, "lite-test");
@@ -63,8 +65,13 @@ try {
     if (host.exitCode != null) throw Error("Host exited " + host.exitCode);
     return address;
   }, 55000);
-  browser = await chromium.launch({ headless: true, channel: "chrome" });
-  const context = await browser.newContext({
+  chrome = await chromium.launchServer({ headless: true, channel: "chrome", host: "127.0.0.1" });
+  // On macOS the Chrome updater can inherit stderr. Playwright waits for pipe
+  // closure even after Chrome exits. Release only our reader after that exit.
+  const child = chrome.process();
+  child.once("exit", () => child.stderr?.destroy());
+  browser = await chromium.connect(chrome.wsEndpoint());
+  context = await browser.newContext({
     locale: "zh-CN",
     colorScheme: "light",
     viewport: { width: 1490, height: 920 },
@@ -109,6 +116,12 @@ try {
   await button("继续").click();
   const right = button("打开右侧边栏");
   await until(async () => (await right.isVisible()) || (await button("添加工作区").isVisible()));
+  // DSH can show "Add workspace" before its default workspace finishes loading.
+  // Creating another workspace during that transition closes the active tab.
+  if (!(await right.isVisible())) {
+    try { await right.waitFor({ timeout: 3000 }); }
+    catch (e) { if (e.name !== "TimeoutError") throw e; }
+  }
   if (!(await right.isVisible())) {
     await button("添加工作区").click();
     const folder = p.getByRole("dialog", { name: "选择工作区目录" });
@@ -275,7 +288,11 @@ try {
     await setup.press("Enter");
     await section.getByLabel("离线计算包", {exact:true}).setInputFiles(computeZip);
     await button("确认导入计算包").click();
-    await section.getByText("NumPy/SciPy 自检已通过").waitFor({timeout:120000});
+    // The host can remount the sidebar during a long offline installation.
+    // Check the persistent status first and reopen the details if needed.
+    await section.getByRole("button", { name: "计算环境 · 已就绪", exact: true }).waitFor({timeout:120000});
+    if (await setup.getAttribute("aria-expanded") === "false") await setup.press("Enter");
+    await section.getByText("NumPy/SciPy 自检已通过").waitFor();
     await setup.press("Enter");
     const column = columns[0];
     await select.selectOption({ label: column.name });
@@ -317,7 +334,51 @@ try {
       return layers.length === 10 && layers.every((r, i) => !i || r.top >= layers[i-1].bottom);
     }));
     await section.screenshot({path: path.join(dir, "compare.png"), animations: "disabled"});
-    console.log("Verified offline runtime, two DSH runs and ten non-overlapping comparison rows.");
+    assert.equal(await p.getByText("后台任务状态更新", {exact:true}).count(), 0, "A workbench run woke the chat");
+    assert.equal(await p.getByText("MISSING_CREDENTIAL", {exact:true}).count(), 0, "Offline run requested an API key");
+    console.log("Verified offline runtime, two DSH runs without chat wakeups and ten non-overlapping comparison rows.");
+    stage = "backup download";
+    await button("模型").click();
+    const source = await select.inputValue();
+    const projectItem = async name => {
+      await section.getByRole("button",{name:"新建",exact:true}).press("Enter");
+      await p.getByRole("menuitem",{name,exact:true}).press("Enter");
+    };
+    const downloaded = p.waitForEvent("download");
+    await projectItem("完整备份（ZIP）");
+    const archive = path.join(dir,"项目完整备份.zip");
+    await (await downloaded).saveAs(archive);
+    assert.equal(fs.readFileSync(archive).readUInt32LE(0),0x04034b50);
+    const preview = section.getByRole("region",{name:"项目操作预览"});
+    const restore = button("确认恢复副本");
+    for (const accept of [false,true]) {
+      stage = accept ? "backup confirmation" : "backup preview and rejection";
+      const picker = p.waitForEvent("filechooser");
+      await projectItem("从备份恢复副本");
+      await (await picker).setFiles(archive);
+      await restore.waitFor();
+      assert.equal(await select.inputValue(),source);
+      const summary = await preview.innerText();
+      assert(summary.includes(source) && summary.includes("2 份已核验结果") && summary.includes("2 条运行记录"),summary);
+      const diagram = preview.getByRole("img",{name:column.name+"水流方向",exact:true});
+      assert(await diagram.evaluate(el=>el.getBoundingClientRect().width <= el.parentElement.clientWidth+1));
+      if (!accept) {
+        await section.screenshot({path:path.join(dir,"backup-preview.png"),animations:"disabled"});
+        await button("拒绝").press("Enter");
+        await restore.waitFor({state:"hidden"});
+        assert.equal(await select.inputValue(),source);
+      }
+    }
+    await restore.press("Enter");
+    await until(async () => (await select.inputValue()) !== source);
+    await until(async () => (await section.locator(".react-flow__node").count()) === column.nodes);
+    const selected = await select.inputValue();
+    assert((await select.locator("option:checked").innerText()).includes(selected.slice(-6)));
+    await button("运行记录").click();
+    const history = section.getByRole("region",{name:"运行记录面板"});
+    await until(async () => (await history.getByRole("listitem").count()) === 2);
+    await history.getByText(/289 个保存点/).waitFor();
+    console.log("Verified full backup download, rejection, restore to a new project and two verified results.");
   }
   assert.deepEqual(errors, []);
   console.log(
@@ -353,7 +414,22 @@ try {
   process.exitCode = 1;
 } finally {
   try {
-    await browser?.close();
+    // Finish file chooser and download cleanup before closing Chrome. A stuck
+    // browser must not keep the isolated DSH host alive indefinitely.
+    const closeBrowser = async () => {
+      try {
+        await context?.close();
+        await browser?.close();
+      } finally {
+        await chrome?.close();
+      }
+    };
+    const timeout = wait(15000,"timeout",{ref:false});
+    if (await Promise.race([closeBrowser(),timeout]) === "timeout") {
+      console.error("Chrome did not finish UI test cleanup within 15 seconds");
+      process.exitCode = 1;
+      await chrome?.kill();
+    }
   } finally {
     if (host && host.exitCode === null && !host.signalCode) {
       const exit = once(host, "exit");

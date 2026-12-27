@@ -8,7 +8,7 @@ import { CloseButton, ProposalActions, StatusPill, ended, roomProps, useRemainin
 
 type NodePreview = { id: string; type: string; label: string; volume?: number | null; position?: { x: number; y: number } };
 type EdgePreview = { id: string; source: string; target: string; kind: string };
-export type ProjectAction = "create" | "select" | "rename" | "duplicate" | "archive" | "restore";
+export type ProjectAction = "create" | "select" | "rename" | "duplicate" | "archive" | "restore" | "restore_file";
 
 const ACTION: Record<ProjectAction, { did: string; confirm: string }> = {
   create: { did: "新建", confirm: "确认新建并切换" },
@@ -17,9 +17,11 @@ const ACTION: Record<ProjectAction, { did: string; confirm: string }> = {
   duplicate: { did: "复制为", confirm: "确认复制并切换" },
   archive: { did: "归档", confirm: "确认归档" },
   restore: { did: "恢复", confirm: "确认恢复" },
+  restore_file: { did: "恢复副本", confirm: "确认恢复副本" },
 };
 
 function actionMeta(action: ProjectAction, target?: string) {
+  if (action === "restore_file") return "从备份恢复为新项目并切换";
   if (action === "create") return "新建副本并切换";
   if (action === "select") return "切换项目";
   if (action === "rename") return "重命名「" + target + "」";
@@ -28,6 +30,8 @@ function actionMeta(action: ProjectAction, target?: string) {
 }
 
 export interface ProjectPreview {
+  backup?: { filename:string; source:string; revision:number; model_family:string; project_id:string;
+    created_at?:string; results:number; runs:number; scenarios:number; drafts:number; sha256:string };
   capacity?: Capacity;
   name: string;
   bsm1_open_steady: boolean;
@@ -273,6 +277,7 @@ export default function ProjectReview({
       className={clsx(glass.sheet, css.card)}
       role="region"
       aria-label="项目操作预览"
+      data-backup={graph.backup ? "true" : undefined}
       data-dsh-control
       {...roomProps(room)}
       onKeyDown={(e) => {
@@ -296,6 +301,22 @@ export default function ProjectReview({
         {!pending && <CloseButton label="关闭预览" onClick={onDismiss} />}
       </header>
       <div className={css.body}>
+        {graph.backup && <>
+          <p className={css.note} style={{overflowWrap:"anywhere"}}>
+            {graph.backup.filename} · {graph.backup.source} · {graph.backup.model_family === "material_balance"
+              ? "物料衡算" : graph.backup.model_family === "bsm1_open_steady" ? "BSM1 开环稳态" : graph.backup.model_family.toUpperCase()} · 修订 {graph.backup.revision}
+            {graph.backup.created_at && <> · {new Date(graph.backup.created_at).toLocaleString()}</>}
+            <br/>源项目 {graph.backup.project_id}
+            <br/><span title={graph.backup.sha256}>SHA-256 {graph.backup.sha256.slice(0,16)}…</span>
+          </p>
+          <p className={css.facts}>
+            <span><b>{graph.backup.drafts}</b> 份草稿</span>
+            <span><b>{graph.backup.scenarios}</b> 个命名工况</span>
+            <span><b>{graph.backup.runs}</b> 条运行记录</span>
+            <span><b>{graph.backup.results}</b> 份已核验结果</span>
+          </p>
+          <p className={css.note}>仅宿主所有者可确认。保留原项目和已有历史，草稿需重新校验。恢复后不会启动计算。</p>
+        </>}
         {graph.capacity && <CapacityReadout value={graph.capacity}/>}
         {showPlant ? <Bsm1Plan graph={graph} /> : graph.nodes.length > 0 && graph.nodes.length <= 16 &&
           (graph.nodes.every(n => n.position) ? <ClarifierPlan graph={graph} /> : <GraphPlan graph={graph} />)}
@@ -343,7 +364,7 @@ export default function ProjectReview({
               confirmLabel={ACTION[action].confirm} />
           ) : (
             <Button variant="primary" size="sm" disabled={busy} onClick={retry}>
-              重新预览
+              {graph.backup ? "重新选择备份" : "重新预览"}
             </Button>
           )}
         </footer>

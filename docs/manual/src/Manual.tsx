@@ -34,7 +34,7 @@ const chapters = [
 const tour: Callout[] = [
   { selector: '[aria-label="展开节点面板"]', label: "节点", detail: "拖入或点击添加入口、混合单元、UDM 反应单元、出口" },
   { selector: '[aria-label="工艺数据"]', label: "数据", detail: "节点、连线、组分、合成量、用词的表格编辑" },
-  { selector: 'select[aria-label="当前项目"]', label: "当前项目", detail: "切换项目；右侧「新建」收纳新建、导入、导出、恢复" },
+  { selector: 'select[aria-label="当前项目"]', label: "当前项目", detail: "切换项目，右侧「新建」可导入、导出、完整备份和恢复副本" },
   { selector: 'select[aria-label="Agent 模式"]', label: "Agent 模式", detail: "每次确认 · 自动应用 · 全自动（含运行）" },
   { selector: 'nav[aria-label="工作区视图"]', label: "模型 / 结果", detail: "切换工艺画布与结果画布" },
   { selector: '[aria-label^="计算环境 ·"]', label: "计算环境", detail: "准备、自检、导入离线计算包、导出脱敏诊断" },
@@ -227,7 +227,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
           </section>
 
           <Section id="install" title="安装与计算环境">
-            <p>Lite {BUILD} 已在 DSH <code>{DSH}</code> 上验证，安装范围 <code>{engines.dsh}</code> 也允许后续 0.3.x 版本。本版提供开环建模和 NumPy/SciPy CPU 计算。桌面版 DSH 自带 Node.js，使用 Web CLI 时需要 Node.js <code>{engines.node}</code>。首次计算时，插件从 GitHub Releases 下载本平台的 CPython 3.11、NumPy 和 SciPy，并校验 SHA-256，之后可离线运行。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载离线计算包。</p>
+            <p>Lite {BUILD} 支持 DSH 0.4.x 和 0.3.x，安装范围为 <code>{engines.dsh}</code>。已在 DSH <code>{DSH}</code>、0.3.0-rc.5 和 0.3.0-rc.2 上验证。升级后可恢复 Lite 0.3.0 的完整备份。本版提供开环建模和 NumPy/SciPy CPU 计算。桌面版 DSH 自带 Node.js，使用 Web CLI 时需要 Node.js <code>{engines.node}</code>。首次计算时，插件从 GitHub Releases 下载本平台的 CPython 3.11、NumPy 和 SciPy，并校验 SHA-256，之后可离线运行。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载离线计算包。</p>
             <table className={css.table}>
               <thead><tr><th>平台</th><th>离线计算包</th></tr></thead>
               <tbody>
@@ -592,14 +592,27 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
                 <ul className={css.list}>
                   <li>「空白 UDM 项目」从头搭建；「示例」先预览再新建，见<a href="#examples">示例项目</a>。</li>
                   <li>转为 UDM 副本：单池三节点物料衡算项目另建一份 UDM 项目，混合槽换成 UDM 反应池</li>
-                  <li>导入副本：<code>aw_project.v1</code>、<code>canvas_graph.v1</code> 与受支持的旧版导出</li>
-                  <li>导出项目：下载 <code>项目名.json</code>，非法文件名字符替换为下划线</li>
+                  <li>「导出项目」下载模型 JSON。「导入副本」支持 <code>aw_project.v1</code>、<code>canvas_graph.v1</code> 与部分旧版导出，上限 4 MiB。</li>
+                  <li>「完整备份（ZIP）」保存当前项目的模型、修订、布局、UDM 绑定、已存草稿、命名工况、冻结输入和已核验的历史结果。请先保存编辑，等待运行结束。</li>
                   <li>重命名、复制、归档、恢复当前项目或其他项目</li>
                 </ul>
               </div>
               <div>
+                <h3>从备份恢复副本</h3>
+                <p>在目标工作台选「新建 → 从备份恢复副本」，选择可信的 ZIP 或备份 JSON。也可以在当前消息中明确给出本机绝对路径，请助手发起预览。</p>
+                <p>核对来源、项目 ID、修订和各类记录数，由宿主所有者点「确认恢复副本」。系统复核文件后创建新项目并切换，原项目保留。同名项目可按 ID 末六位区分。拒绝后当前项目不变。</p>
+                <p>恢复后可直接查看运行记录和历史曲线。请重新核对、保存并校验草稿。继续运行前需要预检，恢复不会启动计算。</p>
+              </div>
+            </div>
+            <div className={css.cols}>
+              <div>
+                <h3>备份范围</h3>
+                <p>每份备份限一个开环项目，文件与解包总量各限 256 MiB，最多 4,096 个条目。排除会话凭据、恢复码、授权、写锁、日志和失败任务的未核验结果。</p>
+                <p>备份包含未加密的模型和运行数据。SHA-256 用于检查内容完整性。仅部分无 Lite 清单的纯开环备份兼容。</p>
+              </div>
+              <div>
                 <h3>恢复项目.json</h3>
-                <p>保存在工作区目录，内含原会话重新连接用的恢复码。切换设备、重装或凭据失效时，用 <code>/绑定项目</code> 或「新建」菜单选择它重新打开；每次恢复后换新，请用最新的一份。</p>
+                <p>保存在工作区目录，内含原会话重新连接用的恢复码。切换设备、重装或凭据失效时，用 <code>/绑定项目</code> 选择它重新连接原工作区。每次恢复后会换新，请用最新的一份。</p>
                 <p className={css.warn}>分享工作区前先移除「恢复项目.json」。</p>
               </div>
             </div>
@@ -628,7 +641,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
 
           <footer className={css.footer}>
             <span>AutoWaterSimu Lite {BUILD} · 兼容 DSH {engines.dsh}</span>
-            <span>页内工作台由插件源码渲染，示例状态由宿主代码生成。主题来自 <code>@deepseek-ai/dsh-client-ui-theme</code> 0.3.0-rc.2（MIT）。<a href={repo}>GitHub 仓库</a></span>
+            <span>页内工作台由插件源码渲染，示例状态由宿主代码生成。主题来自 <code>@deepseek-ai/dsh-client-ui-theme</code> 0.4.0-rc.1（MIT）。<a href={repo}>GitHub 仓库</a></span>
           </footer>
         </main>
       </div>

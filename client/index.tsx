@@ -132,7 +132,7 @@ function Panel({ session, navigation, startExtra }: {
     const seq = ++requestId.current;
     if (op !== "read") applied.current = seq;
     const result = await call(op, session, grant, body, signal);
-    if (!signal?.aborted) accept(result, seq);
+    if (!signal?.aborted && op !== "backup-download") accept(result, seq);
     return result;
   }
   useEffect(() => {
@@ -183,13 +183,25 @@ function Panel({ session, navigation, startExtra }: {
     setPending(true);
     const arranging = op === "edit-preview" && Array.isArray(body.topology) && body.topology.length === 1 && body.topology[0].kind === "arrange_layout";
     if (arranging) setMessage("正在整理流程图…");
+    if (op === "backup-download") setMessage("正在核验历史结果并打包…");
+    if (op === "backup-preview") setMessage("正在核验备份…");
+    if (op === "backup-confirm") setMessage("正在复核文件并恢复副本…");
     try {
       const kind = (body.operation as {kind?:string} | undefined)?.kind;
       const layoutEdit = op === "edit-preview" || (op === "edit" && (kind === "connect" || kind === "reconnect"));
       const result = await request(op, layoutEdit ? { ...body, viewport: canvasViewport(panel.current) } : body, signal);
       if (signal?.aborted) return;
       // A decided proposal reports itself on its card; the canvas shows a switched project.
-      if (arranging || op === "udm-override-preview" || op === "project-preview") setMessage("");
+      if (op === "backup-download") {
+        const url = URL.createObjectURL(result);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "AutoWaterSimu-Lite-" + body.model_id + "-r" + body.expected_revision + ".zip";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        setMessage("已生成完整备份，包含保存的草稿、工况和已核验结果");
+      } else if (op === "backup-confirm") setMessage("已恢复并切换到新副本，未启动计算");
+      else if (arranging || op === "backup-preview" || op === "udm-override-preview" || op === "project-preview") setMessage("");
       else if (op === "enable-full-auto") setMessage(fullAutoNotice);
       else setMessage(op === "decide" ? (result.continuation === "queued" ? "已通知助手继续" : "") : "已保存");
       return true;

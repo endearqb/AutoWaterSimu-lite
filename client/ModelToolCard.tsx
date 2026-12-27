@@ -24,7 +24,7 @@ const titles: Record<string, Record<string, string>> = {
   aw_update_model: { "": "修改模型", preview: "模型修改预览", apply: "应用模型修改", udm_draft: "UDM 草稿",
     udm_validate: "UDM 校验", bind_model_version: "绑定模型版本" },
   aw_project: { "": "项目操作", list: "读取项目列表", create: "新建项目", select: "切换项目", rename: "重命名项目",
-    duplicate: "复制项目", archive: "归档项目", restore: "恢复项目", apply: "应用项目操作" },
+    duplicate: "复制项目", archive: "归档项目", restore: "恢复项目", restore_file: "预览完整备份", apply: "应用项目操作" },
 };
 const argument = { aw_read_model: "view", aw_update_model: "mode", aw_project: "action" } as const;
 

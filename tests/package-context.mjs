@@ -22,7 +22,10 @@ export function packageContext() {
       });
       return { done, collected: { stdout, stderr }, waitForExit: () => done };
     } },
-    jobs: { start({ run }) { job = run({ id: "test-job", append() {} }).done; } },
+    jobs: {
+      start({ run }) { job = run({ id: "test-job", append() {} }).done; return "test-job"; },
+      wait: () => job,
+    },
   };
   return {ctx, waitForJob: () => job};
 }

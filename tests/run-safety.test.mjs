@@ -32,7 +32,11 @@ function prepared(t) {
       });
       return result;
     }},
-    jobs:{start({run}) {jobs.push(run({id:"dsh-job",append(){}}));},kill(){jobs.at(-1).cancel();}},
+    jobs:{
+      start({run}) {jobs.push(run({id:"dsh-job",append(){}})); return "dsh-job";},
+      wait(){return jobs.at(-1).done;},
+      kill(){jobs.at(-1).cancel();},
+    },
   };
   projects.runtime = ()=>({python:process.execPath});
   const runs = new Runs(ctx,projects);
@@ -76,6 +80,28 @@ test("revoke and regrant during preflight invalidates late self-check and leaves
   await assert.rejects(checking,{code:"AUTHORIZATION_CHANGED"});
   assert(checks[0].aborted);
   assert.equal(runs.intents.size,0);
+});
+
+test("only workbench runs collect their DSH completion, including a wait that expires during shutdown",async t=>{
+  const {ctx,entry,prepare,runs,start,jobs,completions} = prepared(t);
+  const waiting = t.mock.method(ctx.jobs,"wait");
+  waiting.mock.mockImplementationOnce(async()=>({status:"stopping"}));
+  const manual = await prepare();
+  const record = await start(manual);
+  await start(manual);
+  assert.equal(record.status,"running");
+  assert.deepEqual(waiting.mock.calls.map(call=>call.arguments),[
+    ["dsh-job",record.time_limit_sec*1000,entry.sessionId],
+    ["dsh-job",record.time_limit_sec*1000,entry.sessionId],
+  ]);
+  await runs.stop(entry,manual.run_id);
+  completions[0](1,"");
+  await jobs[0].done;
+  const chat = await prepare();
+  await runs.start(entry,chat.run_id,chat.job_sha256,{callId:"chat",rootCallId:"chat"});
+  assert.equal(waiting.mock.callCount(),2);
+  completions[1](1,"");
+  await jobs[1].done;
 });
 
 test("start is idempotent and cancel wins over late output",async t=>{

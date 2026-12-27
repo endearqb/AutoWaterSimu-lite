@@ -353,6 +353,9 @@
   min-width: 340px;
   height: auto;
 }
+.card[data-backup] .plan svg {
+  min-width: 0;
+}
 .plan text {
   fill: var(--dsw-alias-label-primary, CanvasText);
   font-size: 11px;

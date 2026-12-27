@@ -332,6 +332,11 @@ export function parseDocumentText(text) {
       );
     return value;
   });
+  checkUniqueKeys(text);
+  return document;
+}
+
+export function checkUniqueKeys(text) {
   // JSON.parse otherwise silently keeps only the last occurrence of a duplicate key. The text has parsed, so a
   // linear scan suffices; it jumps over each string with indexOf, as a regex over a long string literal can exhaust the stack.
   const scopes = [];
@@ -363,7 +368,6 @@ export function parseDocumentText(text) {
       i = quote;
     }
   }
-  return document;
 }
 export function projectExportFilename(name, projectId) {
   const stem = name.trim()

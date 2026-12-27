@@ -94,6 +94,11 @@ export default function ProjectBar({
 }) {
   const [open, setOpen] = useState(false);
   const current = items.find((p) => p.id === active)?.name ?? active;
+  const seen = new Set<string>(), repeated = new Set<string>();
+  for (const p of items) {
+    if (seen.has(p.name)) repeated.add(p.name);
+    seen.add(p.name);
+  }
   return (
     <div className={clsx(glass.capsule, css.bar)}>
       {renaming ? (
@@ -104,7 +109,7 @@ export default function ProjectBar({
         <select aria-label="当前项目" title={current} value={active} disabled={disabled} onChange={(e) => select(e.target.value)}>
           {items.map((p) => (
             <option value={p.id} key={p.id}>
-              {p.name}
+              {repeated.has(p.name) ? p.id.slice(-6) + " · " + p.name : p.name}
             </option>
           ))}
         </select>

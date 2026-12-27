@@ -1,6 +1,6 @@
 {
   "name": "dsh-autowatersimu-lite",
-  "version": "0.2.3",
+  "version": "0.3.1",
   "description": "AutoWaterSimu Lite 水处理建模工作台与 NumPy/SciPy CPU 求解器",
   "type": "module",
   "main": "./host/index.js",
@@ -13,6 +13,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "scripts/project-backup.mjs",
     "host/*.js",
     "host/*.d.ts",
     "host/*.py",
@@ -29,7 +30,7 @@
   ],
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "^0.3.0-rc.2"
+    "dsh": "^0.3.0-rc.2 || ^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {
@@ -52,8 +53,9 @@
     }
   },
   "scripts": {
+    "backup": "node scripts/project-backup.mjs",
     "build": "node build.mjs",
-    "setup:dsh": "npm install --prefix .runtime/dsh03-tools --save-exact @deepseek-ai/dsh@0.3.0-rc.2",
+    "setup:dsh": "npm install --prefix .runtime/dsh04-tools --save-exact @deepseek-ai/dsh@0.4.0-rc.1",
     "dev": "npm run build && node scripts/dsh.mjs",
     "test:ui": "npm run build && node tests/verify-ui.mjs",
     "manual": "node docs/manual/build.mjs",
@@ -63,18 +65,19 @@
     "check": "npm run lint && npm run typecheck && npm run build && npm test"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-skill-filesystem": "^0.3.0-rc.2",
-    "@deepseek-ai/dsh-tools": "^0.3.0-rc.2"
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2 || ^0.4.0-rc.1",
+    "@deepseek-ai/dsh-skill-filesystem": "^0.3.0-rc.2 || ^0.4.0-rc.1",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.2 || ^0.4.0-rc.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.0",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-plugin-market-index": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-scope": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-skill-filesystem": "0.3.0-rc.2",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-jobs": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-llm": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-plugin-market-index": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-scope": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-skill-filesystem": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.56.1",
     "@types/node": "24.19.2",

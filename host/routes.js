@@ -1,3 +1,4 @@
+import { backupOwner } from "./backup.js";
 import { inspectHydraulics } from "../shared/hydraulics.js";
 import { compactReview, reviewDetails, reviewReceipt } from "./run-review.js";
 import { catalogEntry, catalogForcing } from "./input-catalog.js";
@@ -63,6 +64,18 @@ export function registerRoutes(ctx, projects, runs, setup) {
     // The launcher lists bound sessions the signed-in peer may prompt; it reveals names, never capabilities.
     "workspace-list": { peer: true, keys: [] },
     "workspace-bind": { entry: true, keys: ["capability_hash", "project_id", "ticket"] },
+    "backup-download": {
+      keys: ["model_id","expected_revision","expected_generation"],
+      run: (e,d,signal) => projects.backups.export(e,d,signal),
+    },
+    "backup-preview": {
+      upload:true, keys:["model_id","expected_revision","expected_generation","filename"],
+      run:(e,d,signal,req)=>projects.backups.preview(e,d,{upload:req,signal}),
+    },
+    "backup-confirm": {
+      upload:true, keys:["proposal_id","digest"],
+      run:(e,d,signal,req,caller)=>projects.backups.confirm(e,d,caller,req,signal),
+    },
     "setup-status": { keys: [], run: () => setup.status() },
     "setup-start": { keys: [], run: () => setup.start() },
     "clarifier-create": {
@@ -255,20 +268,23 @@ export function registerRoutes(ctx, projects, runs, setup) {
           try {
             const caller = requirePeer(ctx.connection, req, peer);
             if (operation === "setup-start") requireOwner(caller);
+            if (operation.startsWith("backup-")) backupOwner(caller);
             if (req.method !== "POST")
               throw new Fault("METHOD_NOT_ALLOWED", 405);
-            if (
-              req.headers["content-type"]?.split(";")[0] !== "application/json"
-            )
-              throw new Fault("EXPECTED_JSON", 415);
-            const d = await readBody(
-              req,
-              (operation === "import" || operation === "edit-preview")
-                ? 4 * 1024 * 1024
-                : operation === "udm-save"
-                  ? 65536
-                  : 16384,
-            );
+            const type = req.headers["content-type"]?.split(";")[0];
+            let d;
+            if (route.upload) {
+              const header = req.headers["x-aw-backup"];
+              if (type !== "application/octet-stream" || typeof header !== "string" || header.length > 8192)
+                throw new Fault("INVALID_BACKUP",400,"请使用完整备份文件");
+              try { d = parseDocumentText(decodeURIComponent(header)); }
+              catch { throw new Fault("INVALID_BACKUP",400); }
+              if (!d || typeof d !== "object" || Array.isArray(d)) throw new Fault("INVALID_BACKUP",400);
+            } else {
+              if (type !== "application/json") throw new Fault("EXPECTED_JSON",415);
+              d = await readBody(req,(operation === "import" || operation === "edit-preview")
+                ? 4 * 1024 * 1024 : operation === "udm-save" ? 65536 : 16384);
+            }
             if (route.peer) {
               if (Object.keys(d).length) throw new Fault("UNKNOWN_FIELD", 400);
               reply(res, 200, { build: BUILD, sessions: listBoundSessions(ctx, projects, caller) });
@@ -304,6 +320,8 @@ export function registerRoutes(ctx, projects, runs, setup) {
               d.expected_generation !== projects.catalog(entry).generation
             )
               throw new Fault("PROJECT_CHANGED", 409);
+            if (operation === "decide" && projects.proposal(entry,d.proposal_id).project_action === "restore_file")
+              backupOwner(caller);
             if (operation === "decide" && d.decision === "approve_and_continue")
               requireSessionAccess(ctx, caller, entry.sessionId, "session/prompt", { request: { sessionId: entry.sessionId } });
             const disconnected = new AbortController();
@@ -313,10 +331,17 @@ export function registerRoutes(ctx, projects, runs, setup) {
             try {
               const signal = AbortSignal.any([disconnected.signal, runs.shutdown.signal, caller.signal]);
               signal.throwIfAborted();
-              value = await route.run(entry, d, signal);
+              value = await route.run(entry, d, signal, req, caller);
               if (signal.aborted || res.destroyed) return;
             } finally {
               res.off("close", stop);
+            }
+            if (operation === "backup-download") {
+              res.writeHead(200,{"Content-Type":"application/zip","Content-Length":value.byteLength,
+                "Content-Disposition":'attachment; filename="AutoWaterSimu-lite.zip"',
+                "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
+              res.end(value);
+              return;
             }
             reply(
               res,

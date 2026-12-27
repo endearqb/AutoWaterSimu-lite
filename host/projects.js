@@ -1,3 +1,4 @@
+import { Backups } from "./backup.js";
 import { writeJson, writeGroup, recoverWrites } from "./json-file.js";
 import { seriesSummary } from "../shared/inlet-series.js";
 import { compileTransfers } from "./transfers.js";
@@ -136,6 +137,7 @@ export class Projects {
   constructor(root) {
     this.root = fs.realpathSync(root);
     this.udm = new UdmDrafts(this);
+    this.backups = new Backups(this);
     this.authorities = new Map();
     this.authorizationRevisions = new Map();
     this.proposalScopes = new WeakMap();
@@ -284,7 +286,7 @@ export class Projects {
     this.closed = true;
     for (const scope of this.authorities.values()) scope.controller.abort(new Fault("HOST_STOPPING",503));
     this.authorities.clear();
-    return this.udm.close();
+    return Promise.all([this.udm.close(),this.backups.idle()]);
   }
   /** The project grant temporarily takes precedence over the session's saved edit preference. */
   applyMode(entry, active) {
@@ -321,7 +323,7 @@ export class Projects {
     this.assertScope(entry, this.proposalScopes.get(p));
     if (p.status === "applied") return p;
     const mode = this.applyMode(entry);
-    if (mode === "confirm" || ["archive","restore"].includes(p.project_action) ||
+    if (mode === "confirm" || ["archive","restore","restore_file"].includes(p.project_action) ||
         (mode === "full_auto" && p.project_action && !(p.project_action === "rename" && p.target_id === p.project_id)))
       throw new Fault("APPROVAL_REQUIRED",403);
     const undoable = !p.project_action && !p.binding_batch;
@@ -734,6 +736,7 @@ export class Projects {
     const catalog = this.catalog(entry);
     if (catalog.generation !== p.generation) throw new Fault("PROJECT_CHANGED", 409);
     const req = { model_id: p.project_id, expected_revision: p.base_revision };
+    if (p.project_action === "restore_file") return this.backups.install(entry,catalog,p);
     if (p.project_action === "create") {
       const document = this.templateSnapshots.get(p);
       if (!document || digest(JSON.stringify(document)) !== p.document_hash) throw new Fault("TEMPLATE_CHANGED", 409);

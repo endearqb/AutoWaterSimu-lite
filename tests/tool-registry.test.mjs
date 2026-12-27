@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { installModelOnlyProfile, readModelAttachment, registerDomainTools } from "../host/model-session.js";
+import { bundledSkills, installModelOnlyProfile, readModelAttachment, registerDomainTools } from "../host/model-session.js";
 
 const require = createRequire(new URL("../package.json", import.meta.url));
 const { Context } = require("@deepseek-ai/cordis");
@@ -9,7 +10,26 @@ const { createScope } = require("@deepseek-ai/dsh-scope");
 const { ToolsService, defineTool } = require("@deepseek-ai/dsh-tools");
 const { NativeToolRegistry } = require("@deepseek-ai/dsh-tools/pipeline");
 
-test("DSH 0.3 的真实作用域、调度、同名替换和恢复冲突回滚", async t => {
+test("DSH discovers and loads every bundled skill without other skill roots", async t => {
+  const { FileSystemSkillProvider } = require("@deepseek-ai/dsh-skill-filesystem");
+  const root = new Context();
+  t.after(() => root.fiber.dispose());
+  const control = { signal: new AbortController().signal, invalidate() {} };
+  const provider = new FileSystemSkillProvider(root, control, bundledSkills);
+  t.after(() => provider.dispose());
+  const rows = await provider.list({});
+  const directories = fs.readdirSync(bundledSkills.bundledSkillDir, { withFileTypes: true })
+    .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+  assert(directories.length > 0);
+  assert.deepEqual(rows.map(row => row.name).sort(), directories);
+  for (const row of rows) {
+    assert.equal(row.provider, "autowatersimu-lite");
+    const skill = await provider.get(row, {});
+    assert(skill.content.trim(), row.name);
+  }
+});
+
+test("DSH 的真实作用域、调度、同名替换和恢复冲突回滚", async t => {
   const previous = process.env.AW_MODEL_ONLY;
   process.env.AW_MODEL_ONLY = "1";
   t.after(() => {
@@ -76,7 +96,7 @@ test("DSH 0.3 的真实作用域、调度、同名替换和恢复冲突回滚", 
   assert.equal(tools.checkGuards({ agent: other }), undefined);
 });
 
-test("DSH 0.3 attachments are scoped to this session's own user messages", async () => {
+test("DSH attachments are scoped to this session's own user messages", async () => {
   const contents = "水".repeat(8191) + "🌊";
   const bytes = Buffer.from(contents);
   const message = (attachmentId, kind = "user") => ({

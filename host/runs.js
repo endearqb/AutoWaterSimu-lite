@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { computeDigest, digest, Fault, writeJson } from "./projects.js";
 import { computeRevision, requireOpenLoop } from "../shared/document.js";
 import { appliedCandidate, validateKinetics } from "./udm.js";
-import { buildJob } from "./build-job.js";
+import { buildJob, needsTransportChecks, solverMetadata } from "./build-job.js";
 import { checkOutputBudget } from "./compile-job.js";
 import { steadyEvaluation } from "./bsm1-steady-evaluation.js";
 import { ResultReader } from "./result-reader.js";
@@ -22,6 +22,7 @@ import {
   readVerified,
 } from "./run-files.js";
 import { BUILD } from "../shared/version.js";
+import { logUnexpected } from "./log.js";
 import { Scenarios, readFrozen } from "./scenarios.js";
 
 const live = new Set(["preparing", "running", "stopping"]);
@@ -166,9 +167,7 @@ export class Runs {
     const parameters = job.payload.parameters;
     const savedValues = checkOutputBudget(parameters, job.payload.nodes,
       job.payload.component_schema.components, job.payload.edges, transfers);
-    const variableVolume = job.payload.nodes.some(n => n.volume_mode === "variable");
-    const explicitSolver = parameters.solver_method !== "scipy_solver" || parameters.max_step_h !== undefined;
-    const extended = !!parent || variableVolume || explicitSolver || !!job.payload.hydraulics || transfers.length > 0 || model.model_family === "asm1" ||
+    const extended = !!parent || needsTransportChecks(job.payload) || model.model_family === "asm1" ||
       !!job.payload.component_schema.quantity_kinds?.length || job.payload.nodes.some(n => n.udm_model_snapshot?.meta?.schema_version === "udm_draft.v2");
     engine ??= "numpy";
     if (engine !== "numpy") throw new Fault("UNSUPPORTED_ENGINE", 422, "Lite 使用 NumPy/SciPy CPU 引擎");
@@ -209,13 +208,8 @@ export class Runs {
       }
       job.metadata = {
         ...(parent && {continuation:parent.seed}),
-        engine, engine_version: version, plugin_version: BUILD, device: "cpu",
-        dtype: "float64", solver: benchmark || parameters.solver_method === "bdf_sparse" ? "BDF" : "LSODA",
-        ...(!benchmark && parameters.solver_method === "bdf_sparse" && { grid_accuracy: 1 }),
-        rtol: parameters.tolerance, atol: parameters.tolerance,
-        ...(engine === "numpy" && ["udm", "material_balance"].includes(model.model_family) &&
-          (variableVolume || explicitSolver || transfers.length || job.payload.hydraulics)
-          ? { transport_audit: 1, max_step_h: parameters.max_step_h ?? null } : {}),
+        engine, engine_version: version, plugin_version: BUILD,
+        ...solverMetadata(model.model_family,job.payload),
       };
       checkSignal.throwIfAborted();
       this.projects.assertScope(entry,scope);
@@ -488,8 +482,9 @@ export class Runs {
       fs.rmSync(stage, { recursive: true, force: true });
     }
     this.intents.delete(entry.sessionId);
+    let jobId;
     try {
-      this.ctx.jobs.start({
+      jobId = this.ctx.jobs.start({
         kind: "aw-sim",
         owner: entry.sessionId,
         label: model.editor.name + " · r" + model.revision,
@@ -501,8 +496,24 @@ export class Runs {
         code: "JOB_CONTROL_UNAVAILABLE",
         message: e.message,
       });
+      return r;
     }
+    // The workbench reads the saved result itself. Register its waiter immediately
+    // so DSH does not wake an idle chat for this completion. Tool calls keep the
+    // normal DSH notification path. Neither path blocks the start response.
+    if (!toolCall) void this.collectWorkbenchJob(jobId, r.owner, r.time_limit_sec);
     return r;
+  }
+  async collectWorkbenchJob(id, owner, seconds) {
+    try {
+      // A bounded wait can expire while the worker is stopping.
+      let job;
+      do {
+        job = await this.ctx.jobs.wait(id, seconds * 1000, owner);
+      } while (job.status === "running" || job.status === "stopping");
+    } catch (error) {
+      if (!this.shutdown.signal.aborted) logUnexpected(this.ctx, "workbench job wait", error);
+    }
   }
   execute(dir, r, handle) {
     r.dsh_job_id = handle.id;
