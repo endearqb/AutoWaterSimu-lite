@@ -7,12 +7,13 @@ import { promisify } from "node:util";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import validators from "../lib/contracts.cjs";
-import { Fault, components, componentUnit, componentFields, zonesOf } from "../shared/document.js";
+import { isIntensive } from "../shared/intensive.js";
+import { Fault, componentUnit, componentFields, zonesOf } from "../shared/document.js";
 import { basisAliases, basisKey, concentrationNumerator, customMeasure, effectiveParameter, projectConcentration, quantity, reportingBasis } from "../shared/udm-units.js";
 import { writeJson } from "./json-file.js";
+import { udmDraftKiB } from "../shared/solver-settings.js";
 
 const exec = promisify(execFile);
-const maxBytes = 48 * 1024;
 const invalid = (message) => new Fault("INVALID_UDM", 422, message);
 const conflict = () =>
   new Fault(
@@ -65,8 +66,8 @@ export function udmReactor(model, nodeId) {
   return node;
 }
 function checkShape(candidate) {
-  if (Buffer.byteLength(JSON.stringify(candidate) ?? "") > maxBytes)
-    throw invalid("草稿超过 48 KiB");
+  if (Buffer.byteLength(JSON.stringify(candidate) ?? "") > udmDraftKiB * 1024)
+    throw invalid(`草稿超过 ${udmDraftKiB} KiB`);
   try {
     validators.validateContract(candidate?.schema_version === "udm_draft.v2" ? "udm_draft_v2" : "udm_draft", candidate);
   } catch (e) {
@@ -181,7 +182,7 @@ export function verifyImportedBindings(model) {
         typeof b.parameter_overrides !== "object" || Array.isArray(b.parameter_overrides) ||
         !Object.values(b.parameter_overrides).every(Number.isFinite)) throw invalid(id + " 的绑定无效");
     const c = appliedCandidate(model, id);
-    if (!c || hash(c.components.map(x => x.canonical).sort()) !== hash(components(model.editor).sort()))
+    if (!c || hash(c.components.map(x => x.canonical).sort()) !== hash(reactionFields(model.editor).map(f=>f.key).sort()))
       throw invalid(id + " 的组分映射与项目不一致");
     delete b.applied_digest;
     delete b.applied_draft_digest;
@@ -189,9 +190,10 @@ export function verifyImportedBindings(model) {
   delete ws.receipt;
 }
 
+const reactionFields = graph => componentFields(graph).filter(f=>!isIntensive(f));
 function dependencies(model, nodeId) {
   const n = udmReactor(model, nodeId);
-  const fields = componentFields(model.editor);
+  const fields = reactionFields(model.editor);
   return {
     "节点类型": n.type, "容积": n.data.volume ?? null,
     "组分和单位": Object.fromEntries(fields.map(f => [f.key, [f.unit, f.basis, ...(f.basis_key ? [f.basis_key] : [])]])),
@@ -238,8 +240,8 @@ export function udmRuntimeNode(model, nodeId) {
 // A review stays valid exactly as long as this input is unchanged.
 function kineticsInput(model, candidate, nodeId) {
   const reactor = udmReactor(model, nodeId),
-    keys = components(model.editor);
-  const fields = componentFields(model.editor);
+    keys = reactionFields(model.editor).map(f=>f.key);
+  const fields = reactionFields(model.editor);
   let aliases;
   try { aliases = basisAliases(fields,model.editor.metadata?.quantity_kinds); }
   catch (e) { return {issues:[{field:"components", message:e.message}]}; }
@@ -362,7 +364,7 @@ export async function validateKinetics(projects, model, candidate, nodeId, engin
 }
 export function udmSeed(model, nodeId) {
   if (model.editor.metadata?.template_source === "udm_series" && ["R1", "R2"].includes(nodeId)) {
-    const keys = components(model.editor);
+    const keys = reactionFields(model.editor).map(f=>f.key);
     if (["A", "B", "C"].every((key) => keys.includes(key)) && keys.length === 3) {
       const names = nodeId === "R2" ? ["C", "B", "A"] : ["A", "B", "C"];
       return {
@@ -386,7 +388,7 @@ export function udmSeed(model, nodeId) {
     ...(aliases.registry.kinds.size && {schema_version:"udm_draft.v2",time_conversion:"compile_to_hours",definitions:[]}),
     name: model.editor.name,
     description: "",
-    components: componentFields(model.editor).map(f => ({
+    components: reactionFields(model.editor).map(f => ({
       name: f.key,
       canonical: f.key,
       unit: f.unit,
@@ -396,16 +398,23 @@ export function udmSeed(model, nodeId) {
     processes: [],
   };
 }
-function bindReviewed(model, draft, sharedModelId) {
-  const c = draft.candidate,
-    def = definition(c),
+export function templateBindings(reactors) {
+  const model={};
+  for (const [node_id,candidate] of reactors) {
+    checkShape(candidate);
+    bindDefinition(model,node_id,candidate);
+  }
+  return model.udm_workspace;
+}
+function bindDefinition(model,id,c,sharedModelId) {
+  const def = definition(c),
     digest = hash(snapshotBody(def));
   const ws = model.udm_workspace ?? {
     schema_version: "aw_udm_workspace.v1",
     versions: [],
     bindings: {},
   };
-  const previous = ws.bindings[draft.node_id],
+  const previous = ws.bindings[id],
     modelId = sharedModelId ?? previous?.model_id ?? ws.versions.find((v) => v.hash === digest)?.model_id ?? randomUUID();
   let version = ws.versions.find(
     (v) => v.model_id === modelId && v.hash === digest,
@@ -425,21 +434,25 @@ function bindReviewed(model, draft, sharedModelId) {
     };
     ws.versions.push(version);
   }
-  ws.bindings[draft.node_id] = {
+  ws.bindings[id] = {
     model_id: modelId,
     version: version.version,
     hash: digest,
     ...binding(c),
-    applied_digest: draft.review.digest,
   };
-  ws.receipt = {
+  model.udm_workspace = ws;
+  return ws.bindings[id];
+}
+function bindReviewed(model,draft,sharedModelId) {
+  const bound = bindDefinition(model,draft.node_id,draft.candidate,sharedModelId);
+  bound.applied_digest = draft.review.digest;
+  model.udm_workspace.receipt = {
     digest: draft.review.digest,
     base_revision: model.revision,
     draft_revision: draft.revision,
     node_id: draft.node_id,
   };
-  model.udm_workspace = ws;
-  return ws.bindings[draft.node_id];
+  return bound;
 }
 export class UdmDrafts {
   constructor(projects) {
@@ -695,6 +708,9 @@ export class UdmDrafts {
       throw new Fault("DRAFT_CONFLICT", 409, id + " 有未应用草稿，请先处理该池草稿", {node_id:id});
     return draft?.revision ?? 0;
   }
+  overrideStamp(entry,model,id) {
+    return {revision:this.overrideDraft(entry, model, id), dependencies:hash(dependencies(model,id))};
+  }
   async previewOverrides(entry, args, source = "workbench", cancel) {
     const scope = this.projects.scope(entry);
     const signal = AbortSignal.any([scope.signal, this.shutdown.signal, cancel].filter(Boolean));
@@ -730,7 +746,7 @@ export class UdmDrafts {
         p.override = after;
       }
       if (!changes.length) continue;
-      stamps.set(id, {revision:this.overrideDraft(entry, model, id), dependencies:hash(dependencies(model,id))});
+      stamps.set(id,this.overrideStamp(entry,model,id));
       const issues = await validateKinetics(this.projects, model, candidate, id, undefined, memo, signal);
       signal.throwIfAborted();
       this.projects.assertScope(entry, scope);
@@ -772,7 +788,7 @@ export class UdmDrafts {
     return new Fault("REVISION_CONFLICT",409, ids.length ? "批量覆盖涉及的反应池已变化：" + ids.slice(0,8).join("、") +
       "。请重新预览" : "项目修订已变化，请重新预览批量覆盖", ids.length ? {node_id:ids[0], node_ids:ids} : undefined);
   }
-  applyOverrides(entry, model, proposal) {
+  applyOverridesToCopy(entry, model, proposal) {
     this.checkOverrideDrafts(entry, model, proposal.generation, this.batchSnapshots.get(proposal)?.stamps);
     for (const {node_id, changes} of proposal.override_batch) {
       const binding = model.udm_workspace.bindings[node_id];
@@ -787,9 +803,6 @@ export class UdmDrafts {
       binding.applied_digest = hash([proposal.digest, node_id, overrides]);
       if (model.udm_workspace.receipt?.node_id === node_id) delete model.udm_workspace.receipt;
     }
-    const saved = this.projects.commit(entry, model, [], true);
-    this.batchSnapshots.delete(proposal);
-    return Object.assign(proposal, {status:"applied", applied_revision:saved.revision});
   }
   applyBindings(entry, model, proposal) {
     const generation = this.projects.catalog(entry).generation;

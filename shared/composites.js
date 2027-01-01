@@ -5,9 +5,10 @@
 // The project's bases and ready-made definitions are in composite-presets.js, which knows the
 // BSM1 reporting units; this module stays free of benchmark code for the generic compiler.
 import { concentrationNumerator, customMeasure, quantity } from "./udm-units.js";
+import { graphLimits } from "./solver-settings.js";
 
 export const compositeLabelMax = 24;
-export const compositeTermMax = 16;
+export const compositeTermMax = graphLimits.components;
 export const compositesOf = (g) => (Array.isArray(g?.ui_state?.composites) ? g.ui_state.composites : []);
 const idPattern = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const parameterPattern = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;

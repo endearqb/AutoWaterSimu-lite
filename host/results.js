@@ -1,4 +1,6 @@
 import {basisAliases, parameterRuntimeUnit} from "../shared/udm-units.js";
+import { intensive, displayValue } from "../shared/intensive.js";
+import { aggregate, validateAggregate } from "./result-aggregate.js";
 import { engineeringPoint, engineeringFields } from "./result-engineering.js";
 import { authoredWeatherComparison } from "./weather-assessment.js";
 import { authoredComparison } from "./bsm1-steady-evaluation.js";
@@ -30,6 +32,7 @@ import {
 } from "./result-metrics.js";
 export const queryFields = [
   ...engineeringFields,
+  "statistics","threshold","p","indices","components",
   "mode",
   "run_id",
   "compare_run_id",
@@ -51,6 +54,25 @@ export const queryFields = [
 ];
 export const rowLimit = 500,
   byteLimit = 32768;
+export const indexedFields = {
+  indices: { type:"array", items:{type:"integer",minimum:0}, minItems:1, maxItems:2048, uniqueItems:true },
+  components: { type:"array", items:{type:"string",minLength:1}, minItems:1, maxItems:128, uniqueItems:true },
+};
+
+function validateIndexed(q) {
+  if (q.indices === undefined && q.components === undefined) return;
+  if (q.mode !== "rows" || q.metric !== "node" || !q.object_id ||
+      ["component","from_h","to_h","anchor_index","compare_run_id","compare_run_ids"].some(k => q[k] !== undefined))
+    invalid("indices 和 components 仅用于单场 rows 的指定节点，不与单组分、时间窗、定位或对照同用");
+  for (const [field, spec] of Object.entries(indexedFields)) {
+    const values = q[field];
+    if (!Array.isArray(values) || !values.length || values.length > spec.maxItems ||
+        new Set(values).size !== values.length)
+      invalid(field + " 需要 1–" + spec.maxItems + " 项且不能重复");
+  }
+  for (const i of q.indices) if (!Number.isSafeInteger(i) || i < 0) invalid("indices 需为非负整数");
+  for (const key of q.components) if (typeof key !== "string" || !key) invalid("components 需为非空组分名");
+}
 const bytes = (v) => Buffer.byteLength(JSON.stringify(v));
 function source(d) {
   return {
@@ -69,7 +91,7 @@ function source(d) {
     model_sha256: d.record.model_sha256,
   };
 }
-function page(rows, base, q, key, secret) {
+function page(rows, base, q, key, secret, project) {
   const token = (pos) =>
     pos +
     "." +
@@ -95,12 +117,15 @@ function page(rows, base, q, key, secret) {
         "游标与当前运行、产物或查询不匹配",
       );
   }
+  let high = Math.min(q.limit ?? (q.mode === "rows" ? 50 : rowLimit), rows.length - start);
+  // Project only the requested page, once, even when the byte limit forces a smaller page.
+  const selected = project && rows.slice(start, start + high).map(project);
   const pack = (count) => {
     const next = start + count,
       more = next < rows.length;
     return {
       ...base,
-      rows: rows.slice(start, next),
+      rows: selected ? selected.slice(0, count) : rows.slice(start, next),
       page_start: start,
       returned_rows: count,
       total_rows: rows.length,
@@ -108,11 +133,7 @@ function page(rows, base, q, key, secret) {
       next_cursor: more ? token(next) : null,
     };
   };
-  let high = Math.min(
-      q.limit ?? (q.mode === "rows" ? 50 : rowLimit),
-      rows.length - start,
-    ),
-    result = pack(high);
+  const result = pack(high);
   if (bytes(result) <= byteLimit) return result;
   let low = 0;
   while (low < high) {
@@ -137,6 +158,8 @@ function validate(q) {
     if (q[k] !== undefined && (!Number.isFinite(q[k]) || q[k] < 0)) invalid(k);
   if (q.from_h > q.to_h) invalid("时间窗起点晚于终点");
   validateMulti(q, uuid);
+  validateAggregate(q);
+  validateIndexed(q);
   if (
     q.anchor_index !== undefined &&
     (!["rows", "bsm1_weather", "bsm1_dry"].includes(q.mode) ||
@@ -165,12 +188,14 @@ function validate(q) {
       "bsm1_weather",
       "catalog",
       "summary",
+      "aggregate",
       "rows",
       "curve",
       "point",
       "evidence",
       "inputs",
       "frame",
+      "state",
       "sankey",
     ].includes(q.mode)
   )
@@ -182,6 +207,11 @@ function validate(q) {
       invalid("指定 index 或 time_h 中的一项");
     if (q.metric !== undefined || q.object_id !== undefined || q.from_h !== undefined || q.to_h !== undefined)
       invalid("frame 只按组分和保存点查询");
+  } else if (q.mode === "state") {
+    if (q.index !== undefined && q.time_h !== undefined) invalid("指定 index 或 time_h 中的一项，都不填读末点");
+    if (q.metric !== undefined || q.component !== undefined || q.from_h !== undefined || q.to_h !== undefined ||
+      q.compare_run_id !== undefined)
+      invalid("state 只按保存点和可选节点（object_id）查询单场运行");
   } else if (["point", "evidence", "engineering", "sankey"].includes(q.mode)) {
     if ((q.index === undefined) === (q.time_h === undefined))
       invalid("指定 index 或 time_h 中的一项");
@@ -230,10 +260,11 @@ function frame(a, b, q, base, respond) {
     const v = measure(d, sel, k);
     return Number.isFinite(v) ? v : null;
   };
+  const nodeAt = (d,id,k) => displayValue(d.job.payload.component_schema,component,pick(d.series.node_data[id]?.[component],k,factor));
   const read = (n) =>
     n.is_outlet && p.edges.some((e) => e.target_node_id === n.node_id)
       ? { a: outletAt(a, n.node_id, i), ...(b ? { b: outletAt(b, n.node_id, j) } : {}) }
-      : both((d) => d.series.node_data[n.node_id]?.[component],factor);
+      : {a:nodeAt(a,n.node_id,i),...(b && {b:nodeAt(b,n.node_id,j)})};
   const rows = [
     ...p.nodes.map((n) => ({ kind: "node", id: n.node_id, ...read(n) })),
     ...p.edges.map((e) => ({ kind: "edge", id: e.edge_id, ...both((d) => d.series.edge_data[e.edge_id]?.flow_rate) })),
@@ -252,11 +283,40 @@ function frame(a, b, q, base, respond) {
     end_h: ts.at(-1),
     component,
     ...(native && {quantity_kind:native.kind}),
+    ...(intensive(p.component_schema,component) && {quantity_class:"intensive"}),
     unit: native ? native.display + "/m³" : concentrationUnit(p, component),
     flow_unit: "m³/h",
     transfer_unit: native ? native.display + "/h" : transferRateUnit(p,component),
     range: frameRange(b ? [a, b] : [a], component, factor),
   };
+  return respond(rows);
+}
+// Every component of every node at one saved point (the last when neither index nor time_h is given), in the
+// units of point and frame: the full state a segment hands on, read in one call instead of one per component.
+function state(a, q, base, respond) {
+  const p = a.job.payload, ts = a.series.timestamps, components = p.component_schema.components;
+  let i = q.index ?? ts.length - 1;
+  if (q.time_h !== undefined) {
+    i = 0;
+    for (let k = 1; k < ts.length; k++) if (Math.abs(ts[k] - q.time_h) < Math.abs(ts[i] - q.time_h)) i = k;
+  }
+  if (i >= ts.length) throw new Fault("POINT_NOT_FOUND", 422, "保存点超出此运行的时间轴");
+  const nodes = p.nodes.filter((n) => q.object_id === undefined || n.node_id === q.object_id);
+  if (!nodes.length) invalid("冻结工况中缺少节点 " + q.object_id);
+  const units = {};
+  const rows = nodes.map((n) => {
+    // An outlet keeps no state of its own; it reads the flow-weighted inflow, like frame and the effluent metric.
+    const outlet = n.is_outlet && p.edges.some((e) => e.target_node_id === n.node_id);
+    const values = {};
+    for (const component of components) {
+      const sel = selection(a, { metric: outlet ? "effluent" : "node", object_id: n.node_id, component });
+      units[component] ??= sel.unit;
+      values[component] = measure(a, sel, i);
+    }
+    return { node_id: n.node_id, role: n.is_inlet ? "inlet" : n.is_outlet ? "outlet" : "internal",
+      ...(n.is_outlet ? {} : { volume: a.series.node_data[n.node_id].volume[i] }), values };
+  });
+  base.selection = { index: i, time_h: ts[i], count: ts.length, components, units, volume_unit: "m³" };
   return respond(rows);
 }
 export function readResult(runs, entry, args) {
@@ -279,11 +339,28 @@ export function readResult(runs, entry, args) {
     JSON.stringify([
       sources,
       queryFields
-        .filter((k) => !["cursor", "limit"].includes(k))
+        // Preserve the cursor identity of existing queries without an indexed selection.
+        .filter((k) => !["cursor", "limit"].includes(k) && (q.indices || !Object.hasOwn(indexedFields,k)))
         .map((k) => q[k] ?? null),
     ]),
   );
   const respond = (rows) => page(rows, base, q, key, entry.capabilityHash);
+  if (q.indices) {
+    const ts = a.series.timestamps;
+    if (q.indices.some(i => i >= ts.length))
+      throw new Fault("POINT_NOT_FOUND", 422, "indices 含超出此运行时间轴的保存点");
+    const columns = q.components.map(component => selection(a, {metric:q.metric,object_id:q.object_id,component}));
+    base.selection = {metric:q.metric,object_id:q.object_id,components:q.components,
+      units:Object.fromEntries(columns.map(c => [c.component,c.unit])),count:ts.length};
+    return page(q.indices,base,q,key,entry.capabilityHash,index => ({
+      index, time_h:ts[index], values:Object.fromEntries(columns.map(c => [c.component,measure(a,c,index)])),
+    }));
+  }
+  if (q.mode === "aggregate") {
+    const result = aggregate(a, q);
+    base.selection = result.selection;
+    return respond(result.rows);
+  }
   if (q.mode === "engineering") {
     if (b || list || q.from_h !== undefined || q.to_h !== undefined) invalid("工程读数按单次运行的一个保存点计算");
     const [index] = pointIndex(aligned(a, null), a.series.timestamps, q);
@@ -368,6 +445,7 @@ export function readResult(runs, entry, args) {
   }
   if (q.mode === "catalog") return respond(catalogRows(a));
   if (q.mode === "frame") return frame(a, b, q, base, respond);
+  if (q.mode === "state") return state(a, q, base, respond);
   if (q.mode === "inputs") {
     if (!b) invalid("输入差异需要第二个工况");
     return respond(inputDiff(a, b));

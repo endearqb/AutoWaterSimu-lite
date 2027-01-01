@@ -1,3 +1,4 @@
+import { intensive } from "../shared/intensive.js";
 import validators from "../lib/contracts.cjs";
 import { Fault, components, object, ownValue } from "../shared/document.js";
 
@@ -6,7 +7,7 @@ export function compileTransfers(graph) {
   const fail = message => { throw new Fault("INVALID_TRANSFER", 422, message); };
   if (!object(groups) || Object.keys(groups).length > 64) fail("传质定义须为最多 64 组的对象");
   const nodes = new Map(graph.nodes.map(n => [n.id, n.type]));
-  const keys = components(graph);
+  const keys = components(graph).filter(k=>!intensive(graph.metadata?.component_schema,k));
   const instances = new Map();
   for (const edge of graph.edges) {
     const d = edge.data;
@@ -34,9 +35,9 @@ export function compileTransfers(graph) {
     for (const [name, binding] of Object.entries(group.bindings)) {
       if (!["source","target"].includes(binding.at) && !nodes.has(binding.at))
         fail(id + ".bindings." + name + ".at · 绑定节点 " + binding.at + " 不存在");
-      for (const k of Object.keys(binding.weights)) if (!keys.includes(k)) fail(id + ".bindings." + name + ".weights." + k + " · 未登记组分");
+      for (const k of Object.keys(binding.weights)) if (!keys.includes(k)) fail(id + ".bindings." + name + ".weights." + k + " · 未登记物料组分（强度量不参与传质）");
     }
-    for (const k of Object.keys(group.flux_g_h)) if (!keys.includes(k)) fail(id + ".flux_g_h." + k + " · 未登记组分");
+    for (const k of Object.keys(group.flux_g_h)) if (!keys.includes(k)) fail(id + ".flux_g_h." + k + " · 未登记物料组分（强度量不参与传质）");
     for (const e of group.edges) {
       for (const k of group.edge_parameters)
         if (!Object.hasOwn(e.parameters, k)) fail(e.edge_id + ".parameters." + k + " · 缺少实例参数");

@@ -1,6 +1,6 @@
 // The project's words on the data sheet: a preset set, then single words over it. Saving changes
 // only what the interface reads, never a run input; an empty field falls back to the preset.
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import clsx from "clsx";
 import { Button, Input, SegmentedControl } from "@deepseek-ai/dsh-client-ui-primitives";
 import { presetOf, vocabularyError, vocabularyKeys, vocabularyPresets, wordMax, type WordKey } from "../shared/vocabulary.js";
@@ -15,6 +15,7 @@ export default function VocabularyEditor({ graph, revision, mutate, disabled }: 
   const stored = graph.ui_state?.vocabulary;
   const [preset, setPreset] = useState(presetOf(graph).id);
   const [words, setWords] = useState<Record<string, string>>(() => ({ ...stored?.words }));
+  const savingNow=useRef(false);
   const [saving, setSaving] = useState(false);
   const presetId = useId(), errorId = useId();
   const base = vocabularyPresets.find((p) => p.id === preset) ?? vocabularyPresets[0];
@@ -23,10 +24,13 @@ export default function VocabularyEditor({ graph, revision, mutate, disabled }: 
   const error = vocabularyError(next);
   const changed = JSON.stringify(next) !== JSON.stringify(stored ?? {});
   async function save(op: Record<string, unknown>) {
+    if (disabled || savingNow.current) return;
+    savingNow.current=true;
     setSaving(true);
     try {
       await mutate({ kind: "set_vocabulary", id: "project", ...op }, revision);
     } finally {
+      savingNow.current=false;
       setSaving(false);
     }
   }

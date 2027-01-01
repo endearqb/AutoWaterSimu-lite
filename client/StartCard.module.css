@@ -485,3 +485,8 @@
   display: block;
   margin: 0;
 }
+
+:global(.aw-workspace) .card .choice button:focus-visible {
+  outline: 2px solid var(--dsw-alias-interactive-focus, currentColor);
+  outline-offset: -2px;
+}

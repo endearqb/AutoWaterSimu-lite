@@ -1,5 +1,6 @@
 import v1 from "../contracts/udm_draft.v1.json" with { type: "json" };
 import v2 from "../contracts/udm_draft.v2.json" with { type: "json" };
+import { udmDraftKiB } from "../shared/solver-settings.js";
 
 const references = Object.fromEntries(Object.entries(v1.properties).map(([key, schema]) =>
   [v1.$id + "#/properties/" + key, schema]));
@@ -28,6 +29,6 @@ function toolField(schema) {
 }
 
 export const candidateSchema = {
-  description: "完整 UDM 草稿，最多 48 KiB。按项目实际组分和本池映射填写 v1 或 v2。",
+  description: `完整 UDM 草稿，最多 ${udmDraftKiB} KiB。按项目实际组分和本池映射填写 v1 或 v2。`,
   oneOf: [toolField(v1), toolField(v2)],
 };

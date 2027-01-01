@@ -8,6 +8,7 @@ import {molarConcentration} from "../shared/udm-units.js";
 import {uuid} from "./run-files.js";
 import {basisAliases, concentrationNumerator, quantity} from "../shared/udm-units.js";
 import {compositeShapeError, compositesOf, planComposite} from "../shared/composites.js";
+import { materialSelection } from "./frozen-units.js";
 import {componentFields, zonesOf} from "../shared/document.js";
 import {fate, fateRows, mergeRows, minorShare} from "../shared/sankey-fate.js";
 import {isBsm1} from "./bsm1.js";
@@ -51,7 +52,7 @@ async function componentSankey(runs, entry, {run_id, component, index, from_inde
   const data = runs.result(entry, run_id);
   const {series, job, model, artifact, record} = data, payload = job.payload, t = series.timestamps;
   if (index >= t.length) throw new Fault("POINT_NOT_FOUND", 422, "保存点超出此运行的时间轴");
-  const components = payload.component_schema.components;
+  const components = materialSelection(payload,component);
   const key = component === undefined ? components[0] : component;
   if (!components.includes(key)) throw new Fault("INVALID_QUERY", 422, "冻结输入中没有该组分");
   const unit = concentrationUnit(payload, key);
@@ -195,7 +196,7 @@ async function compositeSankey(runs, entry, {composite, component, ...q}, projec
   if (shape) throw new Fault("INVALID_QUERY", 422, shape);
   if (typeof q.run_id !== "string" || !uuid.test(q.run_id)) throw new Fault("INVALID_QUERY", 422, "请选择运行、有效的保存点，以及早于该点的起点");
   const data = runs.result(entry, q.run_id), payload = data.job.payload;
-  const keys = payload.component_schema.components, kinds = payload.component_schema.quantity_kinds;
+  const keys = materialSelection(payload), kinds = payload.component_schema.quantity_kinds;
   const fields = new Map(componentFields(data.model.editor).map(f => [f.key, f]));
   let aliases;
   try { aliases = basisAliases([...fields.values()], kinds); } catch { aliases = basisAliases([], kinds); }

@@ -1,4 +1,5 @@
 import { basisAliases, customMeasure, molarConcentration } from "./udm-units.js";
+import { intensive, lowerLimit, rangeError, validateClasses } from "./intensive.js";
 import { quantityRegistry } from "./quantity-kinds.js";
 import { defaults, methods } from "./solver-settings.js";
 import { rescaleSeries, validateSeries } from "./inlet-series.js";
@@ -199,6 +200,7 @@ function pruneZones(g) {
 export const volumeModeLabels = { fixed: "恒容", variable: "变容" };
 export const supportsVolumeMode = (type, family = "") =>
   (type === "tank" || type === "udm") && (!family || ["material_balance", "udm", "asm1"].includes(family));
+export const projectVersion = g => g?.metadata?.component_schema?.quantity_classes !== undefined ? "aw_project.v2" : "aw_project.v1";
 // Report unsupported feedback controls before importing or freezing any part of a project.
 // Ordinary recirculation and scheduled inflow are open-loop hydraulic features.
 export function requireOpenLoop(document) {
@@ -224,8 +226,8 @@ export function requireOpenLoop(document) {
 export function validateGraph(g) {
   requireOpenLoop(g);
   check(
-    object(g) && g.schema_version === "canvas_graph.v1",
-    "需要 canvas_graph.v1",
+    object(g) && g.schema_version === (projectVersion(g)==="aw_project.v2" ? "canvas_graph.v2" : "canvas_graph.v1"),
+    "画布版本与强度量声明不匹配",
   );
   check(
     typeof g.graph_id === "string" &&
@@ -245,6 +247,15 @@ export function validateGraph(g) {
   if (g.metadata?.quantity_kinds !== undefined) {
     try { quantityRegistry(g.metadata.quantity_kinds); } catch (e) { check(false, e.message); }
   }
+  const schema=g.metadata?.component_schema;
+  const typed=Object.keys(schema?.quantity_classes ?? {});
+  if (schema?.quantity_classes !== undefined) {
+    const fields=components(g).map(key=>{
+      const row=Array.isArray(g.metadata.customParameters) && g.metadata.customParameters.find(p=>p?.name===key);
+      return {key,unit:componentUnit(g,key),basis:row?.basis,basis_key:row?.basis_key};
+    });
+    validateClasses(schema,fields,msg=>check(false,msg));
+  }
   const nodes = new Set(),
     edges = new Set();
   for (const n of g.nodes) {
@@ -261,6 +272,12 @@ export function validateGraph(g) {
     if (n.volume_mode !== undefined) {
       check(supportsVolumeMode(n.type), n.id + " 仅普通池和 UDM 池可设置容积模式");
       check(["fixed", "variable"].includes(n.volume_mode), n.id + " 的容积模式须为 fixed 或 variable");
+    }
+    for (const key of typed) {
+      const value=ownValue(n.data,key);
+      if (value == null || value==="") continue;
+      const error=rangeError({key,...intensive(schema,key)},value);
+      if (error) check(false,n.id+" · "+error);
     }
     if (n.forcing !== undefined) {
       check(n.type === "input", n.id + " 仅进水节点可设置时间序列");
@@ -283,6 +300,10 @@ export function validateGraph(g) {
     if (e.data?.flow_rule !== undefined) {
       check(e.data.kind !== "transfer" && ["fixed","inlet","balance"].includes(e.data.flow_rule), e.id + " 水力规则无效");
       if (e.data.flow_rule === "inlet") check(g.nodes.some(n => n.id === e.source && n.type === "input"),e.id+" 须从进水节点发出");
+    }
+    for (const key of typed) {
+      const tr=ownValue(e.data?.concentration_transform,key);
+      if (tr) check((tr.a ?? 1)===1 && (tr.b ?? 0)===0, e.id+" · "+key+" 为强度量，只允许随水输运");
     }
     edges.add(e.id);
     for (const k of ["sourceHandle", "targetHandle"])
@@ -385,11 +406,11 @@ export function importDocument(raw, id, now) {
   requireOpenLoop(raw);
   let wrapper = {},
     g = structuredClone(raw);
-  if (g.schema_version === "aw_project.v1") {
+  if (["aw_project.v1","aw_project.v2"].includes(g.schema_version)) {
     wrapper = g;
     g = wrapper.editor;
     check(
-      object(g) && g.schema_version === "canvas_graph.v1",
+      object(g) && wrapper.schema_version===projectVersion(g) && ["canvas_graph.v1","canvas_graph.v2"].includes(g.schema_version),
       "项目内的画布版本无效",
     );
     check(
@@ -399,7 +420,7 @@ export function importDocument(raw, id, now) {
       "项目标识或修订号无效",
     );
   }
-  if (g.schema_version && g.schema_version !== "canvas_graph.v1")
+  if (g.schema_version && !["canvas_graph.v1","canvas_graph.v2"].includes(g.schema_version))
     throw new Fault("UNSUPPORTED_VERSION", 422, String(g.schema_version));
   const edgeConfigs = g.edgeParameterConfigs;
   const legacyIndicators = ["version", "exportedAt", ...metaKeys].some((k) =>
@@ -513,7 +534,7 @@ export function importDocument(raw, id, now) {
   const { compute_revision: _compute, ...kept } = wrapper;
   return {
     ...kept,
-    schema_version: "aw_project.v1",
+    schema_version: projectVersion(g),
     project_id: id,
     revision: 1,
     model_family: g.metadata?.template_source === "bsm1_open_flow" ? "bsm1_open_steady" :
@@ -553,21 +574,30 @@ export function inventoryProject(graph) {
 }
 export function componentMeasures(graph, key) {
   const unit = componentUnit(graph,key);
+  const cls=intensive(graph.metadata?.component_schema,key);
+  if (cls) return {density:unit,offset:unit,flux:""};
   const native = graph.metadata?.quantity_kinds?.length ? customMeasure(unit,basisAliases([],graph.metadata.quantity_kinds)) : null;
   return {kind:native?.kind, flux:(native?.kind.base_unit ?? (molarConcentration(unit) ? "mol" : "g")) + "/h",
     density:native?.solverUnit ?? unit, offset:native?.extensive ? unit + "/m³" : unit};
+}
+export function materialComponents(graph) {
+  return components(graph).filter(k=>!intensive(graph.metadata?.component_schema,k));
 }
 export function componentFields(graph) {
   const custom = graph.metadata?.customParameters;
   return components(graph).map(key => {
     const row = Array.isArray(custom) ? custom.find(p => p?.name === key) : null;
     return { key, label: row?.label ?? key, unit: componentUnit(graph, key), basis: row?.basis ?? "",
-      ...(row?.basis_key !== undefined && { basis_key: row.basis_key }) };
+      ...(row?.basis_key !== undefined && { basis_key: row.basis_key }), ...intensive(graph.metadata?.component_schema,key) };
   });
 }
 export function missingInitials(graph) {
-  if (graph.metadata?.authoring_mode !== "blank") return [];
-  const fields = components(graph);
+  const schema=graph.metadata?.component_schema;
+  const blank=graph.metadata?.authoring_mode==="blank";
+  if (!blank && !schema?.quantity_classes) return [];
+  // Zero may be outside an intensive field's range. Never infer temperature
+  // or age when the user adds a quantity or a new hydraulic node.
+  const fields = components(graph).filter(k=>blank || intensive(schema,k));
   return graph.nodes.flatMap(node => {
     if (node.type === "input" && node.forcing) return [];
     const missing = fields.filter(key => {
@@ -632,7 +662,7 @@ export function lookupField(g, { object_type, object_id, field, component }) {
   }
   const unit = componentUnit(g, component);
   if (object_type === "node" && field === "concentration")
-    return spec(component, unit, true, 0);
+    return spec(component, unit, true, lowerLimit(intensive(g.metadata?.component_schema,component) ?? {}));
   if (object_type === "edge" && ["a", "b"].includes(field)) {
     const tr = entity.data?.concentration_transform;
     if (
@@ -656,6 +686,12 @@ export function setField(g, change) {
   const f = lookupField(g, change);
   const value = change.value;
   const where = () => fieldPlace(g, change.object_type, f.entity, change.field, change.component, value);
+  const kind=intensive(g.metadata?.component_schema,change.component);
+  if (kind && value!==null) {
+    const error=change.field==="concentration" ? rangeError({key:change.component,...kind},value) :
+      value!==(change.field==="a" ? 1 : 0) && change.component+" 为强度量，只允许随水输运";
+    if (error) throw new Fault("INVALID_VALUE",422,where().phrase+" · "+error,where().context);
+  }
   if (
     f.numeric
       ? value !== null &&

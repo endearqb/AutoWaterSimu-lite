@@ -37,7 +37,7 @@
                   "maxLength": 256
                 },
                 "minItems": 2,
-                "maxItems": 17,
+                "maxItems": 129,
                 "uniqueItems": true
               },
               "units": {
@@ -48,7 +48,7 @@
                   "maxLength": 256
                 },
                 "minItems": 2,
-                "maxItems": 17
+                "maxItems": 129
               },
               "values": {
                 "type": "array",
@@ -59,7 +59,7 @@
                     "minimum": 0
                   },
                   "minItems": 2,
-                  "maxItems": 17
+                  "maxItems": 129
                 },
                 "minItems": 2,
                 "maxItems": 20001
@@ -108,7 +108,19 @@
                       "additionalProperties": false
                     },
                     "minItems": 3,
-                    "maxItems": 18
+                    "maxItems": 130
+                  },
+                  "slice": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["start_index", "end_index", "start_h", "end_h", "total_points"],
+                    "properties": {
+                      "start_index": {"type": "integer", "minimum": 0},
+                      "end_index": {"type": "integer", "minimum": 1},
+                      "start_h": {"type": "number", "minimum": 0},
+                      "end_h": {"type": "number", "exclusiveMinimum": 0},
+                      "total_points": {"type": "integer", "minimum": 2, "maximum": 20001}
+                    }
                   },
                   "interval_h": {
                     "type": "number",

@@ -2,6 +2,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { requireMaterial } from "./frozen-units.js";
+import { intensive } from "../shared/intensive.js";
 import { Fault } from "../shared/fault.js";
 import { concentrationNumerator } from "../shared/udm-units.js";
 import { selection, measure, evidence, edgePoint, frozenMeasure, transferRateUnit, frozenBasis, concentrationUnit, transformEvidence, finite, invalid, pointer } from "./result-metrics.js";
@@ -90,6 +92,9 @@ const labels = {concentration:"浓度", inventory:"节点库存", inflow:"节点
 export async function engineeringPoint(data, q, index, projects, respond) {
   const p = data.job.payload, names = p.component_schema.components, metric = q.metric;
   const component = q.component, id = q.object_id;
+  if (metric!=="concentration") requireMaterial(p,component);
+  if (Array.isArray(q.product_components)) for (const key of q.product_components) requireMaterial(p,key);
+  if (Array.isArray(q.estimate_terms)) for (const t of q.estimate_terms) requireMaterial(p,t?.component);
   const flowMetric = metric === "throughput" || metric === "specific_load";
   const sources = checkedEdges(q.source_edges,p,"分子边界");
   if (sources && (!flowMetric || id !== undefined)) invalid("使用分子水力边时请选择输送量或单位产品负荷，并省略 object_id");
@@ -114,7 +119,7 @@ export async function engineeringPoint(data, q, index, projects, respond) {
   }
   const native = !estimate && frozenMeasure(p,component);
   const factor = native?.reportFactor ?? 1;
-  const byMass = !estimate && kind(component) === "mass";
+  const byMass = !estimate && !intensive(p.component_schema,component) && kind(component) === "mass";
   const selectedBasis = (k, target) => frozenBasis(data,k,target) || null;
   const nodeSelection = !estimate && !!node && selection(data,{metric:"node",component,object_id:id});
   let basis = nodeSelection ? selectedBasis(component,nodeSelection) : null;
@@ -182,7 +187,7 @@ export async function engineeringPoint(data, q, index, projects, respond) {
     unit = business ? "元/m³" : sel.unit;
     if (raw === null) reason = "排口流量为零";
     basis = selectedBasis(component,sel);
-    label = business ? label : node.is_outlet ? "排口流量加权浓度" : "节点存储浓度";
+    label = sel.intensive ? sel.intensive.quantity==="temperature" ? "温度" : "水龄" : business ? label : node.is_outlet ? "排口流量加权浓度" : "节点存储浓度";
     formula = (node.is_outlet ? "Σ[Q × (aC + b)] / ΣQ" : "C") + (business ? " × 业务换算系数" : "");
     if (business) {
       operands.push("模型浓度 " + (raw ?? "无流量") + " " + sel.unit);

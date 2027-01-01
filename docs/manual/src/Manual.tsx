@@ -79,7 +79,9 @@ const skills = [
   ["aw-udm-authoring", "编写、批量写入、校验和绑定 UDM"],
   ["aw-clarifier-setup", "沉淀池选型、颗粒分流与库存核算、一维预跑标定三区，见下一章"],
   ["aw-bsm1-benchmark", "BSM1 五池流程与 IWA 参考值核验"],
-  ["aw-run-compare", "多工况运行、命名工况与结果比较"],
+  ["aw-model-review", "按对象或提案审查模型，合并保存初值与逐池参数"],
+  ["aw-long-run", "进水原表切片、分段衔接与跨段统计"],
+  ["aw-run-compare", "独立工况批量试算、补算、命名工况与结果比较"],
   ["aw-udm-daily-rates", "日制动力学参数与时间换算"],
   ["aw-softening-basis", "以 CaCO₃ 计的软化池计量"],
   ["aw-custom-quantities", "件、吨、元、kWh 等非水处理计量与用词"],
@@ -227,7 +229,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
           </section>
 
           <Section id="install" title="安装与计算环境">
-            <p>Lite {BUILD} 支持 DSH 0.4.x 和 0.3.x，安装范围为 <code>{engines.dsh}</code>。已在 DSH <code>{DSH}</code>、0.3.0-rc.5 和 0.3.0-rc.2 上验证。升级后可恢复 Lite 0.3.0 的完整备份。本版提供开环建模和 NumPy/SciPy CPU 计算。桌面版 DSH 自带 Node.js，使用 Web CLI 时需要 Node.js <code>{engines.node}</code>。首次计算时，插件从 GitHub Releases 下载本平台的 CPython 3.11、NumPy 和 SciPy，并校验 SHA-256，之后可离线运行。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载离线计算包。</p>
+            <p>Lite {BUILD} 支持 DSH 0.4.x 和 0.3.x，安装范围为 <code>{engines.dsh}</code>。本版界面回归使用 DSH <code>{DSH}</code>。升级后可恢复 Lite 0.3.0 和 0.3.1 的完整备份。本版提供开环建模和 NumPy/SciPy CPU 计算。桌面版 DSH 自带 Node.js，使用 Web CLI 时需要 Node.js <code>{engines.node}</code>。首次计算时，插件从 GitHub Releases 下载本平台的 CPython 3.11、NumPy 和 SciPy，并校验 SHA-256，之后可离线运行。网络受限时可从<a href={repo + "/releases/latest"}>发布页</a>下载离线计算包。</p>
             <table className={css.table}>
               <thead><tr><th>平台</th><th>离线计算包</th></tr></thead>
               <tbody>
@@ -469,7 +471,7 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
           </Section>
 
           <Section id="agent" title="与 Agent 协作">
-            <p>绑定项目后，Agent 用五个建模工具读写当前项目，并沿用会话原有的文件、命令、技能与子 Agent 权限。画布顶部「新建」右侧选择模式：</p>
+            <p>绑定项目后，Agent 用六个建模工具读写当前项目，并沿用会话原有的文件、命令、技能与子 Agent 权限。画布顶部「新建」右侧选择模式：</p>
             <table className={css.table}>
               <thead><tr><th>模式</th><th>Agent 的修改</th><th>要求计算时</th></tr></thead>
               <tbody>
@@ -536,6 +538,8 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
                   <li><strong>确认应用到反应池</strong>保存为新版本并绑定；「预检运行」旁显示绑定的 UDM 版本。</li>
                 </ol>
                 <h3>多池与参数覆盖</h3>
+                <p>单份定义最多包含 128 个组分、128 个过程和 256 个参数，v2 另支持 128 个中间量。草稿上限为 256 KiB。公式编辑器显示当前过程的速率单位，能识别 where、比较和幂运算，并提示缺少运算符或参数数量错误。</p>
+                <p>水温可用 °C 或 K，水龄用 h。两者按流量混合，水龄还会随时间增长。请逐池填写初值。库存、负荷和桑基图只计物料。</p>
                 <p>多个反应池可共用同一模型并逐池覆盖参数；「批量覆盖同版本参数」一次改多池。「运行设置 → 本次运行的反应池绑定」逐池查看，草稿有问题时可「恢复 v… 绑定版草稿」。</p>
                 <h3>项目计量</h3>
                 <p>可登记自定义计量种类、单位和带来源的换算倍率，以总量或每体积单位建模；库存、负荷与反应报表使用运行冻结的定义。</p>
@@ -544,6 +548,10 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
           </Section>
 
           <Section id="run" title="预检与运行">
+            <h3>多段续算</h3>
+            <p>让助手按原进水表切片，相邻两段共用一个端点。在运行记录中选父保存点，点「检查衔接」。工艺相同可用「严格续算」。工艺变化后选择「仅继承初值」，核对沿用的节点和组分，再预检新工况。</p>
+            <h3>独立工况批量试算</h3>
+            <p>例如向助手提出「用当前混合槽分别试算进水 COD 为 150、200、250 mg/L 的三行工况，按出水均值汇总」。助手用 <code>aw_batch</code> 提交工况表，最多 64 行、32 列。每行从同一个冻结基准开始，整批预检和确认后逐行运行。可在运行栏查看进度和停止整批，按批次编号补算指定行。试算保留正式模型的原值。</p>
             <ol className={css.steps}>
               <li><strong>预检运行</strong>冻结当前修订的计算输入，生成确认单「项目 · 时长」：起点、进水、计算、工艺和评价；校验信息里有输入摘要与环境版本。</li>
               <li><strong>确认运行</strong>开始求解。运行记录胶囊显示已用时间和占超时上限的比例，「停止」可中止。</li>
@@ -580,6 +588,8 @@ export default function Manual({ dark, setDark }: { dark: boolean; setDark: (dar
               <li><b>六组同屏</b>：基准 A 与最多五组对照 B–F，节点色条标出各组位置，卡片逐组给出读数。</li>
               <li><b>结果卡片</b>：线性 / 对数曲线（近乎恒定的序列画成平线）、质量账、按 UDM 过程分项的物料去向、全流程桑基图（可按分区成图、叠加或并排对照、切换表格并导出 SVG/PNG）。</li>
               <li><b>热力图</b>：节点 × 时间、组分 × 节点，可切到对照组或看差值。</li>
+              <li><b>时间窗统计</b>　只选一组运行，选择节点、排口或水力边，设置起止时刻和阈值，点「计算统计」。节点均值按时间加权，排口和水力边按流量加权。P95 取窗口内原始保存点的第 95 百分位。超限按严格大于阈值计时和计次。</li>
+              <li><b>运行历史</b>　运行记录以及 A–F 菜单按每页 20 条加载更早记录。对照菜单只统计成功的运行。</li>
               <li><b>原始证据</b>：每个读数可展开到原始保存点；选定时间窗后就地校验，点「全部时间」回到全程。</li>
               <li><b>对话追溯</b>：<code>aw_read_result</code> 回执的「查看原始数据」回到对应运行和原始行。</li>
             </ul>

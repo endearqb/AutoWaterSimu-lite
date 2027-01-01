@@ -1,9 +1,28 @@
 ---
 name: aw-run-compare
-description: 在 AutoWaterSimu 运行仿真、做多工况参数对比或读取比较结果时使用，给出最少调用的运行循环、工况保存和结果查询方法。
+description: 在 AutoWaterSimu Lite 用 aw_batch 批量试算、补算和汇总独立工况，运行仿真、做多工况参数对比或读取比较结果时使用，给出最少调用的运行循环、工况保存和结果查询方法。
 ---
 
 # 运行和工况对比
+
+## 同一基准的独立工况
+
+两个以上独立工况且变化项均在下列类型内，用 `aw_batch` 一次提交整表，无需逐行保存修改。单个工况或逐个确认用 `aw_run`。公式、拓扑或组分定义改变时先按原流程审阅并保存新基准。下一段依赖上一段的末态时用 `aw-long-run`。
+
+1. 从概览取 `project_id`、`expected_revision=revision` 和 `expected_generation=generation`。仅预检用 `action=prepare`，要求运行用 `run`。两者随表传这三个字段、全新 UUID `request_id` 和 `plan`。原样重传沿用原请求号。已有预检单只传 action、project_id、新 request_id、sim_batch_id、plan_sha256。
+2. `plan.columns` 按顺序列出 id、kind、object_id 或显式 object_ids、unit。initial 加 component，volume 和 flow_rate 指明节点或固定边，edge_transform 加 component 与 field（a 或 b），udm_parameter 和 transfer_parameter 加 parameter，setting 用 object_id=project 和 field。每行 `rows` 给唯一 case_id 和等长 values。BASE 保留各自基准，DEFAULT 仅用于恢复绑定池参数默认值。单批最多 64 行、32 列、512 个展开目标，整请求 256 KiB。脚本制表同时计算 `plan.input_checks`，每列 ID 对应 {sum,weighted_sum}，后者按从 1 起的行号乘数值再相加。保留值和枚举不计入合计。按 column_summary 复核。
+3. 需要的读数放进 `plan.metrics`，最多 32 项。每项给 id、op、metric、object_id、component。末值用 final，保存点用 point 加 index 或 time_h，库存差用 delta、inventory 加 from_h 和 to_h。均值 mean、累计负荷 total_load、超限 exceedance 加 threshold、分位 quantile 加 p 均给时间窗。只报已核验的读数与单位，业务比值另算。
+4. 超过 8 秒先返回 `checking` 时，告知编号和建议时间，按 `suggested_check_after_s` 用编号查 `status`。手动模式离开原调用后不会自动弹出批准或通知。若为 `prepared`，仅预检到此结束。用户要求运行时用新 request_id、原 sim_batch_id 和 plan_sha256 发起一次 run。仅在 `accepted=true` 后等 DSH 的一次后台完成通知，接收不代表成功。不要轮询或用脚本等待。预检失败用 status、detail=errors。撤销预检、待审、执行分别用 cancel、全新 request_id 和 target=check、review（带 plan_sha256）、execution。
+5. 用 `results` 整批取数，带 project_id、sim_batch_id。summary 读预声明指标，state 加 node_ids 和 components 读末态，query 加 metrics 补查。条件保持不变，按 next_cursor 翻页，勿逐行调用 aw_read_result。未核验或缺失值不能当作零。编号遗失用 status 不带编号找回。用户要求补算时，用 run 和当前修订、代次、来源 source_sim_batch_id、case_ids，必要时 replacement_rows 替换完整行，重新预检和授权。
+
+占槽返回 `BUSY` 且 `context.state=prepared` 时，原预检单保留至原到期时间。待槽释放后按上面的编号和摘要重新申请，仍需的批准须重新取得。`reason_code=slot_quarantined` 时请用户确认旧计算进程已退出，再重启计算宿主并复核记录。
+
+每行限时 1–600 秒，单次运行最多保存 2,560,000 个数值，整批最多 10,240,000 个。整批共用一个运行槽，串行读取冻结输入。正式修改初值和参数请用 `aw-model-review` 的合并预览。
+
+## 读数与时间窗
+
+- 全厂状态用 `aw_read_result(mode="state",run_id)`，可带 `object_id`、`index` 或 `time_h`。指定节点批读时用 `mode="rows",metric="node",object_id,indices,components`。按原始索引取数，每次最多 2,048 个保存点、128 个组分。用相同条件和 `next_cursor` 翻页。
+- 用 `mode="aggregate"` 计算单次运行中节点、排口或水力边的窗口统计。详见 `aw-long-run`。水力边按变换后的值读取。水温和水龄按各自的单位显示，排除在质量、库存、负荷和桑基图之外。
 
 ## 一次运行
 

@@ -60,7 +60,7 @@ test("DSH 的真实作用域、调度、同名替换和恢复冲突回滚", asyn
     output: { schema: { type: "object", additionalProperties: true }, render: () => [] },
     execute: () => ({ name }),
   });
-  const names = ["aw_project", "aw_read_model", "aw_read_result", "aw_run", "aw_update_model"];
+  const names = ["aw_project", "aw_read_model", "aw_read_result", "aw_run", "aw_update_model", "aw_batch"];
   const definitions = registerDomainTools(ctx, ...names.map(tool));
   const call = async (name, args = {}) => (await tools.execute({
     agent: first, signal: AbortSignal.timeout(3000),
@@ -77,11 +77,16 @@ test("DSH 的真实作用域、调度、同名替换和恢复冲突回滚", asyn
   occupied();
   installModelOnlyProfile(ctx, definitions);
   events.get("agent/created")({ agent: first });
-  assert.deepEqual(tools.getAll(first).map(d => d.name).sort(), [...names, "skill"]);
+  assert.deepEqual(tools.getAll(first).map(d => d.name).sort(), [...names, "skill"].sort());
   assert.deepEqual((await call("aw_run")).value, { name: "aw_run" });
   const loaded = (await call("skill", {name: "aw-clarifier-setup"})).value;
   assert.equal(loaded.provider, "autowatersimu-lite");
   assert.match(loaded.content, /一维预跑标定三区/);
+  for (const name of ["aw-model-review", "aw-long-run", "aw-run-compare", "aw-udm-authoring"]) {
+    const result = await call("skill", {name});
+    assert.equal(result.value?.name, name);
+    assert(result.value.content.includes("AutoWaterSimu"),name);
+  }
   assert.equal((await call("skill", {name: "unknown"})).isError, true);
   const unshadow = first.ctx.get("tools").register(tool("aw_run"));
   assert.equal(tools.get("aw_run", first), undefined);

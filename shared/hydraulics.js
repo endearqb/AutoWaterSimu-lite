@@ -1,6 +1,6 @@
 import { Fault, componentFields } from "./document.js";
 import { graphLimits } from "./solver-settings.js";
-import { sampleColumn, seriesSummary, validateSeries } from "./inlet-series.js";
+import { activeSeries, sampleColumn, seriesSummary, validateSeries } from "./inlet-series.js";
 
 function fault(code, detail, context = {}) {
   throw Object.assign(new Fault(code, 422, detail), { context });
@@ -84,7 +84,7 @@ export function compileHydraulics(g, { hours, time_h = 0 } = {}) {
         node_id: n.id,
         edge_ids: outgoing.map((e) => e.id),
       });
-    const forcing = n.forcing;
+    const forcing = activeSeries(n.forcing, hours);
     inlets.push({
       node_id: n.id,
       flow_rate: forcing

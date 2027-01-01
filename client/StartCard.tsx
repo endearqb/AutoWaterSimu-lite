@@ -273,6 +273,16 @@ export default function StartCard({
                 key={value}
                 type="button"
                 role="radio"
+                tabIndex={where===value ? 0 : -1}
+                onKeyDown={e=>{
+                  if (!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key)) return;
+                  e.preventDefault();
+                  const first=e.key==="Home" || (e.key!=="End" && value==="pick");
+                  const choices=e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button[role="radio"]');
+                  const next=choices?.[first?0:1];
+                  next?.focus();
+                  next?.click();
+                }}
                 aria-checked={where === value}
                 disabled={!!busy}
                 onClick={() => {

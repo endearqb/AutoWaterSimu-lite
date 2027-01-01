@@ -1,0 +1,24 @@
+.panel {
+  pointer-events: auto;
+  min-height: 0;
+  max-height: 40vh;
+  max-width: min(100%, 680px);
+  overflow: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--dsw-alias-border-primary, #80808045);
+  background: var(--dsw-alias-bg-layer-1, Canvas);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px #1112;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.line { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.chip { text-align:start; color:inherit; font:inherit; padding:4px; border:0; background:transparent; cursor:pointer; }
+.chip:hover { text-decoration:underline; }
+.panel :focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+.scroll { overflow:auto; max-height:22vh; margin:6px 0; }
+.scroll table { border-collapse:collapse; min-width:100%; text-align:start; }
+.scroll th, .scroll td { border-bottom:1px solid #80808040; padding:4px 8px; white-space:nowrap; }
+.scroll small { display:block; max-width:25ch; white-space:normal; font-weight:400; }

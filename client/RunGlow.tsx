@@ -46,6 +46,16 @@ export function useRunGlowPreference(): [boolean, (on: boolean) => void] {
   return [enabled, change];
 }
 
+/** The workspace around a hidden anchor; an edge light covers all of it. */
+export function useWorkspaceFrame(): [React.RefObject<HTMLSpanElement | null>, HTMLElement | null] {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [frame, setFrame] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setFrame(anchor.current?.closest<HTMLElement>(".aw-workspace") ?? anchor.current?.parentElement ?? null);
+  }, []);
+  return [anchor, frame];
+}
+
 const BREATH_S = 5;
 
 /** Seconds per breath: resting until half the limit, then quickening to 1.2 s at the limit. */
@@ -63,12 +73,8 @@ export default function RunGlow({ runId, status, progress, enabled }: RunGlowPro
   const [ending, setEnding] = useState<Ending | null>(null);
   const liveRun = useRef<string | undefined>(undefined);
   const live = progress != null;
-  const anchor = useRef<HTMLSpanElement>(null);
   const light = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    setFrame(anchor.current?.closest<HTMLElement>(".aw-workspace") ?? anchor.current?.parentElement ?? null);
-  }, []);
+  const [anchor, frame] = useWorkspaceFrame();
 
   useEffect(() => {
     if (live) {

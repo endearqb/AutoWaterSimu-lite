@@ -108,10 +108,6 @@ export function matrixSigns(c: Candidate | null) {
   return c.processes.map((p) => c.components.map((v) => signOf(coefficient(p, v.name))));
 }
 
-const symbol = /[A-Za-z_][A-Za-z0-9_]*/g;
-export const symbolsOf = (expr: string) => new Set(expr.match(symbol) ?? []);
-export const renameSymbol = (expr: string, from: string, to: string) => expr.replace(symbol, (t) => (t === from ? to : t));
-
 const fieldLabels: Record<string, string> = {
   name: "名称",
   description: "业务机理与假设",

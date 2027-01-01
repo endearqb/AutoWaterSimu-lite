@@ -69,6 +69,8 @@
       "enum": ["simulation.material_balance.v1", "simulation.asm1slim.v1", "simulation.asm1.v1", "simulation.asm3.v1", "simulation.udm.v1"]
     },
     "component_schema": { "type": "object", "properties": {
+      "quantity_classes": false,
+      "components": {"type":"array","maxItems":128,"items":{"type":"string"}},
       "flux_units": {"type":"object","additionalProperties":{"type":"string"}},
       "authored_units": {"type":"object","additionalProperties":{"type":"string"}},
       "quantity_kinds": {"type":"array","maxItems":32,"items":{

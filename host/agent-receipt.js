@@ -93,6 +93,7 @@ export function resultReceipt(v) {
 }
 
 export const render = {
+  batch: (_args,v) => json(v),
   model: (args, v) => json(args?.view === "hydraulics" ? hydraulicsReceipt(v) : v),
   update: (args, v) => json(["udm_draft", "udm_validate"].includes(args?.mode) ? draftReceipt(args, v) : proposalReceipt(v)),
   project: (_args, v) => json(proposalReceipt(v)),

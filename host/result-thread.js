@@ -1,9 +1,11 @@
 import { parentPort } from "node:worker_threads";
 import { isDeepStrictEqual } from "node:util";
 import { Fault } from "../shared/fault.js";
+import { readMetrics } from "./batch-metrics.js";
 import { readResult } from "./results.js";
 import { waterPoint, massPoint } from "./engineering.js";
 import { sankeyPoint } from "./result-sankey.js";
+import { checkLink } from "./continuation-check.js";
 import { applyContinuation, continuationPoint } from "./continuation.js";
 import { weatherAssessment } from "./weather-assessment.js";
 import { prepareWeather } from "./bsm1-weather.js";
@@ -20,6 +22,7 @@ function execute(task, signal) {
     const output = verifyResult(dir,record,parsed);
     return {parsed,output};
   }
+  if (op === "batch-metrics") return readMetrics(readVerified({dir,r:record},cache),args);
   if (op === "saved") return verifySaved(dir,record);
   if (op === "failed") return verifyFailure(dir,record);
   const loaded = new Map();
@@ -30,10 +33,12 @@ function execute(task, signal) {
       return loaded.get(id);
     },
   };
+  if (op === "check-link") return checkLink(runs.result(entry,args.run_id),model,args.payload,args);
   if (op === "continuation") {
     const source = runs.result(entry,args.run_id);
-    const parent = applyContinuation(args.payload,model,source,args.index);
-    return {payload:args.payload, parent, assessment:weatherAssessment(args.payload,source,parent.seed)};
+    const parent = applyContinuation(args.payload,model,source,args.index,{mode:args.mode});
+    parent.summary.is_last = parent.seed.index === source.series.timestamps.length - 1;
+    return {payload:args.payload, parent, assessment:args.mode==="seed" ? undefined : weatherAssessment(args.payload,source,parent.seed)};
   }
   if (op === "weather") {
     const seed = prepareWeather(args.payload,runs.result(entry,args.run_id),model.project_id,args.weather);

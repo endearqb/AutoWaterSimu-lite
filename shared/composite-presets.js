@@ -1,5 +1,6 @@
 // The project's component bases and ready-made composites. Kept apart from composites.js so
 // that the document model, which the generic compiler loads, never reaches benchmark units.
+import { isIntensive } from "./intensive.js";
 import { basisAliases } from "./udm-units.js";
 import { bsm1ConcentrationUnit } from "./bsm1-units.js";
 import { componentFields } from "./document.js";
@@ -8,7 +9,7 @@ import { numeratorOf } from "./composites.js";
 /** Concentration units of the project's components, with the benchmark's bases for BSM1. */
 export function componentBases(graph) {
   const kinds = graph.metadata?.quantity_kinds;
-  const fields = componentFields(graph);
+  const fields = componentFields(graph).filter(f=>!isIntensive(f));
   let aliases;
   try {
     aliases = basisAliases(fields, kinds);

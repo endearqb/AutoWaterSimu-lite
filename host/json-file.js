@@ -3,6 +3,22 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { Fault } from "../shared/fault.js";
 
+// Node does not expose directory handles suitable for fsync on Windows.
+/** @param {string} directory */
+export function syncDirectory(directory) {
+  if (process.platform === "win32") return;
+  let fd;
+  try {
+    fd = fs.openSync(directory, "r");
+    fs.fsyncSync(fd);
+  } catch (error) {
+    if (!(error instanceof Error) || !("code" in error) || typeof error.code !== "string" ||
+        !["EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"].includes(error.code)) throw error;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 const encode = value => Buffer.from(JSON.stringify(value, null, 2) + "\n");
 const checksum = bytes => createHash("sha256").update(bytes).digest("hex");
 const journal = root => path.join(root, ".aw-pending.json");

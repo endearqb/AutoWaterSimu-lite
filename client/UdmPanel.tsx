@@ -5,6 +5,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { Button, SegmentedTabs, Switch, Tag, type TagTone } from "@deepseek-ai/dsh-client-ui-primitives";
+import { renameSymbol, symbolsOf } from "./upstream/expressionEditorUtils";
 import UdmFormula, { Tokens } from "./UdmFormula";
 import KineticsDefinition, {type ReactionCatalog} from "./KineticsDefinition";
 import { useI18n } from "./locales";
@@ -15,10 +16,8 @@ import {
   fieldName,
   issueMessage,
   reactorState,
-  renameSymbol,
   rowSum,
   signOf,
-  symbolsOf,
   tabOf,
   type Candidate,
   type Change,
@@ -208,6 +207,7 @@ export default function UdmPanel({
   const { t } = useI18n();
   const panelTitle = <small>{t("udm.panel.title")}</small>;
   const [tab, setTab] = useState<Tab>("matrix");
+  const savingNow=useRef(false);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const validation = useRef<AbortController | null>(null);
@@ -366,7 +366,8 @@ export default function UdmPanel({
   const free = (editor.keys ?? []).filter((k) => !candidate.components.some((v) => v.canonical === k));
 
   async function save(check = false) {
-    if (locked || s.conflicted) return;
+    if (locked || s.conflicted || savingNow.current) return;
+    savingNow.current=true;
     setLocal((prev) => ({ ...prev, reviewRevision: null }));
     setSaving(true);
     try {
@@ -379,6 +380,7 @@ export default function UdmPanel({
       if (check && (await validate("udm-preview", current)))
         setLocal((prev) => ({ ...prev, reviewRevision: current.expected_draft_revision }));
     } finally {
+      savingNow.current=false;
       setSaving(false);
     }
   }
@@ -403,6 +405,7 @@ export default function UdmPanel({
   ];
 
   function onCoefKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode===229 || e.currentTarget.readOnly) return;
     if (!["ArrowUp", "ArrowDown", "Enter"].includes(e.key)) return;
     const { row, col } = e.currentTarget.dataset;
     const next = root.current?.querySelector<HTMLInputElement>(
@@ -915,6 +918,8 @@ export default function UdmPanel({
           anchor={formula.anchor}
           sheet={root.current}
           process={candidate.processes[formula.row].name || "过程 " + (formula.row + 1)}
+          rateUnit={candidate.schema_version ? candidate.processes[formula.row].rate_unit ?? "" : "mg/L/h"}
+          singleBasis={!candidate.schema_version}
           value={candidate.processes[formula.row].rate_expr}
           components={names}
           parameters={params}

@@ -131,8 +131,10 @@ export function frameCells(frame: Frame, kind: string, id: string): { a: number 
       if (g.status !== "ok") return g.status === "ended" || g.status === "not_started" || g.status === "no_point" ? { status: g.status } : null;
       const v = row?.groups?.[k] ?? null;
       const delta = finite(v) && finite(a) ? v - a : null;
-      const percent = delta !== null && a !== 0 ? (delta / (a as number)) * 100 : null;
-      return { index: (g as { index: number }).index, value: v, delta, percent, ...(delta !== null && a === 0 && { percent_reason: "ZERO_BASELINE" }) };
+      const affine = kind === "node" && frame.frame.unit === "°C";
+      const percent = !affine && delta !== null && a !== 0 ? (delta / (a as number)) * 100 : null;
+      return { index: (g as { index: number }).index, value: v, delta, percent,
+        ...(delta !== null && percent === null && { percent_reason: affine ? "AFFINE_UNIT" : "ZERO_BASELINE" }) };
     }),
   };
 }
@@ -168,7 +170,7 @@ export function GroupCurveTab(p: Props & { metric: string; setMetric: (m: string
   return (
     <div className={card.pane}>
       <div className={css.controls}>
-        {outlet && (
+        {outlet && frame.frame.quantity_class!=="intensive" && (
           <div className={card.switch} role="group" aria-label={words.effluent + "指标"}>
             {[
               ["effluent", "浓度"],

@@ -58,7 +58,7 @@
               "type": "number"
             },
             "minProperties": 1,
-            "maxProperties": 64
+            "maxProperties": 128
           }
         },
         "required": [
@@ -68,7 +68,7 @@
         "additionalProperties": false
       },
       "minProperties": 0,
-      "maxProperties": 64
+      "maxProperties": 256
     },
     "definitions": {
       "type": "array",
@@ -107,7 +107,7 @@
         "maxLength": 512
       },
       "minProperties": 1,
-      "maxProperties": 64
+      "maxProperties": 128
     },
     "edges": {
       "type": "array",

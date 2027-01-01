@@ -1,5 +1,7 @@
 import { basisAliases, customConversion, quantity } from "./udm-units.js";
+import { isIntensive, convertTemperature, rangeError } from "./intensive.js";
 import { Fault } from "./fault.js";
+import { graphLimits } from "./solver-settings.js";
 
 const fail = (detail) => {
   throw new Fault("INVALID_FORCING", 422, detail);
@@ -54,7 +56,7 @@ function header(line) {
   const names = parts(line, sep);
   if (
     !names.length ||
-    names.length > 128 ||
+    names.length > graphLimits.components + 2 ||
     names.some((n) => !n || n.length > 160) ||
     new Set(names).size !== names.length
   )
@@ -89,11 +91,16 @@ function planMapping(mapping, fields, kinds, volume) {
       m.unit.length > 120
     )
       fail("缺少列映射或单位 · " + key);
-    let scale;
+    let scale, field;
     if (i === 0) scale = Object.hasOwn(timeScales, m.unit) && timeScales[m.unit];
     else if (i === 1) {
       const u = m.unit.replace("m3", "m³");
       scale = Object.hasOwn(flowScales, u) && flowScales[u];
+    } else if (isIntensive(fields[i-2])) {
+      field=fields[i-2];
+      if (field.quantity==="temperature" && ["°C","K"].includes(m.unit)) {
+        scale=1;
+      } else if (field.quantity==="water_age" && Object.hasOwn(timeScales,m.unit)) scale=timeScales[m.unit];
     } else {
       const f = fields[i - 2],
         from = quantity(m.unit, f.basis, aliases),
@@ -116,7 +123,7 @@ function planMapping(mapping, fields, kinds, volume) {
           " 无法换算到 " +
           (i === 0 ? "h" : i === 1 ? "m³/h" : fields[i - 2].unit),
       );
-    return { key, column: m.column, unit: m.unit, scale };
+    return { key, column: m.column, unit: m.unit, scale, field };
   });
 }
 function checkInterval(interval) {
@@ -143,8 +150,11 @@ export function importSeries({ name, text, mapping, interval_h }, fields, sha256
     if (cells.length !== names.length) fail("第 " + (i + 1) + " 行列数不符");
     const row = indices.map((index, j) => {
       const raw = cells[index],
-        v = Number(raw) * plan[j].scale;
-      if (!numberPattern.test(raw) || !Number.isFinite(v) || v < 0)
+        v = plan[j].field?.quantity==="temperature" ? convertTemperature(plan[j].field,Number(raw),plan[j].unit)
+          : Number(raw) * plan[j].scale;
+      const error=plan[j].field && rangeError(plan[j].field,v);
+      if (error) fail("第 "+(i+1)+" 行 "+error);
+      if (!numberPattern.test(raw) || !Number.isFinite(v) || (!plan[j].field && v < 0))
         fail("第 " + (i + 1) + " 行 " + plan[j].column + " 需要非负有限数值");
       return v;
     });
@@ -173,7 +183,7 @@ export function importSeries({ name, text, mapping, interval_h }, fields, sha256
 // Native project imports contain normalized rows. Recheck the metadata and units before using them.
 export function validateSeries(s, fields, kinds, volume) {
   if (
-    !validKeys(s, ["times_h", "columns", "units", "values", "interpolation", "source"]) ||
+    !validKeys(s, ["times_h", "columns", "units", "values", "interpolation", "source", "window"]) ||
     s.interpolation !== "linear" ||
     !validKeys(s.source, ["name", "sha256", "mapping", "interval_h"]) ||
     typeof s.source.name !== "string" ||
@@ -200,6 +210,8 @@ export function validateSeries(s, fields, kinds, volume) {
     s.values.length !== s.times_h.length
   )
     fail("进水表的时间轴、组分或单位与项目不匹配");
+  if (s.window !== undefined) checkWindow(s);
+  const columns=s.columns.map(k=>fields.find(f=>f.key===k && isIntensive(f)));
   for (let i = 0; i < s.times_h.length; i++) {
     const h = s.times_h[i],
       row = s.values[i];
@@ -209,14 +221,58 @@ export function validateSeries(s, fields, kinds, volume) {
       (s.source.interval_h !== undefined && h !== i * s.source.interval_h) ||
       !Array.isArray(row) ||
       row.length !== units.size ||
-      row.some((x) => !Number.isFinite(x) || x < 0)
+      row.some((x,j) => !Number.isFinite(x) || (x < 0 && !columns[j]))
     )
       fail("进水表第 " + (i + 2) + " 行时间或数值无效");
+    for (const [j,f] of columns.entries()) {
+      const error=f && rangeError(f,row[j]);
+      if (error) fail("进水表第 "+(i+2)+" 行 "+error);
+    }
   }
 }
-export function seriesSummary(s) {
+function checkWindow({window, times_h}) {
+  if (!validKeys(window,["start_index","end_index"]) ||
+      !Number.isSafeInteger(window.start_index) || !Number.isSafeInteger(window.end_index) ||
+      window.start_index < 0 || window.end_index <= window.start_index || window.end_index >= times_h.length)
+    fail("进水切片需要原表内从 0 编号的起止点，起点须早于终点");
+}
+
+// Keep all original samples in the project for the next proposal. Only the selected
+// closed interval, its absolute offsets and the original source go into the worker.
+export function activeSeries(s, hours) {
+  if (s?.window === undefined) return s;
+  checkWindow(s);
+  const {window,...raw}=s;
+  const {start_index:a,end_index:b}=window, start_h=s.times_h[a], end_h=s.times_h[b];
+  const slice={...window,start_h,end_h,total_points:s.times_h.length};
+  const times_h=s.times_h.slice(a,b+1).map((t,i) =>
+    s.source.interval_h === undefined ? t-start_h : i*s.source.interval_h);
+  // Subtracting absolute sample times can make a complete window appear
+  // too short (e.g. 0.3 - 0.1). Snap only the cut, never the source table.
+  if (hours > times_h.at(-2) && Math.abs(times_h.at(-1)-hours) <= 4*Number.EPSILON*end_h)
+    times_h[times_h.length-1]=hours;
+  return {...raw,times_h,values:s.values.slice(a,b+1),source:{...s.source,slice}};
+}
+
+// Locate in the original, uncut axis. A neighbouring sample is a hint, never
+// an instruction to silently round the requested segment boundary.
+function sampleLookup(times, requested_h) {
+  if (!Number.isFinite(requested_h) || requested_h<0) throw new Fault("INVALID_INPUT",422,"原表时刻须为非负小时数");
+  const info={requested_h,total_points:times.length,original_end_h:times.at(-1)};
+  const point=i=>i<0 || i>=times.length ? null : {index:i,time_h:times[i]};
+  const next=times.findIndex(t=>t>=requested_h);
+  const i=next===-1 ? times.length : next;
+  if (times[i]===requested_h) return {...info,...point(i)};
+  const equal=[i-1,i].filter(j=>Math.abs(times[j]-requested_h)<=4*Number.EPSILON*requested_h);
+  return equal.length===1 ? {...info,...point(equal[0])} :
+    {...info,index:null,before:point(i-1),after:point(i)};
+}
+
+export function seriesSummary(input,requested_h) {
+  const s = activeSeries(input);
   return {
     source: s.source,
+    ...(requested_h!==undefined && {lookup:sampleLookup(input.times_h,requested_h)}),
     columns: s.columns,
     units: s.units,
     points: s.times_h.length,

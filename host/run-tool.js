@@ -32,7 +32,7 @@ export function registerRuns(ctx, runs, projects, output, setup) {
         "计算在后台进行，完成后会话会收到完成通知：启动后不要轮询 status，也不要 sleep 等待，可以结束本轮或做别的事；收到通知后直接用 aw_read_result 读结果，失败时用 status(run_id) 看原因。" +
         "预检报缺初值时按 context.missing 用 fill_missing_initials 一次补齐。确认单约 10 分钟后过期，过期、被替换或输入变化时用 reprepare 传原 run_id 和 job_sha256，或重新 run。" +
         "environment 查询计算环境，宿主所有者可用 setup 申请一次性批准准备计算环境。Lite 使用 NumPy/SciPy CPU 引擎。" +
-        "续算用 parent_run_id 和可选 parent_index（默认末点），先把子工况的进水和运行设置改好。BSM1 稳态、旱天、雨天和暴雨续跑的参数见 skill aw-bsm1-benchmark。" +
+        "check_continuation 带 expected_generation 只读核对进水切片和父段衔接。parent_mode=seed 只继承匹配的节点状态，工艺可不同。续算用 parent_run_id 和可选 parent_index（默认末点），先把子工况的进水和运行设置改好。BSM1 稳态、旱天、雨天和暴雨续跑的参数见 skill aw-bsm1-benchmark。" +
         "工况对比：save_scenario 用 run_id、job_sha256 和 name 保存冻结输入，list_scenarios 列出工况，prepare 或 run 可传 scenario_id 重跑、base_scenario_id 看差异，compare_scenarios 列出方程、参数、来源和其他输入的差别。" +
         "details 带 run_id 和 job_sha256，按 node_id 或 offset 读单池，section=network 读水力与进水。status 不带 run_id 时列出当前项目的运行历史；cancel 用 run_id。",
       parameters: {
@@ -41,7 +41,7 @@ export function registerRuns(ctx, runs, projects, output, setup) {
           required: true,
           enum: [
             "run",
-            "prepare",
+            "prepare", "check_continuation",
             "start", "details", "reprepare", "save_scenario", "list_scenarios", "compare_scenarios",
             "status",
             "cancel",
@@ -51,10 +51,12 @@ export function registerRuns(ctx, runs, projects, output, setup) {
         },
         model_id: { type: "string" },
         expected_revision: { type: "integer" },
+        expected_generation: { type: "integer" },
         engine: { type: "string", enum: ["numpy"] },
         time_limit_sec: { type: "integer" },
         parent_run_id: { type: "string" },
         parent_index: { type: "integer" },
+        parent_mode: { type: "string", enum: ["continue", "seed"], description: "默认 continue 要求父子工艺相同；seed 只继承节点状态，工艺可不同。" },
         steady_run_id: { type: "string" },
         dry_run_id: { type: "string" },
         weather: { type: "string", enum: ["dry", "rain", "storm"] },
@@ -105,6 +107,7 @@ export function registerRuns(ctx, runs, projects, output, setup) {
             if (ownerTurn !== await requireOwnerTurn(ctx, exec)) throw new Fault("OWNER_REQUIRED",403);
             return setup.start();
           }
+          if (args.action === "check_continuation") return await runs.checkContinuation(entry,args,exec.signal);
           if (args.action === "details") return reviewDetails(runs,entry,args);
           if (args.action === "save_scenario") return runs.saveScenario(entry,args);
           if (args.action === "list_scenarios") return {scenarios:runs.scenarios.list(entry)};

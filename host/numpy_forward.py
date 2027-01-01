@@ -43,7 +43,11 @@ def solve(job, directory, compatibility=None):
             concentrations = result.state[:, model.src[incoming], :-1] * model.a[incoming] + model.b[incoming]
             total = q.sum(axis=1)
             moving = total > 0
-            result.state[moving, i, :-1] = ((q[:, :, None] * concentrations).sum(axis=1)[moving] / total[moving,None])
+            mixed = (q[:, :, None] * concentrations).sum(axis=1)[moving] / total[moving,None]
+            if model.intensive:
+                # Intensive outlets were already evaluated in the kernel.
+                mixed[:, list(model.intensive)] = result.state[moving, i, :-1][:, list(model.intensive)]
+            result.state[moving, i, :-1] = mixed
     node_data = {
         name: {key: result.state[:, i, j].tolist() for j, key in enumerate([*model.names, "volume"])}
         for i, name in enumerate(model.node_ids)

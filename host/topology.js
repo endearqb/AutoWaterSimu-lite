@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
+import { classKeys, classError, classMap, intensive, isIntensive, rangeError, convertTemperature } from "../shared/intensive.js";
 import { importSeries, rescaleSeries, seriesSummary } from "../shared/inlet-series.js";
 import { basisAliases, basisKey, customMeasure, customConversion, quantity, rateUnitPreview, reportingBasis, stableBasisKey } from "../shared/udm-units.js";
 import {
   Fault,
   addableNodeLabels,
   components,
+  materialComponents,
   componentFields,
   componentUnit,
   missingInitials,
@@ -16,7 +18,8 @@ import {
   zoneColors,
   zonesOf,
 } from "../shared/document.js";
-import { compositeFormula, compositesOf } from "../shared/composites.js";
+import { compositeFormula, compositesOf, compositeTermMax } from "../shared/composites.js";
+import { graphLimits } from "../shared/solver-settings.js";
 import { presetOf, vocabularyKeys, vocabularyPresets, wordsOf } from "../shared/vocabulary.js";
 
 const options = {
@@ -37,6 +40,7 @@ const options = {
   set_transfer_definition: ["definition"],
   set_transfer_parameters: ["parameters"],
   import_forcing: ["file"],
+  slice_forcing: ["start_index","end_index"],
   clear_forcing: [],
   set_flow_rule: ["rule"],
   set_volume_mode: ["volume_mode"],
@@ -53,7 +57,7 @@ const options = {
 export const topologySchema = {
   type: "array",
   description:
-    "按顺序执行的拓扑提案。id 为稳定对象 ID。arrange_layout 使用 id=graph，预览整理整个现有流程图。add_node 需要 type、label、volume(m³，须大于零；进水、排口等 input/output 节点也要填，可用 1)、x、y。纯总量项目的 tank、udm 节点可省略 volume，参考容积为 1 m³，空白建模保留未填初值。convert_node 用 expected_type=tank、type=udm 将混合槽原位转换为真实反应池；rename_node 需要 label；move_node 需要 x、y；delete_node 连同关联边删除；add_edge 需要 source、target、flow_rate(m³/h)；reconnect_edge 需要 source、target，保留原边工程参数；delete_edge 只需 id。add_transfer 以 Cs/Ct 表示源/目标浓度，提供 source、target、component、formula（该组分基准单位/h）；transfer_formula 更新该边所在共享组的组分通量。多组分界面用 add_transfer_instance(id,source,target,group,parameters)。首条同时给 definition（可附 display 中文名称与单位），或 apply_catalog 并指定 group、两端、实例参数、roles（目录中命名节点到实际节点的映射）。后续界面复用该组。set_transfer_definition 修改整组，set_transfer_parameters 按边修改实例。set_zone 用 label、node_ids 和可选 color 新建或整体替换画布分区（如缺氧区、好氧区、泥水分离），node_ids 为完整成员表，应是画布上相邻的一段工序（不相邻的成员会让分区框跨过其他节点），一个节点只属于一个分区，已在其他分区的节点会移入；delete_zone 解散分区并保留节点。分区只影响画布显示和后续用分区名指代节点，不改变计算输入。set_composite 用 id（字母开头）、label、unit（目标浓度单位，如 mg N/L）和 terms 新建或整体替换合成量，如总氮、总 COD；delete_composite 删除。合成量只用于读取结果，不改变计算输入，已有运行可直接按其 ID 读取。set_vocabulary 用 id=project 设定界面用词：preset 选整套（water 水处理、material 物料流程），words 逐项覆盖 inlet、outlet、effluent、flow、volume、recycle（每项 1–8 字），两者都省略时恢复模板默认；用词只改变显示，不改变计算输入。",
+    "按顺序执行的拓扑提案。id 为稳定对象 ID。arrange_layout 使用 id=graph，预览整理整个现有流程图。add_node 需要 type、label、volume(m³，须大于零；进水、排口等 input/output 节点也要填，可用 1)、x、y。纯总量项目的 tank、udm 节点可省略 volume，参考容积为 1 m³，空白建模保留未填初值。新增节点的水温、水龄需用 set_initials 或 fill_missing_initials 明确填写。convert_node 用 expected_type=tank、type=udm 将混合槽原位转换为真实反应池；rename_node 需要 label；move_node 需要 x、y；delete_node 连同关联边删除；add_edge 需要 source、target、flow_rate(m³/h)；reconnect_edge 需要 source、target，保留原边工程参数；delete_edge 只需 id。add_transfer 以 Cs/Ct 表示源/目标浓度，提供 source、target、component、formula（该组分基准单位/h）；transfer_formula 更新该边所在共享组的组分通量。多组分界面用 add_transfer_instance(id,source,target,group,parameters)。首条同时给 definition（可附 display 中文名称与单位），或 apply_catalog 并指定 group、两端、实例参数、roles（目录中命名节点到实际节点的映射）。后续界面复用该组。set_transfer_definition 修改整组，set_transfer_parameters 按边修改实例。set_zone 用 label、node_ids 和可选 color 新建或整体替换画布分区（如缺氧区、好氧区、泥水分离），node_ids 为完整成员表，应是画布上相邻的一段工序（不相邻的成员会让分区框跨过其他节点），一个节点只属于一个分区，已在其他分区的节点会移入；delete_zone 解散分区并保留节点。分区只影响画布显示和后续用分区名指代节点，不改变计算输入。set_composite 用 id（字母开头）、label、unit（目标浓度单位，如 mg N/L）和 terms 新建或整体替换合成量，如总氮、总 COD；delete_composite 删除。合成量只用于读取结果，不改变计算输入，已有运行可直接按其 ID 读取。set_vocabulary 用 id=project 设定界面用词：preset 选整套（water 水处理、material 物料流程），words 逐项覆盖 inlet、outlet、effluent、flow、volume、recycle（每项 1–8 字），两者都省略时恢复模板默认；用词只改变显示，不改变计算输入。",
   items: {
     type: "object",
     additionalProperties: false,
@@ -63,6 +67,8 @@ export const topologySchema = {
       type: { type: "string", enum: ["input", "tank", "output", "udm"] },
       expected_type: { type: "string", enum: ["tank", "udm", "input", "output"] },
       entry_id: { type: "string" },
+      start_index: {type:"integer",description:"slice_forcing 按进水原表从 0 编号的起点，保留整表供后续切片。"},
+      end_index: {type:"integer",description:"slice_forcing 的终点，含此样本。下一段 start_index 取本段 end_index。"},
       settings: {type:"object",additionalProperties:false,properties:{hours:{type:"number"},steps_per_hour:{type:"integer"},
         tolerance:{type:"number"},solver_method:{type:"string",enum:["scipy_solver","lsoda","bdf_sparse"]},
         max_step_h:{oneOf:[{type:"number"},{type:"null"}]}}},
@@ -81,12 +87,17 @@ export const topologySchema = {
           report_unit:{type:"string"}, units:{type:"array",required:true,items:{type:"object",additionalProperties:false,properties:{
             symbol:{type:"string",required:true}, factor:{type:"number",required:true}, source:{type:"string",required:true}}}}}}},
       fields: {
-        type: "array", description: "set_components 提交完整项目组分表，最多 16 项。已有初值、反应绑定或传质引用的组分须先迁移才能删除或改单位、基准。",
+        type: "array", description: `set_components 提交完整项目组分表，最多 ${graphLimits.components} 项。已有初值、反应绑定或传质引用的组分须先迁移才能删除或改单位、基准。`,
         items: { type: "object", additionalProperties: false, properties: {
           key: { type:"string", required:true, description:"项目内唯一的稳定组分键，供局部变量 canonical 引用。" },
           label: { type:"string", required:true, description:"组分显示名称。" },
           unit: { type:"string", required:true, description:"项目计量可直接填已登记单位或其每体积单位，如 件、箱/m³、kWh、元/L。传统 UDM 状态浓度须与 g/m³ 或 mol/m³ 数值等值，如 mg/L、mmol/L、mg/L as CaCO₃。g/L 须先换算数值。" },
           basis: { type:"string", description:"项目自定义种类从单位推断，可省略。传统报告基准，如 CaCO₃、N、COD。单位内已标明基准时可填空字符串，填写时须与单位一致。Ca 与 CaCO₃ 表示不同基准。" },
+          quantity_class: {type:"string",enum:["extensive","intensive"],description:"默认物料。温度或水龄填 intensive，不填物料基准，不参与库存、负荷、反应或传质。"},
+          quantity: {type:"string",enum:["temperature","water_age"],description:"温度单位 °C 或 K，水龄单位 h（内部节点每小时增加 1 h）。"},
+          range: {type:"object",additionalProperties:false,properties:{min:{type:"number"},max:{type:"number"}}},
+          mixing_weight: {type:"string",enum:["flow","specific_heat"]},
+          specific_heat: {type:"object",additionalProperties:false,properties:{value:{type:"number",required:true},unit:{type:"string",required:true,enum:["J/(kg·K)","kJ/(kg·K)"]},source:{type:"string",required:true}}},
           basis_key: {type:"string", description:"项目为同一计量基准登记的稳定标识。其他组分可沿用该映射，基准名也可写在单位中。"},
         } },
       },
@@ -106,7 +117,7 @@ export const topologySchema = {
       preset: { type: "string", enum: vocabularyPresets.map((p) => p.id) },
       words: { type: "object", additionalProperties: false, description: "set_vocabulary 逐项覆盖的界面用词。", properties: Object.fromEntries(Object.entries(vocabularyKeys).map(([k, v]) => [k, { type: "string", description: v.role + "，水处理为「" + v.water + "」" }])) },
       unit: { type: "string", description: "set_composite 的目标浓度单位，基准须与各项换算后一致，如 mg N/L、mg COD/L、mol P/m³。" },
-      terms: { type: "array", description: "set_composite 的完整项表，1–16 项：组分 × 系数。系数为数值，或模型参数名（取各运行冻结值）。组分基准与目标不同时用 unit 给出换算单位，如 X_BH 计入总氮用 {component:X_BH, coefficient:ixb, unit:g N/g COD}；同基准时系数无量纲。",
+      terms: { type: "array", description: `set_composite 的完整项表包含 1–${compositeTermMax} 项，每项为组分 × 系数。系数为数值，或模型参数名（取各运行冻结值）。组分基准与目标不同时用 unit 给出换算单位，如 X_BH 计入总氮用 {component:X_BH, coefficient:ixb, unit:g N/g COD}。同基准时系数无量纲。`,
         items: { type: "object", additionalProperties: false, properties: {
           component: { type: "string", required: true },
           coefficient: { required: true, oneOf: [{ type: "number" }, { type: "string" }] },
@@ -142,12 +153,20 @@ function endpoints(edge) {
 
 function setComponents(model, fields, migration = false) {
   const g = model.editor;
-  if (!Array.isArray(fields) || fields.length > 16 ||
+  if (Array.isArray(fields) && fields.length > graphLimits.components)
+    throw new Fault("INVALID_TOPOLOGY", 422, `项目组分共 ${fields.length} 项，最多 ${graphLimits.components} 项`,
+      {object_type:"project", object_id:model.project_id, field:"fields", count:fields.length, limit:graphLimits.components});
+  if (!Array.isArray(fields) ||
       fields.some(f => !object(f) || !named(f.key) || f.key.length > 64 ||
         ["label", "volume", "flow_rate", "source", "target", "concentration_transform", "prototype", "__proto__"].includes(f.key) || Object.hasOwn(Object.prototype, f.key) ||
         !named(f.label) ||
-        Object.keys(f).some(k => !["key", "label", "unit", "basis", "basis_key"].includes(k)))) invalid("组分需要有效的键、名称、单位和计量基准");
+        Object.keys(f).some(k => !["key", "label", "unit", "basis", "basis_key", ...classKeys].includes(k)))) invalid("组分需要有效的键、名称、单位和计量基准");
   if (new Set(fields.map(f => f.key)).size !== fields.length) invalid("组分键重复");
+  for (const f of fields) {
+    const error=classError(f);
+    if (error) invalid(f.key+" · "+error);
+    if (isIntensive(f) && !["udm","material_balance"].includes(model.model_family)) invalid("固定工艺模板不支持强度量");
+  }
   const before = componentFields(g);
   let priorAliases;
   try { priorAliases = basisAliases(before, g.metadata?.quantity_kinds); } catch { priorAliases = new Map(); } // Ambiguous imports cannot supply inherited aliases.
@@ -155,6 +174,7 @@ function setComponents(model, fields, migration = false) {
   try {
     const declared = basisAliases(fields,g.metadata?.quantity_kinds);
     fields = fields.map(f => {
+      if (isIntensive(f)) return {...f,basis:""};
       if (customMeasure(f.unit,declared)) return {...f,basis:f.basis ?? ""};
       const label = basisKey(reportingBasis(f));
       const stable = declared.get(label) ?? priorAliases.get(label);
@@ -167,14 +187,14 @@ function setComponents(model, fields, migration = false) {
     let issue;
     if (!named(f.unit)) issue = {field:"unit", message:f.key + " 需要有效的项目单位"};
     else if (typeof f.basis !== "string" || f.basis.length > 160) issue = {field:"basis", message:f.key + " 的项目计量基准须为不超过 160 字符的字符串"};
-    else if (model.model_family === "udm") issue = rateUnitPreview(f, aliases);
+    else if (!isIntensive(f) && model.model_family === "udm") issue = rateUnitPreview(f, aliases);
     if (issue?.field) throw new Fault("INVALID_TOPOLOGY", 422, "set_components.fields[" + i + "]." + issue.field + " · " + issue.message,
       {object_type:"project", object_id:model.project_id, component:f.key, field:issue.field});
   }
   for (const old of before) {
     const f = next.get(old.key);
     const oldKey = customMeasure(old.unit,priorAliases)?.kind.key ?? old.basis_key ?? basisKey(reportingBasis(old),priorAliases);
-    if (f && f.unit === old.unit && f.basis === old.basis && (migration || oldKey === (customMeasure(f.unit,aliases)?.kind.key ?? basisKey(reportingBasis(f),aliases)))) continue;
+    if (f && isIntensive(f)===isIntensive(old) && f.unit === old.unit && f.basis === old.basis && (migration || oldKey === (customMeasure(f.unit,aliases)?.kind.key ?? basisKey(reportingBasis(f),aliases)))) continue;
     const n = g.nodes.find(n => n.data[old.key] != null && n.data[old.key] !== "");
     const inlet = g.nodes.find(n => n.forcing?.columns?.includes(old.key));
     const e = g.edges.find(e => Object.hasOwn(e.data?.concentration_transform ?? {}, old.key));
@@ -190,14 +210,19 @@ function setComponents(model, fields, migration = false) {
   g.metadata ??= {};
   const custom = g.metadata.customParameters;
   g.metadata.component_schema = { ...g.metadata.component_schema, components: fields.map(f => f.key) };
+  const classes=classMap(fields), typed=Object.keys(classes).length>0;
+  if (typed) g.metadata.component_schema.quantity_classes=classes;
+  else delete g.metadata.component_schema.quantity_classes;
+  g.schema_version=typed ? "canvas_graph.v2" : "canvas_graph.v1";
+  model.schema_version=typed ? "aw_project.v2" : "aw_project.v1";
   g.metadata.customParameters = fields.map(({ key, ...data }) => ({
     ...Object.fromEntries(Object.entries((Array.isArray(custom) && custom.find(p => p?.name === key)) || {})
-      .filter(([k]) => k !== "basis_key")), name: key, ...data }));
+      .filter(([k]) => k !== "basis_key")), name: key, ...Object.fromEntries(Object.entries(data).filter(([k])=>!classKeys.includes(k))) }));
   return before;
 }
 
 function migrateBasis(model, mapping) {
-  if (!object(mapping) || !Object.keys(mapping).length || Object.keys(mapping).length > 16)
+  if (!object(mapping) || !Object.keys(mapping).length || Object.keys(mapping).length > graphLimits.components)
     invalid("提供需要迁移的基准名称及稳定键");
   const g = model.editor, fields = componentFields(g), impact = [];
   for (const [from, to] of Object.entries(mapping)) {
@@ -261,6 +286,18 @@ export function editTopology(model, topology, onHydraulicEdit) {
         const s=node.forcing;
         onHydraulicEdit?.(op,{previous,series:seriesSummary(s)});
         notes.push(id+" · "+s.source.name+" · "+s.times_h.length+" 点 · 0–"+s.times_h.at(-1)+" h · 线性插值 · "+s.columns.join("、"));
+        break;
+      }
+      case "slice_forcing": {
+        if (node?.type !== "input" || !node.forcing) invalid(id+" 需要已导入的进水时间序列");
+        const s=node.forcing, prior=s.window;
+        const previous=prior ? "原表 "+prior.start_index+"–"+prior.end_index : "完整原表";
+        s.window={start_index:op.start_index,end_index:op.end_index};
+        const series=seriesSummary(s);
+        if (op.start_index===0 && op.end_index===s.times_h.length-1) delete s.window;
+        onHydraulicEdit?.(op,{previous,series});
+        const {start_h,end_h}=series.source.slice;
+        notes.push(id+" · "+s.source.name+" · 原表 "+op.start_index+"–"+op.end_index+" · "+start_h+"–"+end_h+" h");
         break;
       }
       case "clear_forcing":
@@ -331,10 +368,12 @@ export function editTopology(model, topology, onHydraulicEdit) {
       case "set_components": {
         if (!["project", model.project_id].includes(id)) invalid("组分操作的目标为当前项目");
         const before = setComponents(model, op.fields);
+        let rate_units;
         if (model.model_family === "udm") {
           const registered = componentFields(graph), aliases = basisAliases(registered, graph.metadata?.quantity_kinds);
-          onHydraulicEdit?.(op, {rate_units:Object.fromEntries(registered.map(f => [f.key, rateUnitPreview(f, aliases).unit]))});
+          rate_units = Object.fromEntries(registered.filter(f=>!isIntensive(f)).map(f => [f.key, rateUnitPreview(f, aliases).unit]));
         }
+        onHydraulicEdit?.(op, {prior:{fields:before}, ...(rate_units && {rate_units})});
         notes.push("项目组分 " + before.map(f => f.key).join("、") + " → " + op.fields.map(f => f.key + " (" + f.unit + ")").join("、"));
         break;
       }
@@ -350,7 +389,11 @@ export function editTopology(model, topology, onHydraulicEdit) {
         if (!["project",model.project_id].includes(id) || !Array.isArray(ids) || !ids.length ||
           new Set(ids).size !== ids.length || ids.some(target => !graph.nodes.some(n => n.id === target)) ||
           !object(values) || !Object.keys(values).length || Object.entries(values).some(([k,v]) =>
-            !components(graph).includes(k) || !Number.isFinite(v) || v < 0)) invalid("请选择节点并显式填写非负组分初值");
+            !components(graph).includes(k) || !Number.isFinite(v) || (v < 0 && !intensive(graph.metadata?.component_schema,k)))) invalid("请选择节点并填写有效的组分初值，物料不得为负");
+        for (const [key,value] of Object.entries(values)) {
+          const f=intensive(graph.metadata?.component_schema,key);
+          if (f && rangeError({key,...f},value)) invalid(rangeError({key,...f},value));
+        }
         const filled = [];
         for (const row of missingInitials(graph).filter(row => ids.includes(row.node))) {
           const keys = row.components.filter(k => Object.hasOwn(values,k));
@@ -366,7 +409,7 @@ export function editTopology(model, topology, onHydraulicEdit) {
       case "set_initials": {
         if (!node || (op.expected_type !== undefined && node.type !== op.expected_type))
           invalid(id + " 的节点类型与初值不匹配");
-        if (!object(op.values) || !Object.keys(op.values).length || Object.keys(op.values).length > 64 ||
+        if (!object(op.values) || !Object.keys(op.values).length || Object.keys(op.values).length > graphLimits.components ||
             (op.units !== undefined && (!object(op.units) || Object.keys(op.units).length !== Object.keys(op.values).length)))
           invalid(id + " 需要按组分命名的初值");
         if (op.volume !== undefined) {
@@ -377,7 +420,12 @@ export function editTopology(model, topology, onHydraulicEdit) {
         for (const [k, v] of Object.entries(op.values)) {
           const target = componentUnit(graph,k), source = op.units?.[k];
           let value = v, supplied = op.units ? (source ?? "") : undefined;
-          if (source && source !== target && graph.metadata?.quantity_kinds?.length) {
+          const cls=intensive(graph.metadata?.component_schema,k);
+          if (cls?.quantity==="temperature" && source!==target && ["K","°C"].includes(source) && Number.isFinite(v)) {
+            value=convertTemperature(cls,v,source);
+            supplied=target;
+            converted[k]={value,unit:target};
+          } else if (!cls && source && source !== target && graph.metadata?.quantity_kinds?.length) {
             const aliases = basisAliases(componentFields(graph),graph.metadata.quantity_kinds);
             const factor = customConversion(source,target,aliases,Number(node.data.volume ?? (["input","output"].includes(node.type) ? 1 : NaN)));
             if (factor !== null && Number.isFinite(v)) { value = v * factor; supplied = target; converted[k] = {value,unit:target}; }
@@ -392,7 +440,7 @@ export function editTopology(model, topology, onHydraulicEdit) {
         if (referenceVolume) onHydraulicEdit?.(op,{volume});
         if (!Number.isFinite(volume) || volume <= 0)
           invalid(id + " 容积须大于零");
-        const keys = graph.metadata?.authoring_mode === "blank" ? [] : components(graph);
+        const keys = graph.metadata?.authoring_mode === "blank" ? [] : materialComponents(graph);
         apply({ kind: "add_node", id, type, x, y, placement: "auto" });
         set("label", label);
         set("volume", volume);

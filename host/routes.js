@@ -1,4 +1,6 @@
+import { stateReceipt } from "./batch-status.js";
 import { backupOwner } from "./backup.js";
+import { udmDraftKiB } from "../shared/solver-settings.js";
 import { inspectHydraulics } from "../shared/hydraulics.js";
 import { compactReview, reviewDetails, reviewReceipt } from "./run-review.js";
 import { catalogEntry, catalogForcing } from "./input-catalog.js";
@@ -164,12 +166,16 @@ export function registerRoutes(ctx, projects, runs, setup) {
       run: (entry, { session_id, project_id, ...args }, signal) =>
         runs.query(entry,"run-result",args,signal),
     },
+    "run-check-continuation": {
+      keys:["model_id","expected_revision","expected_generation","parent_run_id","parent_index","parent_mode"],
+      run:(e,{session_id:_s,project_id:_w,...d},signal)=>runs.checkContinuation(e,d,signal),
+    },
     "run-prepare": {
       keys: [
         "model_id",
         "expected_revision",
         "expected_generation",
-        "time_limit_sec", "engine", "parent_run_id", "parent_index", "steady_run_id", "dry_run_id", "weather", "scenario_id","base_scenario_id",
+        "time_limit_sec", "engine", "parent_run_id", "parent_index", "parent_mode", "steady_run_id", "dry_run_id", "weather", "scenario_id","base_scenario_id",
       ],
       run: async (e, d, signal) => reviewReceipt(runs,e,await runs.prepare(e,d,signal),d.base_scenario_id),
     },
@@ -183,10 +189,35 @@ export function registerRoutes(ctx, projects, runs, setup) {
       run: (e, d, signal) => runs.start(e, d.run_id, d.job_sha256, undefined, signal),
     },
     "run-status": { keys: ["run_id"], run: (e, d, signal) => runs.status(e, d.run_id, signal) },
+    "run-batches": {
+      keys:[],
+      run:e=>({batches:runs.batches.list(e,projects.catalog(e).active)}),
+    },
+    "run-batch": {
+      keys:["sim_batch_id"],
+      run:(e,d)=>{
+        const batch=runs.batches.read(e,projects.catalog(e).active,d.sim_batch_id);
+        return {...stateReceipt(batch,true),plan:batch.manifest.plan,rows:batch.progress.rows};
+      },
+    },
+    "run-batch-decision": {
+      keys:["sim_batch_id","plan_sha256","decision","expected_generation"],
+      run:(e,d)=>runs.batches.decide(e,d,d.decision),
+    },
+    "run-batch-stop": {
+      keys:["sim_batch_id","expected_generation"],
+      run:(e,d)=>{
+        const batch=runs.batches.read(e,projects.catalog(e).active,d.sim_batch_id);
+        return runs.batches.cancel(batch,{target:batch.accepted?"execution":"check"});
+      },
+    },
     "run-list": {
-      keys: [],
-      run: (e) => ({
-        runs: runs.history(e).map((r) => ({
+      keys: ["before","succeeded"],
+      run: (e,d) => {
+        const {runs:page,total}=runs.historyPage(e,d.before,d.succeeded);
+        return {total,...(!d.before && !d.succeeded && {batches:runs.batches.panel(e)}),
+        runs: page.map((r) => ({
+          ...(r.sim_batch_id && {sim_batch_id:r.sim_batch_id,case_id:r.case_id}),
           run_id: r.run_id,
           created_at: r.created_at,
           status: r.status,
@@ -194,8 +225,8 @@ export function registerRoutes(ctx, projects, runs, setup) {
           revision: r.source_revision,
           compute_revision: r.compute_revision ?? r.source_revision,
           ...(r.benchmark ? { benchmark: r.benchmark } : {}),
-        })),
-      }),
+        }))};
+      },
     },
     "run-stop": { keys: ["run_id"], run: (e, d) => runs.stop(e, d.run_id) },
     create: {
@@ -283,7 +314,8 @@ export function registerRoutes(ctx, projects, runs, setup) {
             } else {
               if (type !== "application/json") throw new Fault("EXPECTED_JSON",415);
               d = await readBody(req,(operation === "import" || operation === "edit-preview")
-                ? 4 * 1024 * 1024 : operation === "udm-save" ? 65536 : 16384);
+                ? 4 * 1024 * 1024 : operation === "udm-save" ? udmDraftKiB * 1024 + 16384 :
+                ["edit","udm-override-preview"].includes(operation) ? 64 * 1024 : 16384);
             }
             if (route.peer) {
               if (Object.keys(d).length) throw new Fault("UNKNOWN_FIELD", 400);

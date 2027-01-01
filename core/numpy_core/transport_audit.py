@@ -3,7 +3,7 @@ import hashlib
 import json
 
 import numpy as np
-from .core import Model
+from .core import Model, check_saved_state
 
 
 def audit(payload, series):
@@ -19,19 +19,26 @@ def audit(payload, series):
     first, maxima = None, dict(water_m3_h=0., flow_m3_h=0.)
     flux_units = payload["component_schema"].get("flux_units")
     component_max = {}
+    mixing = {m.names[j]: dict(unit=m.axes[2][j], boundary=0., rate_per_h=0.) for j in m.intensive}
+    if mixing:
+        check_saved_state(state, times, m.tol, m.axes)
     if flux_units:
-        component_max = {k: dict(unit=flux_units[k], flux=0., pair=0., inventory=0.) for k in m.names}
-    else:
+        component_max = {k: dict(unit=flux_units[k], flux=0., pair=0., inventory=0.)
+                         for j, k in enumerate(m.names) if j not in m.intensive}
+    elif not mixing:
         maxima.update(flux_g_h=0., pair_g_h=0., inventory_g_h=0.)
     if m.storage_rows.size:
         expected_volumes = m.storage_volumes(times)
         maxima["storage_m3"] = 0.
     fields = sum(len(g["edges"])*len(g["flux_g_h"]) for g in groups)
     transfer_cols = sorted({m.names.index(k) for g in groups for k in g["flux_g_h"]})
-    active = np.zeros(m.initial[:, :-1].shape, dtype=bool)
+    # v2 reports each material in its own units. Replay its inventory even
+    # without transfer edges. Keep the legacy v1 replay scope unchanged.
+    active = np.full(m.initial[:, :-1].shape, bool(mixing), dtype=bool)
     active[:, transfer_cols] = True
     active[m.storage_rows] = True
     active[m.boundary] = False
+    active[:, list(m.intensive)] = False
     for r in m.udm_rows:
         active[r.row, r.fixed] = False  # fixed concentrations exchange mass with an external reservoir
     entries = [(g, f, {col: np.array([stored[e["edge_id"]][m.names[col]] for e in g["edges"]]).T
@@ -48,6 +55,8 @@ def audit(payload, series):
             kind = kind[:-4]
             columns = range(len(m.names)) if col is None else [col]
             for j in columns:
+                if j in m.intensive:
+                    continue
                 row = component_max[m.names[j]]
                 row[kind] = max(row[kind], float(np.max(values[:, j] if col is None else values)))
         else:
@@ -77,8 +86,37 @@ def audit(payload, series):
             expected = expected_volumes[i]
             check("storage_m3", y[m.storage_rows, -1]-expected, 10*m.tol*(1+abs(expected)),
                   lambda at: {"node":m.node_ids[m.storage_rows[at[0]]]})
-        if not entries and not m.storage_rows.size:
+        if not entries and not m.storage_rows.size and not mixing:
             continue
+        if mixing:
+            derivative = m.rhs(t, y.ravel()).reshape(y.shape)
+            boundary_values = m.initial[:, :-1].copy()
+            if m.flow_program:
+                m.flow_program.at(t, boundary_values)
+            outlets = np.array([kind == "output" for kind in m.node_types]) & (incoming > 0)
+            for j, field in m.intensive.items():
+                # Independently form the instantaneous Q-weighted inlet sum
+                # and compare both prescribed/mixed boundaries and storage rates.
+                recorded = c[:, j]
+                total = np.bincount(m.dst, q * recorded[m.src], minlength=len(y))
+                boundary_values[outlets, j] = total[outlets]/incoming[outlets]
+                rate = (total-incoming*recorded)/volume[:, 0] + field.source
+                key = m.names[j]
+                for name, delta, scale in (
+                        ("boundary", np.where(m.boundary, recorded-boundary_values[:, j], 0.), abs(recorded)),
+                        ("rate_per_h", np.where(m.boundary, 0., derivative[:, j]-rate),
+                         (abs(total)+incoming*abs(recorded))/volume[:, 0])):
+                    values = abs(delta)
+                    if not np.isfinite(values).all():
+                        raise ValueError(f"{t:g} h {key} 混合重放出现非有限值")
+                    mixing[key][name] = max(mixing[key][name], float(values.max()))
+                    mismatch = np.flatnonzero(values > 1e-10 * np.maximum(1, scale))
+                    if first is None and mismatch.size:
+                        idx = mismatch[0]
+                        first = dict(check="mixing_" + name, time_h=float(t), component=key, node=m.node_ids[idx],
+                                     unit=m.axes[2][j] + ("/h" if name == "rate_per_h" else ""), error=float(values[idx]))
+            if not component_max:
+                continue
         # Independently reconstruct transport inventory from recorded water and mass edges.
         loads = q[:, None] * (m.a*c[m.src] + m.b)
         expected = np.zeros_like(c)
@@ -102,12 +140,14 @@ def audit(payload, series):
         for reaction in m.reactions:
             reaction(rate_inputs, dc, volume)
         expected += dc*volume
-        derivative = m.rhs(t, y.ravel()).reshape(y.shape)
+        if not mixing:
+            derivative = m.rhs(t, y.ravel()).reshape(y.shape)
         inventory = derivative[:, :-1]*volume + c*derivative[:, -1:]
         check("inventory_g_h", np.where(active, inventory-expected, 0), 1e-6,
               lambda at: {"node":m.node_ids[at[0]], "component":m.names[at[1]]})
     return dict(passed=first is None, points=len(times), interfaces=sum(len(g["edges"]) for g in groups),
                 flux_series=fields, flux_values=fields*len(times), max_residual=maxima, first_error=first,
+                **({"mixing_residuals": mixing} if mixing else {}),
                 **({"component_residuals": component_max} if component_max else {}))
 
 

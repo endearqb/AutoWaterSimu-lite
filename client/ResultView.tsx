@@ -35,10 +35,11 @@ type Model = {
 const runName = (r: Run | undefined, id: string) => {
   if (!r) return id.slice(0, 8);
   const w = weatherOf(r.benchmark);
-  return "r" + r.revision + " · " + new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (w ? " · " + weatherNames[w] : "");
+  return (r.case_id ? r.case_id+" · " : "") + "r" + r.revision + " · " + new Date(r.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (w ? " · " + weatherNames[w] : "");
 };
 
-function RunChip({ tone, runs, value, onChange, label }: { tone: "a" | "b"; runs: Run[]; value: string; onChange: (id: string) => void; label: string }) {
+type RunMenuPaging={footer:MenuEntry[];loadEarlier:()=>void};
+function RunChip({ tone, runs, value, onChange, label, paging }: { paging: RunMenuPaging; tone: "a" | "b"; runs: Run[]; value: string; onChange: (id: string) => void; label: string }) {
   const [open, setOpen] = useState(false);
   const items: MenuEntry[] = runs.map((r) => ({ id: r.run_id, label: runName(r, r.run_id) + " · " + r.run_id.slice(0, 8) }));
   return (
@@ -49,7 +50,9 @@ function RunChip({ tone, runs, value, onChange, label }: { tone: "a" | "b"; runs
       portal
       items={items}
       selectedId={value}
+      footer={paging.footer}
       onSelect={(id) => {
+        if (id==="earlier") return paging.loadEarlier();
         setOpen(false);
         onChange(id);
       }}
@@ -72,7 +75,7 @@ const maxGroups = letters.length;
  * Comparison runs, several at once. A run keeps its letter while others are added or removed, and
  * a new one takes the first free letter. Six groups fill the canvas: the other runs then wait.
  */
-function CompareMenu({ runs, a, groups, toggle, clear }: { runs: Run[]; a: string; groups: Group[]; toggle: (id: string) => void; clear: () => void }) {
+function CompareMenu({ runs, a, groups, toggle, clear, paging }: { paging: RunMenuPaging; runs: Run[]; a: string; groups: Group[]; toggle: (id: string) => void; clear: () => void }) {
   const [open, setOpen] = useState(false);
   const chosen = new Map(groups.map((g) => [g.run_id, g.letter]));
   const full = groups.length >= maxGroups - 1;
@@ -88,6 +91,7 @@ function CompareMenu({ runs, a, groups, toggle, clear }: { runs: Run[]; a: strin
       };
     });
   const footer: MenuEntry[] = [
+    ...paging.footer,
     ...(full ? [{ type: "label" as const, id: "full", text: "已满 " + maxGroups + " 组 · 取消一组后可替换" }] : []),
     ...(groups.length ? [{ id: "only-a", label: "只看 A" }] : []),
   ];
@@ -101,6 +105,7 @@ function CompareMenu({ runs, a, groups, toggle, clear }: { runs: Run[]; a: strin
       footer={footer}
       selectedIds={[...chosen.keys()]}
       onSelect={(id) => {
+        if (id==="earlier") return paging.loadEarlier();
         if (id !== "only-a") return toggle(id);
         clear();
         setOpen(false);
@@ -363,12 +368,13 @@ function Canvas({
     { allPages: true },
   );
   const sources = catalog.value?.sources;
-  const components = catalog.value?.rows.filter((r) => r.kind === "component").map((r) => r.id) ?? [];
+  const fields = catalog.value?.rows.filter((r) => r.kind === "component") ?? [];
+  const components = fields.map((r) => r.id);
   const family = sources?.[0]?.model_family;
   const bsm1 = family === "bsm1_open_steady" || !!weatherOf(family);
   const outlets = g.nodes.filter((n) => n.type === "output" && g.edges.some((e) => e.target === n.id && !isTransfer(e)));
   const defaultObject = pinned?.object_id && pinned.object_id !== "*" ? pinned.object_id : (outlets[0]?.id ?? g.nodes.find((n) => ["tank", "asm1", "udm"].includes(n.type))?.id ?? null);
-  const [sel, select] = useState<{ type: "node" | "edge"; id: string } | null>(defaultObject ? { type: "node", id: defaultObject } : null);
+  const [sel, select] = useState<{ type: "node" | "edge"; id: string } | null>(defaultObject ? { type: pinned?.metric==="edge" || pinned?.metric==="transfer" ? "edge" : "node", id: defaultObject } : null);
   const [lens, setLens] = useState(pinned?.component ?? "");
   const requestedComponent = components.includes(lens) ? lens : bsm1 && components.includes("S_NH") ? "S_NH" : (components[0] ?? "");
   const [at, setAt] = useState<{ index?: number; time_h?: number }>(pinned?.index !== undefined ? { index: pinned.index } : { time_h: 1e9 });
@@ -548,6 +554,7 @@ function Canvas({
             changed: !!runOf(a) && (runOf(a)?.compute_revision ?? runOf(a)?.revision) !== computeRevision(model) }}
           component={component}
           components={components}
+          materials={fields.filter(r => r.quantity_class !== "intensive").map(r => r.id)}
           setComponent={setLens}
           win={win}
           setWin={setWin}
@@ -609,8 +616,32 @@ export default function ResultView({
   emptyAction: { label: string; open: () => void };
 }) {
   const drafts = useRef(new Map<string, unknown>());
-  const history = useQuery<{ runs: Run[] }>(request, "run-list", {});
-  const runs = history.value?.runs.filter((r) => r.status === "succeeded") ?? [];
+  const history = useQuery<{ runs: Run[]; total:number }>(request, "run-list", {succeeded:true});
+  const [older,setOlder]=useState<Run[]>([]);
+  const [loading,setLoading]=useState(false);
+  const [loadError,setLoadError]=useState(false);
+  const nextPage=useRef<AbortController | null>(null);
+  useEffect(()=>{
+    setOlder([]);
+    return ()=>{nextPage.current?.abort();nextPage.current=null;};
+  },[model.project_id]);
+  const runs = [...(history.value?.runs ?? []),...older];
+  const total=history.value?.total ?? runs.length;
+  const paging:RunMenuPaging={
+    footer:[{type:"label",id:"count",text:"已载入 "+runs.length+" / "+total+" 次成功运行"},
+      ...(runs.length<total ? [{id:"earlier",label:loading?"正在加载…":loadError?"重试加载更早记录":"加载更早记录",disabled:loading}] : [])],
+    async loadEarlier(){
+      if (nextPage.current || !runs.length) return;
+      const controller=nextPage.current=new AbortController();
+      setLoading(true);
+      setLoadError(false);
+      try {
+        const page=await request("run-list",{succeeded:true,before:runs.at(-1)?.run_id},controller.signal) as {runs:Run[]};
+        if (!controller.signal.aborted) setOlder(old=>[...old,...page.runs]);
+      } catch {if (!controller.signal.aborted) setLoadError(true);}
+      finally {if (!controller.signal.aborted) {nextPage.current=null;setLoading(false);}}
+    },
+  };
   const cited = citation?.compare_run_ids ?? (citation?.compare_run_id ? [citation.compare_run_id] : []);
   // A and the comparison slots B–F. A slot keeps its run while the others change.
   const [pick, setPick] = useState<{ a: string; slots: (string | null)[] }>(() => ({
@@ -642,9 +673,9 @@ export default function ResultView({
       <div className={css.top} data-dsh-control data-aw-fit="top">
         {runs.length > 0 && !foreign && (
           <div className={clsx(glass.capsule, css.runs)}>
-            <RunChip tone="a" label="运行 A" runs={runs} value={a} onChange={chooseA} />
-            {groups.length === 1 && <RunChip tone="b" label="对照运行 B" runs={runs.filter((r) => r.run_id !== a && !groups.some((g) => g.run_id === r.run_id) || r.run_id === groups[0].run_id)} value={groups[0].run_id} onChange={replaceB} />}
-            <CompareMenu runs={runs} a={a} groups={groups} toggle={toggle} clear={() => setPick((p) => ({ ...p, slots: p.slots.map(() => null) }))} />
+            <RunChip paging={paging} tone="a" label="运行 A" runs={runs} value={a} onChange={chooseA} />
+            {groups.length === 1 && <RunChip paging={paging} tone="b" label="对照运行 B" runs={runs.filter((r) => r.run_id !== a && !groups.some((g) => g.run_id === r.run_id) || r.run_id === groups[0].run_id)} value={groups[0].run_id} onChange={replaceB} />}
+            <CompareMenu paging={paging} runs={runs} a={a} groups={groups} toggle={toggle} clear={() => setPick((p) => ({ ...p, slots: p.slots.map(() => null) }))} />
           </div>
         )}
         {nav}

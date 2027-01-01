@@ -1,3 +1,5 @@
+import { Batches } from "./batches.js";
+import { ensureFree } from "./compute-slot.js";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -18,8 +20,10 @@ import {
   frozenDigest,
   jsonBytes,
   saveRecord,
+  continuationRecord,
   ownedRun,
   readVerified,
+  verifySaved,
 } from "./run-files.js";
 import { BUILD } from "../shared/version.js";
 import { logUnexpected } from "./log.js";
@@ -57,6 +61,7 @@ export class Runs {
     this.shutdown = new AbortController();
     this.reader = new ResultReader();
     this.pending = new Set();
+    this.batches = new Batches(this);
   }
   folder(entry, model) {
     if (this.pendingRecovery.has(entry.projectId)) {
@@ -78,7 +83,10 @@ export class Runs {
   recoverEntry(entry) {
     for (const item of this.projects.catalog(entry).items) {
       const base = path.join(path.dirname(this.projects.file(entry, item.id)), "runs");
-      if (!fs.existsSync(base)) continue;
+      if (!fs.existsSync(base)) {
+        this.batches.recover(entry,item.id,path.dirname(base));
+        continue;
+      }
       for (const id of fs
         .readdirSync(checked(base))
         .filter((v) => uuid.test(v))) {
@@ -88,6 +96,7 @@ export class Runs {
           // A damaged run stays on disk for inspection and reports ARTIFACT_INVALID on access.
         }
       }
+      this.batches.recover(entry,item.id,path.dirname(base));
     }
   }
   recoverRun(folder) {
@@ -95,12 +104,16 @@ export class Runs {
       r = runRecord(dir);
     if (!live.has(r.status)) return;
     if (r.status !== "stopping" && r.exit_code === 0 && r.result_sha256) {
+      if (r.sim_batch_id) {
+        try { r.output=verifySaved(dir,r); finish(dir,r,"succeeded"); return; } catch { /* interrupt a damaged member */ }
+      } else {
       const work = this.reader.verify({op:"saved",dir,record:r}).then(output => {
         r.output = output;
         finish(dir,r,"succeeded");
       }, () => finish(dir,r,"interrupted",{code:"HOST_RESTARTED",message:"重启后无法核验结果，保留冻结输入"}));
       this.track(work);
       return;
+      }
     }
     finish(dir, r, "interrupted", {
       code: "HOST_RESTARTED",
@@ -112,16 +125,35 @@ export class Runs {
     const remove = () => this.pending.delete(promise);
     promise.then(remove,remove);
   }
+  async checkContinuation(entry, args, cancel) {
+    const {model_id, expected_revision, expected_generation, parent_run_id, parent_index, parent_mode} = args;
+    if (Object.keys(args).some(k=>!["action","model_id","expected_revision","expected_generation",
+      "parent_run_id","parent_index","parent_mode"].includes(k)) ||
+      !Number.isSafeInteger(expected_revision) || !model_id || !uuid.test(parent_run_id) ||
+      (parent_mode!==undefined && !["continue","seed"].includes(parent_mode)))
+      throw new Fault("INVALID_PARENT",422,"请提供当前项目、修订、有效的父运行和续算方式");
+    if (!Number.isSafeInteger(expected_generation) || this.projects.catalog(entry).generation!==expected_generation)
+      throw new Fault("PROJECT_CHANGED",409,"请重新读取当前项目的 generation");
+    const model=this.projects.current(entry,model_id,expected_revision);
+    if (model.model_family==="bsm1_open_steady") throw new Fault("INVALID_PARENT",422,"此检查仅用于普通续算");
+    const {job:{payload}}=buildJob(model,{id:randomUUID(),now:now(),owner:entry.sessionId,seconds:600});
+    return this.query(entry,"check-link",{run_id:parent_run_id,parent_index,parent_mode,payload},cancel);
+  }
   async prepare(entry, args, cancel) {
+    return this.buildReview(entry,args,cancel);
+  }
+  async buildReview(entry,args,cancel,batch) {
     const scope = this.projects.scope(entry);
     const signal = AbortSignal.any([scope.signal,this.shutdown.signal,cancel].filter(Boolean));
     signal.throwIfAborted();
-    let {model_id, expected_revision, time_limit_sec, engine, steady_run_id, dry_run_id, weather, parent_run_id, parent_index, scenario_id} = args;
+    let {model_id, expected_revision, time_limit_sec, engine, steady_run_id, dry_run_id, weather, parent_run_id, parent_index, parent_mode, scenario_id} = args;
     const generation = this.projects.catalog(entry).generation;
-    const current = this.projects.current(entry, model_id, expected_revision);
+    if (args.expected_generation !== undefined && args.expected_generation !== generation)
+      throw new Fault("PROJECT_CHANGED",409);
+    const current = batch?.model ?? this.projects.current(entry, model_id, expected_revision);
     requireOpenLoop(current);
     const frozen = scenario_id === undefined ? null : this.scenarios.load(entry,scenario_id);
-    if (frozen && ([steady_run_id,dry_run_id,weather,parent_run_id,parent_index].some(v=>v!==undefined) ||
+    if (frozen && ([steady_run_id,dry_run_id,weather,parent_run_id,parent_index,parent_mode].some(v=>v!==undefined) ||
       (engine !== undefined && engine !== frozen.info.engine) ||
       (time_limit_sec !== undefined && time_limit_sec !== frozen.info.time_limit_sec)))
       throw new Fault("INVALID_INPUT",422,"命名工况使用已冻结的引擎、超时和起点");
@@ -140,13 +172,16 @@ export class Runs {
       validators.validateContract("simulation_input",job.payload);
       validators.validateContract("compute_job",job);
     }
-    let seed = frozen?.job.payload.metadata?.seed, parent = frozen?.job.metadata?.continuation ? {seed:frozen.job.metadata.continuation} : null;
+    let seed = frozen?.job.payload.metadata?.seed, parent = frozen?.job.metadata?.continuation ?
+      {seed:frozen.job.metadata.continuation, summary:frozen.job.metadata.continuation_summary} : null;
     let assessment = frozen?.info.weather_evaluation;
     if (frozen && seed) weather = frozen.job.payload.metadata.benchmark.replace("bsm1_open_","");
+    if (parent_mode !== undefined && (parent_run_id === undefined || !["continue", "seed"].includes(parent_mode)))
+      throw new Fault("INVALID_PARENT", 422, "parent_mode 取 continue 或 seed，并与 parent_run_id 同用");
     if (parent_run_id !== undefined || parent_index !== undefined) {
       if (typeof parent_run_id !== "string" || !uuid.test(parent_run_id) || benchmark || [steady_run_id,dry_run_id,weather].some(v => v !== undefined))
         throw new Fault("INVALID_PARENT", 422, "请选择当前项目的普通父运行和保存点");
-      const continuation = await this.query(entry,"continuation",{run_id:parent_run_id,index:parent_index,payload:job.payload},signal);
+      const continuation = await this.query(entry,"continuation",{run_id:parent_run_id,index:parent_index,mode:parent_mode,payload:job.payload},signal);
       ({parent,assessment} = continuation);
       job.payload = continuation.payload;
       validators.validateContract("simulation_input", job.payload);
@@ -174,12 +209,12 @@ export class Runs {
     const computeHash = computeDigest(model);
     const {simulation_input_id:_inputId, ...physical} = job.payload;
     const activeHash = computeDigest(current);
-    const key = digest(jsonBytes([scope.id,generation,model_id,computeRevision(current),activeHash,scenario_id ?? null,computeRevision(model),computeHash,physical,engine,time_limit_sec,parent?.seed]));
-    return this.shareReview(entry.sessionId, key, async superseded => {
+    const key = digest(jsonBytes([scope.id,generation,model_id,computeRevision(current),activeHash,scenario_id ?? null,computeRevision(model),computeHash,physical,engine,time_limit_sec,parent?.seed,parent?.summary]));
+    const check = async superseded => {
       const checkSignal = AbortSignal.any([signal,superseded]);
       checkSignal.throwIfAborted();
       const reactors = [];
-      const validation = {passed:new Set(), hits:0};
+      const validation = batch?.validation ?? {passed:new Set(), hits:0};
       const invalidReactors = [];
       for (const n of job.payload.nodes.filter((n) => !benchmark && n.node_type === "udm")) {
         const candidate = appliedCandidate(model, n.node_id);
@@ -208,6 +243,8 @@ export class Runs {
       }
       job.metadata = {
         ...(parent && {continuation:parent.seed}),
+        // How the child took the parent's state (mode, zeroed round-off, nodes and components it kept), kept with the job.
+        ...(parent?.summary && {continuation_summary:parent.summary}),
         engine, engine_version: version, plugin_version: BUILD,
         ...solverMetadata(model.model_family,job.payload),
       };
@@ -216,7 +253,7 @@ export class Runs {
       const activeModel = this.projects.read(entry);
       if (activeModel.project_id !== model_id || this.projects.catalog(entry).generation !== generation)
         throw new Fault("PROJECT_CHANGED",409);
-      if (computeRevision(activeModel) !== computeRevision(current) || computeDigest(activeModel) !== activeHash)
+      if (!batch && (computeRevision(activeModel) !== computeRevision(current) || computeDigest(activeModel) !== activeHash))
         throw new Fault("REVISION_CONFLICT",409,"计算输入已改变，请重新预检");
       const model_sha256 = frozenDigest(model),
         job_sha256 = frozenDigest(job);
@@ -241,12 +278,13 @@ export class Runs {
         components: job.payload.component_schema.components,
         input_summary: {
           ...(evaluation && {evaluation}),
-          ...(parent && {continuation:parent.seed}),
+          ...continuationRecord(job),
           ...(assessment && {weather_evaluation:assessment}),
           saved_values:savedValues,
-          ...(job.payload.hydraulics ? {inlet_series:job.payload.hydraulics.inlets.filter(n=>n.forcing).map(n=>({id:n.node_id,name:n.forcing.source.name,sha256:n.forcing.source.sha256,points:n.forcing.times_h.length,end_h:n.forcing.times_h.at(-1)}))} : {}),
+          ...(job.payload.hydraulics ? {inlet_series:job.payload.hydraulics.inlets.filter(n=>n.forcing).map(n=>({id:n.node_id,name:n.forcing.source.name,sha256:n.forcing.source.sha256,...(n.forcing.source.slice && {slice:n.forcing.source.slice}),points:n.forcing.times_h.length,end_h:n.forcing.times_h.at(-1)}))} : {}),
           reactors,
           ...(job.payload.component_schema.quantity_kinds && {quantity_kinds:job.payload.component_schema.quantity_kinds}),
+          ...(job.payload.component_schema.quantity_classes && {quantity_classes:job.payload.component_schema.quantity_classes}),
           ...(job.payload.component_schema.units && {units:job.payload.component_schema.units}),
           ...(benchmark ? { bsm1: {
             standard_inputs: job.payload.metadata.standard_inputs,
@@ -277,14 +315,29 @@ export class Runs {
       const referenceInput = frozen?.referenceInput ?? (assessment?.standard_history ?
         {weather:assessment.weather,roles:assessment.roles,parent} : null);
       return {review,job,model,scope,activeHash,activeRevision:computeRevision(current),args:{model_id,time_limit_sec,engine,scenario_id,
-        ...(frozen ? {} : {steady_run_id,dry_run_id,weather,parent_run_id,parent_index})},
+        ...(frozen ? {} : {steady_run_id,dry_run_id,weather,parent_run_id,parent_index,parent_mode})},
         ...(referenceInput && {referenceInput})};
-    });
+    };
+    return batch ? check(signal) : this.shareReview(entry.sessionId,key,check);
+  }
+  replaceIntent(owner) {
+    const old = this.intents.get(owner);
+    if (old) {
+      this.replaced.set(old.review.run_id,{owner,model_id:old.review.model_id,hash:old.review.job_sha256,args:old.args,
+        expired:Date.now()>=old.review.expires_at});
+      if (this.replaced.size > 256) this.replaced.delete(this.replaced.keys().next().value);
+    }
+    this.intents.delete(owner);
+  }
+  cancelIssuing(owner) {
+    const pending=this.issuing.get(owner);
+    if (pending?.replace) pending.replace();
+    else pending?.controller.abort(new Fault("INTENT_REPLACED",409,"新预检已取代本次请求"));
   }
   shareReview(owner,key,check) {
     const pending = this.issuing.get(owner);
     if (pending?.key === key) return pending.promise;
-    pending?.controller.abort(new Fault("INTENT_REPLACED",409,"新预检已取代本次请求"));
+    this.cancelIssuing(owner);
     const current = this.intents.get(owner);
     if (current?.key === key && Date.now() < current.review.expires_at) {
       this.issuing.delete(owner);
@@ -295,12 +348,8 @@ export class Runs {
     ticket.promise = check(ticket.controller.signal).then(next => {
       if (this.issuing.get(owner) !== ticket)
         throw new Fault("INTENT_REPLACED",409,"后一次预检已取代本次请求，请重新核对所选工况");
-      const old = this.intents.get(owner);
-      if (old) {
-        this.replaced.set(old.review.run_id,{owner,model_id:old.review.model_id,hash:old.review.job_sha256,args:old.args,
-          expired:Date.now()>=old.review.expires_at});
-        if (this.replaced.size > 256) this.replaced.delete(this.replaced.keys().next().value);
-      }
+      this.batches.replace(owner);
+      this.replaceIntent(owner);
       this.intents.set(owner,{key,...next});
       return next.review;
     }).finally(() => {
@@ -321,7 +370,7 @@ export class Runs {
     const signal = AbortSignal.any([scope.signal,this.shutdown.signal,cancel].filter(Boolean));
     const {active,generation} = this.projects.catalog(entry);
     const base = this.folder(entry,active);
-    const model = ["continuation","parent","weather","run-sankey"].includes(op) || args.mode === "sankey"
+    const model = ["continuation","check-link","parent","weather","run-sankey"].includes(op) || args.mode === "sankey"
       ? this.projects.read(entry,active) : undefined;
     const runtime = this.projects.runtime?.();
     const value = await this.reader.read({op, args, entry, base, model,
@@ -356,19 +405,26 @@ export class Runs {
     return r;
   }
   history(entry) {
+    return this.historyPage(entry).runs;
+  }
+  historyPage(entry,before,succeeded=false) {
+    if (before!==undefined && (typeof before!=="string" || !uuid.test(before)) || typeof succeeded!=="boolean")
+      throw new Fault("INVALID_INPUT",422,"请用上一页末尾的运行编号翻页");
     const base = this.folder(entry, this.projects.catalog(entry).active);
-    if (!fs.existsSync(base)) return [];
+    if (!fs.existsSync(base)) return {runs:[],total:0};
     const rows = [];
     for (const id of fs.readdirSync(checked(base)).filter((v) => uuid.test(v))) {
       try {
-        rows.push(ownedRun(base,entry,id).r);
+        const {r}=ownedRun(base,entry,id);
+        if (!succeeded || r.status==="succeeded") rows.push(r);
       } catch (_unreadable) {
         // Keep intact runs listed; run-status reports the damaged record by ID.
       }
     }
-    return rows
-      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
-      .slice(0, 20);
+    rows.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)) || b.run_id.localeCompare(a.run_id));
+    const offset=before?rows.findIndex(r=>r.run_id===before)+1:0;
+    if (before && !offset) throw new Fault("STALE_REFERENCE",409,"历史记录已变化，请刷新");
+    return {runs:rows.slice(offset,offset+20),total:rows.length};
   }
   intent(entry, id, hash) {
     const p = this.intents.get(entry.sessionId);
@@ -438,6 +494,33 @@ export class Runs {
     const {p,model} = seed ? this.intent(entry,id,hash) : ticket;
     if (this.active)
       throw new Fault("BUSY", 409, "已有计算占用运行槽，请稍后重试");
+    ensureFree(this);
+    const {dir,r} = this.publishRun(entry,p,model);
+    this.intents.delete(entry.sessionId);
+    let jobId;
+    try {
+      jobId = this.ctx.jobs.start({
+        kind: "aw-sim",
+        owner: entry.sessionId,
+        label: model.editor.name + " · r" + model.revision,
+        ...(toolCall ? { toolCall } : {}),
+        run: (handle) => this.execute(dir, r, handle),
+      });
+    } catch (e) {
+      finish(dir, r, "failed", {
+        code: "JOB_CONTROL_UNAVAILABLE",
+        message: e.message,
+      });
+      return r;
+    }
+    // The workbench reads the saved result itself. Register its waiter immediately
+    // so DSH does not wake an idle chat for this completion. Tool calls keep the
+    // normal DSH notification path. Neither path blocks the start response.
+    if (!toolCall) void this.collectWorkbenchJob(jobId, r.owner, r.time_limit_sec);
+    return r;
+  }
+  publishRun(entry,p,model,extra={}) {
+    const {run_id:id,job_sha256:hash} = p.review;
     // Display-only edits can change the serialized snapshot after preflight.
     const model_sha256 = frozenDigest(model);
     const base = this.folder(entry, model.project_id);
@@ -446,11 +529,12 @@ export class Runs {
     const dir = path.join(base, id),
       stage = fs.mkdtempSync(path.join(base, ".preparing-"));
     const r = {
+      ...extra,
       run_id: id,
       job_id: p.job.job_id,
       defaults:p.review.defaults,
       ...(p.review.scenario && {scenario:p.review.scenario}),
-      ...(p.job.metadata?.continuation && {continuation:p.job.metadata.continuation}),
+      ...continuationRecord(p.job),
       ...(p.review.input_summary.weather_evaluation && {weather_evaluation:p.review.input_summary.weather_evaluation}),
       ...(p.referenceInput && {reference_input_sha256:digest(jsonBytes(p.referenceInput))}),
       ...(p.job.metadata?.transport_audit && {transport_audit: 1}),
@@ -481,28 +565,7 @@ export class Runs {
     } finally {
       fs.rmSync(stage, { recursive: true, force: true });
     }
-    this.intents.delete(entry.sessionId);
-    let jobId;
-    try {
-      jobId = this.ctx.jobs.start({
-        kind: "aw-sim",
-        owner: entry.sessionId,
-        label: model.editor.name + " · r" + model.revision,
-        ...(toolCall ? { toolCall } : {}),
-        run: (handle) => this.execute(dir, r, handle),
-      });
-    } catch (e) {
-      finish(dir, r, "failed", {
-        code: "JOB_CONTROL_UNAVAILABLE",
-        message: e.message,
-      });
-      return r;
-    }
-    // The workbench reads the saved result itself. Register its waiter immediately
-    // so DSH does not wake an idle chat for this completion. Tool calls keep the
-    // normal DSH notification path. Neither path blocks the start response.
-    if (!toolCall) void this.collectWorkbenchJob(jobId, r.owner, r.time_limit_sec);
-    return r;
+    return {dir,r};
   }
   async collectWorkbenchJob(id, owner, seconds) {
     try {
@@ -515,7 +578,7 @@ export class Runs {
       if (!this.shutdown.signal.aborted) logUnexpected(this.ctx, "workbench job wait", error);
     }
   }
-  execute(dir, r, handle) {
+  execute(dir, r, handle, slot) {
     r.dsh_job_id = handle.id;
     r.status = "running";
     saveRecord(dir, r);
@@ -531,7 +594,8 @@ export class Runs {
       }
     };
     const active = { stop };
-    this.active = active;
+    if (slot) slot.child=active;
+    else this.active = active;
     const timer = setTimeout(() => stop("timed_out"), r.time_limit_sec * 1000);
     const work = async () => {
       let proc,
@@ -627,7 +691,8 @@ export class Runs {
           finish(dir, r, terminal, error);
         } finally {
           clearTimeout(timer);
-          this.active = null;
+          if (slot) slot.child=null;
+          else this.active = null;
         }
       }
       return {
@@ -645,12 +710,14 @@ export class Runs {
   }
   stop(entry, id) {
     const { r } = this.record(entry, id);
+    if (r.sim_batch_id && live.has(r.status)) throw new Fault("BATCH_ACTIVE",409,"请按批次编号停止整批");
     if (live.has(r.status))
       this.ctx.jobs.kill(r.dsh_job_id, entry.sessionId, "用户停止");
     return this.status(entry, id);
   }
   async close() {
     this.shutdown.abort();
+    this.batches.close();
     const checks = [...this.pending];
     this.intents.clear(); this.replaced.clear(); this.issuing.clear();
     const a = this.active;

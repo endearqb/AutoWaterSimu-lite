@@ -8,6 +8,7 @@ from scipy.integrate import solve_ivp
 from scipy.sparse import csc_matrix
 
 from .formula_transfer import FormulaTransfer
+from .intensive import declarations, mix_outlets
 from .flow_program import FlowProgram
 from .hydraulic_delay import DelayFlows
 from .udm import NODE_FIELDS
@@ -25,7 +26,9 @@ class Result:
 class NumericalStateError(RuntimeError):
     def __init__(self, issue):
         self.issue = issue
-        if issue["kind"] == "negative_concentration":
+        if issue["kind"] == "above_range":
+            rule = f"高于上限 {issue['threshold']:.8g}"
+        elif issue["kind"] in ("negative_concentration", "below_range"):
             rule = f"低于下限 {issue['threshold']:.8g}"
         else:
             rule = "容积必须大于 0" if issue["kind"] == "nonpositive_volume" else "要求有限值"
@@ -40,16 +43,28 @@ def check_saved_state(state, times, tol, axes):
     invalid = ~np.isfinite(state)
     invalid[:, :, -1] |= state[:, :, -1] <= 0
     invalid[:, :, :-1] |= state[:, :, :-1] < floor
+    intensive = axes[3] if len(axes) > 3 else {}
+    for col, field in intensive.items():
+        invalid[:, :, col] = field.outside(state[:, :, col])
     if invalid.any():
         i, n, k = map(int, np.unravel_index(invalid.argmax(), state.shape))
-        nodes, components, units = axes
+        nodes, components, units = axes[:3]
         volume = k == state.shape[-1] - 1
         value = float(state[i, n, k])
         kind = "nonfinite" if not math.isfinite(value) else "nonpositive_volume" if volume else "negative_concentration"
+        threshold = None if kind == "nonfinite" else 0 if volume else floor
+        unit = "m³" if volume else units[k]
+        if k in intensive:
+            field = intensive[k]
+            unit = field.unit
+            if math.isfinite(value):
+                below = value < field.minimum + field.offset
+                kind = "below_range" if below else "above_range"
+                threshold = field.minimum if below else field.maximum
+                value -= field.offset
         raise NumericalStateError(dict(kind=kind, index=i, time_h=float(times[i]), node_id=nodes[n],
-                                       component=None if volume else components[k], unit="m³" if volume else units[k],
-                                       value=value if math.isfinite(value) else str(value),
-                                       threshold=None if kind == "nonfinite" else 0 if volume else floor))
+                                       component=None if volume else components[k], unit=unit,
+                                       value=value if math.isfinite(value) else str(value), threshold=threshold))
 
 
 def integrate(rhs, initial, times, tol, *, method="LSODA", axes=None, refine=False, **solver_options):
@@ -141,7 +156,7 @@ class Model:
                   "time_segments", "metadata", "formula_transfers", "hydraulics"} | self.extra_fields
         if set(p) - fields:
             raise ValueError(f"不支持的输入字段: {sorted(set(p)-fields)}")
-        if (p.get("schema_version") != "simulation_input.v1" or
+        if (p.get("schema_version") not in ("simulation_input.v1", "simulation_input.v2") or
                 p.get("job_type") not in self.job_types):
             raise ValueError("不支持该输入版本或任务类型")
         if p.get("time_segments") or set(p.get("runtime_options", {})) - {"model_family"}:
@@ -169,6 +184,9 @@ class Model:
         nodes, edges = p["nodes"], p["edges"]
         self.node_ids = _names([x["node_id"] for x in nodes], "节点 ID")
         self.axes = (self.node_ids, self.names, tuple(schema.get("units", {}).get(k, schema["unit"]) for k in self.names))
+        self.intensive = declarations(p, self.names)
+        if self.intensive:
+            self.axes += (self.intensive,)
         self.node_types = tuple(x["node_type"] for x in nodes)
         for node in nodes:
             t = node["node_type"]
@@ -188,6 +206,10 @@ class Model:
                                  + [node["initial_volume"]] for node in nodes], dtype=np.float64)
         if not np.isfinite(self.initial).all() or (self.initial[:, -1] <= 0).any() or (self.initial[:, :-1] < -initial_roundoff).any():
             raise ValueError("无效的初始浓度或池容")
+        for col, field in self.intensive.items():
+            wrong = np.flatnonzero(field.outside(self.initial[:, col]))
+            if wrong.size:
+                raise ValueError(f"{self.node_ids[wrong[0]]}.{self.names[col]} 初值超出声明范围（{field.unit}）")
         self.boundary = np.array([t in {"input", "output"} for t in self.node_types])
         self.storage_rows = np.flatnonzero([n.get("volume_mode") == "variable" for n in nodes])
         self.constant_volume = ~self.boundary
@@ -195,8 +217,9 @@ class Model:
         self.src = np.array([self.node_ids.index(e["source_node_id"]) for e in edges], dtype=np.intp)
         self.dst = np.array([self.node_ids.index(e["target_node_id"]) for e in edges], dtype=np.intp)
         self.q = np.array([e["flow_rate"] for e in edges], dtype=np.float64)
+        self.edge_ids = tuple(e["edge_id"] for e in edges)
         if edges:
-            _names([e["edge_id"] for e in edges], "边 ID")
+            _names(list(self.edge_ids), "边 ID")
         self.a = np.ones((len(edges), len(self.names)))
         self.b = np.zeros_like(self.a)
         for i, e in enumerate(edges):
@@ -209,6 +232,9 @@ class Model:
                 self.a[i, j], self.b[i, j] = coeff["a"], coeff["b"]
         if not all(np.isfinite(v).all() for v in (self.q, self.a, self.b)) or (self.q < 0).any():
             raise ValueError("无效的流量或浓度变换")
+        for col in self.intensive:
+            if np.any(self.a[:, col] != 1) or np.any(self.b[:, col] != 0):
+                raise ValueError(f"{self.names[col]} 是强度量，水力边只能原值输运")
         self.delay = DelayFlows(self, nodes, edges)
         if "hydraulics" in p and self.delay.rows.size:
             raise ValueError("时变水力不能同时使用延迟出流")
@@ -227,6 +253,8 @@ class Model:
         reactive = [(i, node) for i, node in enumerate(nodes) if node["node_type"] == "udm"
                     and (node.get("udm_processes") or node.get("udmProcesses"))]
         self.udm_rows, self.reactions = build_reactions(reactive, self.names, reaction_backend)
+        if self.intensive and any(set(self.intensive).intersection(r.cols) for r in self.udm_rows):
+            raise ValueError("强度量不能绑定物料反应")
         groups = p.get("formula_transfers", [])
         if groups:
             ids = [e["edge_id"] for e in edges + p.get("transfer_edges", [])]
@@ -308,6 +336,11 @@ class Model:
         dc = (dm - c * dq[:, None]) / volume
         for reaction in self.reactions:
             reaction(rate_inputs, dc, volume)
+        # Identity transport, same fluid and one constant heat capacity:
+        # dx/dt = sum(Q_in * (x_in - x)) / V + source, including variable V.
+        for col, field in self.intensive.items():
+            net = np.bincount(self.dst, q * (c[self.src, col] - c[self.dst, col]), minlength=len(c))
+            dc[:, col] = net / volume[:, 0] + field.source
         dy = np.column_stack((dc, dq))
         dy[self.boundary] = 0
         return dy.ravel()
@@ -337,4 +370,7 @@ class Model:
         if self.flow_program is not None:
             for t, state in zip(result.times, result.state):
                 self.flow_program.at(t, state[:, :-1])
+        if self.intensive:
+            mix_outlets(self, result)
+            check_saved_state(result.state, result.times, self.tol, self.axes)
         return result

@@ -102,6 +102,7 @@ export default function Workbench({
       topology_review?: string[];
       capacity?: Capacity;
       catalog_sources?: CatalogSource[];
+      combined_edit?: boolean;
       override_batch?: {node_id:string; changes:{name:string; before:number|null; after:number|null; default_value:number|null; unit:string}[]}[];
       binding_batch?: import("./udmModel").BindingReview[];
       project_action?: ProjectAction;
@@ -412,6 +413,7 @@ export default function Workbench({
   };
   // Keys act on the focused canvas object, falling back to the current selection.
   function onCanvasKey(e: KeyboardEvent) {
+    if (e.isComposing || e.keyCode===229 || e.defaultPrevented) return;
     const el = e.target as HTMLElement;
     if (el.closest("input, textarea, select, [contenteditable]")) return;
     const focusedZone = el.closest("[data-zone-id]")?.getAttribute("data-zone-id") ?? (!el.closest(".react-flow__node, .react-flow__edge") ? selectedZone?.id : undefined);
@@ -545,7 +547,7 @@ export default function Workbench({
       const doc = parseDocumentText(raw);
       if (
         doc.schema_version &&
-        !["aw_project.v1", "canvas_graph.v1"].includes(doc.schema_version)
+        !["aw_project.v1", "canvas_graph.v1", "aw_project.v2", "canvas_graph.v2"].includes(doc.schema_version)
       ) {
         setDiagnostic({ name: f.name, version: String(doc.schema_version), raw: JSON.stringify(doc, null, 2) });
         return;
@@ -756,14 +758,14 @@ export default function Workbench({
               <ProposalCard
                 key={proposal.proposal_id}
                 label={proposal.binding_batch ? "反应池绑定审阅" : proposal.topology?.length ? "拓扑变更审阅" : "参数变更审阅"}
-                title={proposal.override_batch ? "批量覆盖同版本参数" : proposal.binding_batch ? "绑定反应模型" : proposalTitle(g, proposal.topology, proposal.changes)}
+                title={proposal.combined_edit ? "初值与逐池参数" : proposal.override_batch ? "批量覆盖同版本参数" : proposal.binding_batch ? "绑定反应模型" : proposalTitle(g, proposal.topology, proposal.changes)}
                 bindingCount={proposal.override_batch?.length ?? proposal.binding_batch?.length}
                 capacity={proposal.capacity}
                 sources={proposal.catalog_sources}
-                groups={proposal.override_batch?.map(b => ({title:nodeName(b.node_id), rows:b.changes.map(c =>
+                groups={proposal.override_batch ? [...(proposal.combined_edit ? proposalRows(g,proposal.topology,proposal.changes,proposal.layout) : []), ...proposal.override_batch.map(b => ({title:nodeName(b.node_id), rows:b.changes.map(c =>
                   ({ids:[b.node_id], diff:"mod" as const, verb:"覆盖", what:c.name, unit:c.unit,
                     from:c.before === null ? "定义值 " + (c.default_value ?? "待填写") : String(c.before),
-                    to:c.after === null ? "定义值 " + (c.default_value ?? "待填写") : String(c.after)}))})) ??
+                    to:c.after === null ? "定义值 " + (c.default_value ?? "待填写") : String(c.after)}))}))] :
                   proposal.binding_batch?.map(b => ({title:nodeName(b.node_id),rows:[
                   {ids:[b.node_id],diff:"mod",verb:"绑定",what:b.name,sub:b.hash,to:"v"+b.version},
                   {ids:[b.node_id],diff:"mod",verb:"映射",what:b.variable_bindings.every(v => v.local_var===v.canonical_var) ? "同名组分" : "局部 → 项目",
@@ -777,7 +779,9 @@ export default function Workbench({
                 revision={model.revision}
                 appliedRevision={proposal.applied_revision}
                 expiresAt={proposal.expires_at}
-                auto={proposal.auto ? { undoable: !!proposal.undoable, undoneRevision: proposal.undone_revision } : undefined}
+                saved={proposal.auto || proposal.combined_edit ? {
+                  automatic: !!proposal.auto, undoable: !!proposal.undoable, undoneRevision: proposal.undone_revision,
+                } : undefined}
                 undo={() => {
                   void act("undo", proposal.status === "undone" ? {} : { proposal_id: proposal.proposal_id });
                 }}

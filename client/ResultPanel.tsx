@@ -4,9 +4,10 @@ import React, { useState, useEffect, useRef } from "react";
 import { Button } from "@deepseek-ai/dsh-client-ui-primitives";
 import type { WeatherResult } from "./Bsm1WeatherReport";
 import type { Cell, Comparison, Source } from "./resultData";
+import { StatisticRows } from "./WindowStatistics";
 import { weatherNames } from "../shared/bsm1-weather.js";
 const Verification = React.createContext(0);
-const label: Record<string,string> = { node: "节点浓度", effluent: "出水浓度", load: "瞬时负荷", transfer: "传质通量" };
+const label: Record<string,string> = { node: "节点读数", effluent: "出水读数", edge: "水力边变换后读数", load: "瞬时负荷", transfer: "传质通量" };
 const pretty = (n) =>
   n == null ? "未定义" : Number(n.toPrecision(8)).toString();
 const query = (obj) =>
@@ -261,6 +262,35 @@ export function ResultCard({ phase, block, open }) {
     </details>;
   }
   if (!v.selection) return <span>结果查询 · {v.returned_rows} / {v.total_rows} 条记录</span>;
+  if (v.mode==="aggregate") {
+    const s=v.selection;
+    return <details open className="aw-result-card">
+      <summary>时间窗统计 · {s.object_id} · {s.component} · {s.from_h}–{s.to_h} h</summary>
+      <StatisticRows result={v} metric={s.metric}/>
+    </details>;
+  }
+  if (Array.isArray(v.selection.components) && Array.isArray(v.rows)) {
+    const s=v.selection;
+    const keys:string[]=s.components.slice(0,4);
+    type Reading={index?:number;time_h?:number;node_id?:string;role?:string;volume?:number;values:Record<string,number|null>};
+    const samples:Reading[]=v.rows.slice(0,5);
+    const source:Source=v.sources[0];
+    return <details open className="aw-result-card">
+      <summary>{v.mode==="state" ? "全图状态" : label[s.metric]+" · "+s.object_id} · {s.components.length} 个组分 · {v.total_rows} 条记录</summary>
+      {samples.map(r=><div key={r.node_id??r.index}>
+        <span>{r.node_id && r.node_id+" · "}{r.time_h??s.time_h} h · 点 {r.index??s.index}
+          {r.volume!==undefined && <> · {pretty(r.volume)} {s.volume_unit}</>}
+          {keys.map(k=><span key={k}> · {k} {pretty(r.values[k])} {s.units[k]}</span>)}</span>
+        <Button variant="outline" size="sm" data-dsh-control onClick={()=>open({
+          run_id:source.run_id, model_id:source.model_id, expected_hash:source.sha256,
+          metric:s.metric??(r.role==="outlet"?"effluent":"node"), object_id:r.node_id??s.object_id,
+          component:keys[0], index:r.index??s.index,
+        })}>查看此点</Button>
+      </div>)}
+      {(v.total_rows>samples.length || s.components.length>keys.length) &&
+        <small>本页预览 {samples.length} 条，每条显示前 {keys.length} 个组分。</small>}
+    </details>;
+  }
   const rows = v.point
     ? [v.point]
     : v.rows.filter((r) => Number.isInteger(r.index));

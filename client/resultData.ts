@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 export type Request = (op: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
-export type Run = { run_id: string; created_at: string; status: string; revision: number; compute_revision?: number; benchmark?: string };
+export type Run = { run_id: string; case_id?: string; sim_batch_id?:string; created_at: string; status: string; revision: number; compute_revision?: number; benchmark?: string };
 export type Source = { run_id: string; sha256: string; unavailable?: string; model_family?: string; steady_evaluation?: boolean; weather_evaluation?: "dry"|"rain"|"storm"; transport_audit?: boolean; model_id?: string; revision?: number };
 export type Citation = {
   run_id: string;
@@ -59,6 +59,7 @@ export type FrameInfo = {
   unit: string;
   flow_unit: string;
   transfer_unit: string;
+  quantity_class?: "intensive";
   quantity_kind?:import("./QuantityKinds").QuantityKind;
   range: { lo: number; hi: number; positive_lo: number | null } | null;
   groups?: FrameGroup[];
@@ -78,7 +79,7 @@ export type Selection = { formula?: string; label?: string; metric: string; comp
 export type Curve = Paged<CurveRow> & { selection: Selection };
 export type GroupCurve = Paged<GroupRow> & { selection: Selection; comparisons: Comparison[] };
 export const cellValue = (c: Cell) => (c && "value" in c ? c.value : null);
-export type CatalogRow = { kind: string; id: string; label?: string; components?: string[] };
+export type CatalogRow = { kind: string; id: string; quantity_class?: "intensive"; label?: string; components?: string[] };
 
 /** Drop empty values so that query keys and host validation see only chosen fields. */
 export const query = (o: Record<string, unknown>) =>
@@ -89,8 +90,8 @@ type State<T> = { key: string; scope?: string; value?: T; error?: string };
  * One host query. `keep` holds the previous reply on screen while the next one loads, so the
  * canvas does not flash while scrubbing; the previous reply is never shown for an error.
  */
-export function useQuery<T>(request: Request, op: string, args: Record<string, unknown> | null, opts: { allPages?: boolean; keep?: boolean; serialScope?: string } = {}) {
-  const key = args === null ? "" : JSON.stringify([op, args]);
+export function useQuery<T>(request: Request, op: string, args: Record<string, unknown> | null, opts: { allPages?: boolean; keep?: boolean; serialScope?: string; verification?: number } = {}) {
+  const key = args === null ? "" : JSON.stringify([op, args, opts.verification]);
   const fn = useRef(request);
   fn.current = request;
   const [state, set] = useState<State<T>>({ key: "" });

@@ -11,8 +11,12 @@ export const bundledSkills = {
   watch: false,
 };
 
-const domain = ["aw_project", "aw_read_model", "aw_read_result", "aw_run", "aw_update_model"];
-const skills = ["aw-clarifier-setup", "aw-softening-basis", "aw-udm-daily-rates"];
+const domain = ["aw_batch", "aw_project", "aw_read_model", "aw_read_result", "aw_run", "aw_update_model"];
+// The model-only profile can read these packaged guides without general filesystem access.
+const skills = [
+  "aw-clarifier-setup", "aw-softening-basis", "aw-udm-daily-rates",
+  "aw-udm-authoring", "aw-model-review", "aw-long-run", "aw-run-compare",
+];
 const skill = defineTool({
   name: "skill",
   description: "读取随插件提供的建模技能。",

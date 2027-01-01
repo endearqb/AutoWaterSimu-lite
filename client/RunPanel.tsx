@@ -7,9 +7,13 @@ import { Button, SegmentedControl, StateDot, Switch, Tooltip, type StateDotState
 import { SetupDrawerBody, useSetup, type SetupProps } from "./SetupPanel";
 import { Cell } from "./upstream/DataPanel";
 import CopyText from "./CopyText";
+import { mergeLatest, type RunPage, type BatchItem } from "./runPages";
+import BatchGlow, { batchLit } from "./BatchGlow";
+import { BatchProgress } from "./BatchProgress";
 import RunGlow, { useRunGlowPreference } from "./RunGlow";
-import RunReviewCard, { type RunReview } from "./RunReview";
+import RunReviewCard, { ContinuationPoint, type RunReview } from "./RunReview";
 import { num, numText } from "./readable";
+import ContinuationCheck from "./ContinuationCheck";
 import { RunScenarios, SaveScenario } from "./RunScenarios";
 import type { HostError } from "./api";
 import type { Graph } from "./canvasGraph";
@@ -23,7 +27,9 @@ import { useWords } from "./vocabulary";
 type Weather = keyof typeof weatherNames;
 
 type RunSummary = {
+  sim_batch_id?:string; case_id?:string;
   scenario?:{name:string};
+  continuation?:import("./RunReview").Continuation;
   benchmark?: string;
   run_id: string;
   status: string;
@@ -46,6 +52,7 @@ type RunRecord = {
   grid_accuracy?: Accuracy;
   job_sha256:string;
   scenario?:{name:string};
+  continuation?:import("./RunReview").Continuation;
   model_id: string;
   benchmark?: string;
   run_id: string;
@@ -95,7 +102,7 @@ type Notice = {
 
 type CheckedStamp = { id: string; status: string; time: string };
 
-export type RunControlsHandle = { prepare: () => void };
+export type RunControlsHandle = { prepare: () => void; batch: (id:string) => void };
 
 export interface RunPanelModel {
   udm_workspace?: import("./udmModel").UdmWorkspace;
@@ -108,6 +115,7 @@ export interface RunPanelModel {
     edges: { data?: { kind?: string; flow_rule?:string } }[];
     metadata?: {
       asm1_variant?: string;
+      component_schema?: {unit?:string; quantity_classes?: unknown};
       calculationParameters?: Record<string, unknown>;
     };
   };
@@ -129,7 +137,7 @@ interface RunPanelProps {
   hasInspector?: boolean;
   /** A sheet covers the bottom of the canvas; the bar steps aside until it closes. */
   covered?: boolean;
-  onSettingCommit?: (key: string, value: unknown, revision: number) => void;
+  onSettingCommit?: (key: string, value: unknown, revision: number) => Promise<unknown>;
 }
 
 const labels: Record<string, string> = {
@@ -227,8 +235,26 @@ export default function RunPanel({
   const words = useWords();
   const [review, setReview] = useState<RunReview | null>(null);
   const [run, setRun] = useState<RunRecord | null>(null);
-  const [parentPoint, setParentPoint] = useState<{id:string; value:string} | null>(null);
-  const [list, setList] = useState<RunSummary[]>([]);
+  const [{runs:list,total},setPage]=useState<RunPage<RunSummary>>({runs:[],total:0});
+  const [batchId,selectBatch]=useState("");
+  const [batches,setBatches]=useState<BatchItem[]>([]);
+  const [completed,setCompleted]=useState<BatchItem[]>([]);
+  const watchedBatches=useRef<BatchItem[]>([]);
+  const batch=batchLit(batches);
+  const [paging,setPaging]=useState(false);
+  const earlier=useRef<AbortController | null>(null);
+  async function loadEarlier(){
+    const before=list.at(-1)?.run_id;
+    if (!before || earlier.current) return;
+    const controller=earlier.current=new AbortController();
+    setPaging(true);
+    try {
+      const next=await request("run-list",{before},controller.signal) as RunPage<RunSummary>;
+      if (!controller.signal.aborted) setPage(old=>old.runs.at(-1)?.run_id===before ?
+        {total:next.total,runs:[...old.runs,...next.runs]}:old);
+    } catch (e) {if (!controller.signal.aborted) setErr(e instanceof Error?e.message:String(e));}
+    finally {if (!controller.signal.aborted) {setPaging(false);earlier.current=null;}}
+  }
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [drawer, setDrawer] = useState<"setup" | "history" | null>(null);
@@ -302,9 +328,19 @@ export default function RunPanel({
       reading = true;
       try {
         const seq = epoch.current;
-        const { runs } = (await last.current("run-list", {}, pollController.signal)) as { runs: RunSummary[] };
+        const page = await last.current("run-list",{},pollController.signal) as RunPage<RunSummary> & {batches?:BatchItem[]};
         if (!mounted || seq !== epoch.current) return;
-        setList(runs);
+        const {runs,batches:current=[]}=page;
+        const ended=watchedBatches.current.filter(b=>!current.some(n=>n.sim_batch_id===b.sim_batch_id));
+        if (ended.length) {
+          const info=await last.current("run-batches",{},pollController.signal) as {batches:BatchItem[]};
+          if (!mounted || seq!==epoch.current) return;
+          const finished=info.batches.filter(b=>b.terminal && ended.some(n=>n.sim_batch_id===b.sim_batch_id));
+          setCompleted(old=>[...finished,...old]);
+        }
+        watchedBatches.current=current;
+        setBatches(current);
+        setPage(old=>({runs:mergeLatest(page,old),total:page.total}));
         if (followLatest.current) selection.current = runs[0]?.run_id || "";
         if (selection.current) {
           const id = selection.current;
@@ -314,7 +350,7 @@ export default function RunPanel({
             setRun(v);
             verified = id;
             if (liveStatuses.includes(v.status)) watched.current.add(id);
-            else if (v.status === "succeeded" && watched.current.delete(id) && started.current !== id) {
+            else if (v.status === "succeeded" && watched.current.delete(id) && started.current !== id && !runs.some(r=>r.run_id===id && r.sim_batch_id)) {
               const took = spanOf(v);
               setDone({ id, revision: v.source_revision, points: v.output?.points ?? 0, took: took == null ? "" : clock(took) });
             }
@@ -337,6 +373,7 @@ export default function RunPanel({
     return () => {
       mounted = false;
       pollController.abort();
+      earlier.current?.abort();earlier.current=null;
       action.current?.abort();
       epoch.current++;
       clearInterval(timer);
@@ -392,7 +429,7 @@ export default function RunPanel({
     }
   }
 
-  function prepare(sourceId?: string, weather: Weather = "dry", parent?: {run_id:string;index:number}) {
+  function prepare(sourceId?: string, weather: Weather = "dry", parent?: {run_id:string;index:number;mode?:"continue"|"seed"}) {
     if (busy) return;
     if (configureUdm) return configureUdm();
     if (!validSeconds) {
@@ -408,13 +445,17 @@ export default function RunPanel({
       expected_revision: model.revision,
       expected_generation: generation,
       time_limit_sec: seconds,
-      ...(parent && {parent_run_id:parent.run_id, parent_index:parent.index}),
+      ...(parent && {parent_run_id:parent.run_id, parent_index:parent.index, ...(parent.mode === "seed" && {parent_mode:"seed"})}),
       ...(sourceId ? (weather === "dry" ? { steady_run_id: sourceId } : { dry_run_id: sourceId, weather }) : {}),
       engine,
     });
   }
 
-  useImperativeHandle(controls, () => ({ prepare }));
+  useImperativeHandle(controls, () => ({ prepare, batch(id) {
+    setShowSettings(false);
+    setDrawer(null);
+    selectBatch(id);
+  } }));
 
   function staleReason() {
     if (!review) return "";
@@ -595,8 +636,9 @@ export default function RunPanel({
 
   return (
     <>
+    <BatchGlow batches={[...batches,...completed]} enabled={glowOn && (!live || !!batch)}/>
     <RunGlow
-      enabled={glowOn}
+      enabled={glowOn && !batch && !list.find(r=>r.run_id===run?.run_id)?.sim_batch_id}
       runId={run?.run_id}
       status={run?.status}
       progress={live ? (elapsed != null && limitMs > 0 ? elapsed / limitMs : 0) : null}
@@ -792,7 +834,7 @@ export default function RunPanel({
         <div className={clsx(glass.sheet, css.popover)} role="region" aria-label="运行记录面板">
           <div className={css.cardHead}>
             <strong>运行记录</strong>
-            {list.length > 0 && <span className={css.cardState}>{list.length} 次</span>}
+            {list.length > 0 && <span className={css.cardState}>{total} 次</span>}
             <button
               type="button"
               className={css.close}
@@ -825,6 +867,7 @@ export default function RunPanel({
                       <strong>
                         {labels[r.status] ?? r.status} · 修订 {r.revision}
                       </strong>
+                      {r.case_id && <small>批次 {r.sim_batch_id?.slice(0,8)} · {r.case_id}</small>}
                       {weather && <small>{weatherNames[weather]}</small>}
                       {r.scenario && <small>{r.scenario.name}</small>}
                       {current && run?.output && run.status === "succeeded" && <small>{run.output.points} 个保存点</small>}
@@ -834,6 +877,7 @@ export default function RunPanel({
                   {current && run && (
                     <div data-testid="run-record" data-run={run.run_id} data-status={run.status} className={css.runDetail}>
                       {run.scenario && <p>命名工况 · {run.scenario.name}</p>}
+                      {run.continuation && <div>起点 · <ContinuationPoint point={run.continuation} /></div>}
                       {run.job_sha256 && <SaveScenario key={run.run_id} request={request} run={run}/>}
                       {run.output?.weather_reference_error && <p role="alert">逐组分核验未完成 · {run.output.weather_reference_error}</p>}
                       <SolverLog run={run}/>
@@ -850,12 +894,9 @@ export default function RunPanel({
                           </Button>
                         )}
                         {run.output && run.status === "succeeded" && model.model_family !== "bsm1_open_steady" && <>
-                          <label>父保存点 <input aria-label="父保存点" type="number" min={0} max={run.output.points-1}
-                            value={parentPoint?.id===run.run_id ? parentPoint.value : run.output.points-1}
-                            onChange={e=>setParentPoint({id:run.run_id,value:e.target.value})} /></label>
-                          <Button data-dsh-control variant="outline" size="sm" disabled={busy}
-                            onClick={()=>prepare(undefined,"dry",{run_id:run.run_id,index:parentPoint?.id===run.run_id ?
-                              (parentPoint.value === "" ? -1 : Number(parentPoint.value)) : run.output!.points-1})}>预检续算</Button>
+                          <ContinuationCheck key={run.run_id} model={model} generation={generation} request={request}
+                            runId={run.run_id} points={run.output.points} busy={busy}
+                            prepare={parent=>void prepare(undefined,"dry",parent)}/>
                         </>}
                         {run.output?.can_start_dry && (
                           <Button data-dsh-control variant="outline" size="sm" disabled={busy} onClick={() => prepare(run.run_id)}>
@@ -870,7 +911,7 @@ export default function RunPanel({
                                 {run.output?.dry_parent_id ? "同一旱天末点 · " : ""}预检{weatherNames[w]} 14 天
                               </Button>
                             ))}
-                        {live && (
+                        {live && !r.sim_batch_id && (
                           <Button
                             data-dsh-control
                             data-danger
@@ -929,6 +970,9 @@ export default function RunPanel({
                 </li>
               );
             })}
+            {list.length<total && <li><Button size="sm" disabled={paging} onClick={()=>void loadEarlier()}>
+              {paging?"正在加载…":"加载更早记录"} · {list.length} / {total}
+            </Button></li>}
           </ul>
         </div>
       )}
@@ -982,6 +1026,9 @@ export default function RunPanel({
         </div>
       )}
 
+      {!reviewVisible && !settingsVisible && <BatchProgress key={batchId} id={batchId} select={selectBatch} request={request} generation={generation}
+        active={batches} completed={completed} history={drawer==="history"}
+        dismiss={id=>setCompleted(old=>old.filter(b=>b.sim_batch_id!==id))} onResult={onResult}/>}
       <div ref={plate} className={clsx(glass.capsule, css.plate)} data-aw-fit="bottom">
         {setupCtrl && (
           <Tooltip portal label={"计算环境 · " + setupCtrl.label} side="top">
@@ -1030,7 +1077,7 @@ export default function RunPanel({
                 <span className={duration ? css.long : undefined}>{duration && " · "}{engineName}</span>
               </span>
             </button>
-            {live && run ? (
+            {batch ? null : live && run ? (
               <Button
                 data-dsh-control
                 data-danger
@@ -1111,7 +1158,7 @@ export default function RunPanel({
                       "运行记录"
                     )}
                   </span>
-                  {list.length > 1 && <small className={clsx(css.count, css.long)}>共 {list.length} 次</small>}
+                  {list.length > 1 && <small className={clsx(css.count, css.long)}>共 {total} 次</small>}
                 </>
               )}
             </button>

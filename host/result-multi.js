@@ -3,6 +3,7 @@
 // in `comparisons` with the reason while the others still read. Values always come from saved
 // points matched one-to-one in the common window of A and that run; outside it the cell says
 // whether the comparison ended earlier or started later.
+import { intensive, displayValue } from "../shared/intensive.js";
 import { Fault } from "./projects.js";
 import {
   invalid,
@@ -126,7 +127,7 @@ export function multiResult(a, list, q, base, respond) {
         if (j === undefined) return outside(c, at[i]);
         const v = measure(c.data, c.sel, j),
           delta = va === null || v === null ? null : finite(v - va);
-        const percent = delta === null || va === 0 ? null : finite((delta / va) * 100);
+        const percent = sa.unit==="°C" || delta === null || va === 0 ? null : finite((delta / va) * 100);
         return {
           index: j,
           time_h: c.data.series.timestamps[j],
@@ -134,7 +135,7 @@ export function multiResult(a, list, q, base, respond) {
           ...(v === null && { value_reason: "ZERO_FLOW" }),
           delta,
           percent,
-          ...(percent === null && { percent_reason: delta === null ? "UNDEFINED_VALUE" : "ZERO_BASELINE" }),
+          ...(percent === null && { percent_reason: sa.unit==="°C" ? "AFFINE_UNIT" : delta === null ? "UNDEFINED_VALUE" : "ZERO_BASELINE" }),
         };
       }),
     };
@@ -200,7 +201,7 @@ function frame(a, list, q, base, respond) {
       id: n.node_id,
       ...each(n.is_outlet && p.edges.some((e) => e.target_node_id === n.node_id)
         ? (d, k) => outletAt(d, n.node_id, k)
-        : (d, k) => pick(d.series.node_data[n.node_id]?.[component], k, factor)),
+        : (d, k) => displayValue(d.job.payload.component_schema,component,pick(d.series.node_data[n.node_id]?.[component], k, factor))),
     })),
     ...p.edges.map((e) => ({ kind: "edge", id: e.edge_id, ...each((d, k) => pick(d.series.edge_data[e.edge_id]?.flow_rate, k)) })),
     ...(p.formula_transfers ?? []).flatMap((g) =>
@@ -225,6 +226,7 @@ function frame(a, list, q, base, respond) {
     end_h: ts.at(-1),
     component,
     ...(native && {quantity_kind:native.kind}),
+    ...(intensive(p.component_schema,component) && {quantity_class:"intensive"}),
     unit: native ? native.display + "/m³" : concentrationUnit(p, component),
     flow_unit: "m³/h",
     transfer_unit: native ? native.display + "/h" : transferRateUnit(p,component),

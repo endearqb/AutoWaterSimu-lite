@@ -11,6 +11,7 @@ export const MiB = 1024 * 1024;
 export const backupLimit = 256 * MiB;
 export const entryLimit = 4096;
 export const manifestName = "lite-manifest.json";
+export const supportedBackupVersion = version => [BUILD, "0.3.1", "0.3.0"].includes(version);
 export const hashBytes = bytes => createHash("sha256").update(bytes).digest("hex");
 export const invalid = message => new Fault("INVALID_BACKUP", 422, message);
 export function ensure(ok, message) { if (!ok) throw invalid(message); }
@@ -39,9 +40,11 @@ export function parseMember(bytes, name) {
 export function memberLimit(name) {
   if (name === manifestName) return MiB;
   if (name === "model.json") return 8 * MiB;
-  if (draftName.test(name)) return 256 * 1024;
+  // A persisted envelope can contain both a working copy and the last agent draft.
+  if (draftName.test(name)) return 2 * MiB;
   const [group,id,...tail] = name.split("/");
   const leaf = tail.join("/");
+  if (group==="batches" && uuid.test(id) && ["manifest.json","base.json","progress.json"].includes(leaf)) return 8*MiB;
   if (["runs","scenarios"].includes(group) && uuid.test(id)) {
     if (["job.json","model.snapshot.json","reference-input.json"].includes(leaf)) return 8 * MiB;
     if (group === "scenarios" && leaf === "scenario.json") return MiB;
@@ -120,13 +123,17 @@ export function readProject(folder) {
   const list = checkedDir(root);
   add("model.json");
   for (const name of list.filter(n => n.startsWith("udm-draft") && n.endsWith(".json"))) add(name);
-  for (const group of ["runs","scenarios"]) {
+  for (const group of ["runs","scenarios","batches"]) {
     if (!list.includes(group)) continue;
     const dir = path.join(root,group);
     for (const id of records(dir)) {
       ensure(uuid.test(id), "无法识别记录目录 · " + group + "/" + id);
       const names = checkedDir(path.join(dir,id));
       const prefix = group + "/" + id + "/";
+      if (group==="batches") {
+        for (const name of ["manifest.json","base.json","progress.json"]) add(prefix+name);
+        continue;
+      }
       const receipt = prefix + (group === "runs" ? "run.json" : "scenario.json");
       add(receipt);
       add(prefix+"model.snapshot.json");
@@ -138,7 +145,7 @@ export function readProject(folder) {
       }
     }
   }
-  const relevant = list => list.filter(n=>draftName.test(n) || n === "runs" || n === "scenarios").join("/");
+  const relevant = list => list.filter(n=>draftName.test(n) || n === "runs" || n === "scenarios" || n === "batches").join("/");
   ensure(relevant(checkedDir(root)) === relevant(list),"备份期间草稿或历史目录有变动，请重试");
   for (const [dir,names] of lists)
     ensure(checkedDir(dir).filter(n=>!n.startsWith(".")).join("/") === names,"备份期间运行或工况有变动，请重试");
@@ -249,7 +256,7 @@ export async function decodeBackup(bytes) {
     manifest = parseMember(files.get(manifestName),manifestName);
     ensure(manifest?.schema_version === "aw_lite_backup.v1" && manifest.source === "dsh-autowatersimu-lite" &&
       Object.keys(manifest).length === 6 && typeof manifest.project_id === "string" && manifest.project_id.length > 0 &&
-      [BUILD,"0.3.0"].includes(manifest.plugin_version) && typeof manifest.created_at === "string" &&
+      supportedBackupVersion(manifest.plugin_version) && typeof manifest.created_at === "string" &&
       Number.isFinite(Date.parse(manifest.created_at)) && manifest.files && !Array.isArray(manifest.files) &&
       Object.keys(manifest.files).length === files.size-1, "Lite 清单版本或条目数不符");
     files.bytes -= files.get(manifestName).length;

@@ -6,7 +6,7 @@ export { buildProjectJob as buildJob } from "./project-job.js";
 // Preflight and backup verification must agree on the numerical checks promised by a job.
 export function needsTransportChecks(payload) {
   const p = payload.parameters;
-  return p.solver_method !== "scipy_solver" || p.max_step_h !== undefined ||
+  return !!payload.component_schema?.quantity_classes || p.solver_method !== "scipy_solver" || p.max_step_h !== undefined ||
     !!payload.hydraulics || !!payload.formula_transfers?.length || payload.nodes.some(n=>n.volume_mode === "variable");
 }
 

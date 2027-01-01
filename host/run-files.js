@@ -1,3 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
+import { withinSolverRange, solverUnit, freezeClasses, validateClasses } from "../shared/intensive.js";
+import { componentFields, componentMeasures } from "../shared/document.js";
 import fs from "node:fs";
 import { verifyDiagnostics } from "./run-diagnostics.js";
 import path from "node:path";
@@ -26,6 +29,23 @@ export function readJSON(file, max = 1048576) {
   } catch {
     throw new Fault("ARTIFACT_INVALID", 422, path.basename(file) + " 无法解析");
   }
+}
+export function changeStamp(stat) {
+  return [stat.dev,stat.ino,stat.mode,stat.size,stat.ctimeNs,stat.mtimeNs].join(".");
+}
+export function fileStamp(file) {
+  try { return changeStamp(fs.lstatSync(file,{bigint:true})); }
+  catch { return null; }
+}
+// A temporarily unreadable file is not evidence of a broken result.
+export function unavailableEvidence(error) {
+  if (["EACCES","EPERM","EBUSY","EMFILE","ENFILE","EIO","ETIMEDOUT"].includes(error.code))
+    return new Fault("RESULT_UNAVAILABLE",503,"暂时无法读取运行证据，请检查访问权限和存储后重试");
+}
+export function ownedRecord(dir,id,owner,modelId) {
+  const r=readJSON(path.join(dir,"run.json"));
+  if (!r || r.owner!==owner || r.run_id!==id || r.model_id!==modelId) throw new Fault("RUN_NOT_FOUND",404);
+  return r;
 }
 export function ownedRun(base, entry, id) {
   const missing = () => new Fault("RUN_NOT_FOUND",404);
@@ -77,8 +97,38 @@ function artifactBytes(dir, artifact) {
 export function verifyResult(dir, record, result, includeSeries = false) {
   return verifyFrozenResult(dir, record, result, includeSeries, frozenInputs(dir, record));
 }
+function verifyClassification(model, job) {
+  const p=job.payload, schema=p.component_schema;
+  const authored=model.editor?.metadata?.component_schema?.quantity_classes;
+  if (model.schema_version!=="aw_project.v2" && model.editor?.schema_version!=="canvas_graph.v2" && authored===undefined &&
+      schema.quantity_classes===undefined && p.schema_version!=="simulation_input.v2") return;
+  insist(model.schema_version==="aw_project.v2" && model.editor.schema_version==="canvas_graph.v2" && authored &&
+    p.schema_version==="simulation_input.v2" && job.metadata?.engine==="numpy" && job.metadata.transport_audit===1,
+    "强度量项目、冻结版本或重放要求不符");
+  validateContract("simulation_input",p);
+  const fields=componentFields(model.editor);
+  validateClasses(model.editor.metadata.component_schema,fields,message=>insist(false,message));
+  insist(isDeepStrictEqual(freezeClasses(authored),schema.quantity_classes) &&
+    isDeepStrictEqual(fields.map(f=>f.key),schema.components), "强度量声明与冻结输入不符");
+  const fluxUnits=Object.fromEntries(fields.filter(f=>!Object.hasOwn(authored,f.key))
+    .map(f=>[f.key,componentMeasures(model.editor,f.key).flux]));
+  insist(isDeepStrictEqual(schema.flux_units,fluxUnits),"物料通量单位与冻结组分不符");
+  for (const [key,f] of Object.entries(authored)) {
+    insist(schema.units[key]===solverUnit(f) && schema.authored_units[key]===f.unit &&
+      !Object.hasOwn(schema.flux_units ?? {},key) && p.nodes.every(n=>withinSolverRange(f,n.initial_concentrations[key])),
+      key+" 冻结单位或初值不符");
+  }
+}
+
+export function continuationRecord(job) {
+  const {continuation, continuation_summary} = job.metadata ?? {};
+  return continuation ? {continuation:{...continuation,...continuation_summary}} : {};
+}
+
 export function verifyFrozenResult(dir, record, result, includeSeries, {snapshot, input}, readSeries) {
   const job = JSON.parse(input);
+  const model = JSON.parse(snapshot);
+  verifyClassification(model,job);
   validateContract("compute_result", result);
   insist(
     result.job_id === job.job_id &&
@@ -188,6 +238,10 @@ export function verifyFrozenResult(dir, record, result, includeSeries, {snapshot
         n.node_id + " 续算第 0 点与冻结输入不匹配");
     }
   }
+  for (const [key,f] of Object.entries(p.component_schema.quantity_classes ?? {})) {
+    for (const node of p.nodes)
+      insist(series.node_data[node.node_id][key].every(v=>withinSolverRange(f,v)),node.node_id+"."+key+" 超出冻结范围");
+  }
   const transferData = series.transfer_data ?? {};
   const groups = p.formula_transfers ?? [];
   insist(Object.keys(transferData).length === groups.reduce((n,g) => n+g.edges.length, 0), "传质边数量不匹配");
@@ -202,6 +256,19 @@ export function verifyFrozenResult(dir, record, result, includeSeries, {snapshot
   const replay = result.data?.transport_audit;
   if (replay) insist(replay.job_sha256 === record.job_sha256 && replay.artifact_sha256 === a.checksum &&
     replay.points === t.length && typeof replay.passed === "boolean", "传质重放与冻结任务或时间序列不符");
+  if (p.component_schema.quantity_classes && record.status==="succeeded")
+    insist(replay,"缺失强度量混合重放回执");
+  if (replay && p.component_schema.quantity_classes) {
+    const mixing=replay.mixing_residuals, materials=replay.component_residuals ?? {};
+    const units=p.component_schema.flux_units;
+    insist(Object.keys(materials).length===Object.keys(units).length && Object.entries(units).every(([k,unit])=>
+      materials[k]?.unit===unit && [materials[k].flux,materials[k].pair,materials[k].inventory]
+        .every(x=>Number.isFinite(x) && x>=0)), "物料输运重放的组分、单位或残差不符");
+    insist(mixing && Object.keys(mixing).length===Object.keys(p.component_schema.quantity_classes).length &&
+      Object.keys(p.component_schema.quantity_classes).every(k=>mixing[k]?.unit===p.component_schema.units[k] &&
+        [mixing[k].boundary,mixing[k].rate_per_h].every(x=>Number.isFinite(x) && x>=0) &&
+        !Object.hasOwn(replay.component_residuals ?? {},k)), "缺少或错误的强度量混合重放回执");
+  }
   if (job.metadata?.transport_audit) insist(job.metadata.solver === result.summary.solver_method &&
     result.summary.nfev > 0, "冻结积分方法与执行回执不符");
   const weatherReference = result.data?.weather_reference;
@@ -211,7 +278,7 @@ export function verifyFrozenResult(dir, record, result, includeSeries, {snapshot
     weatherReference.curve.length === t.length && weatherReference.curve.every(row=>Array.isArray(row) && row.length===2 && row.every(Number.isFinite)),
     "逐组分参考与冻结父点或实算时间轴不一致");
   if (includeSeries)
-    return { ...(weatherReference && {weatherReference}), record, model: JSON.parse(snapshot), job, artifact: a, series, ...(replay && {replay}) };
+    return { ...(weatherReference && {weatherReference}), record, model, job, artifact: a, series, ...(replay && {replay}) };
   return {
     points: t.length,
     ...(diagnostics && {grid_accuracy: diagnostics}),
@@ -275,6 +342,19 @@ export function verifyFailure(dir, r) {
   return {grid_accuracy:summary.grid_accuracy?.attempts ? summary.grid_accuracy : undefined,
     error:{code:"WORKER_FAILED", message:summary.error_message ?? "积分未完成",
       ...(summary.numerical_issue && {context:summary.numerical_issue})}};
+}
+
+export function failureDetails(dir,r) {
+  if (!["failed","interrupted"].includes(r.status)) return {};
+  const code = r.error?.code ?? (r.status==="interrupted"?"HOST_RESTARTED":"WORKER_FAILED");
+  if (code==="WORKER_FAILED" && r.result_sha256) {
+    try {
+      const details=verifyFailure(dir,r);
+      return {error:{...details.error,grid_accuracy:details.grid_accuracy}};
+    } catch {return {error:{code:"ARTIFACT_INVALID"}};}
+  }
+  const reason=/^[A-Z_]{1,64}$/.test(code)?code:"WORKER_FAILED";
+  return {error:{code:reason,message:r.status==="interrupted"?"运行中断，请核对冻结输入":"计算未完成，请查单次运行详情"}};
 }
 
 export function verifySaved(dir, r, includeSeries = false, cache) {

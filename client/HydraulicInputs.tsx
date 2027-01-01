@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@deepseek-ai/dsh-client-ui-primitives";
-import { fileColumns, flowScales, importSeries, maxFileBytes, timeScales } from "../shared/inlet-series.js";
+import { activeSeries, fileColumns, flowScales, importSeries, maxFileBytes, timeScales } from "../shared/inlet-series.js";
 import type { InputEntry } from "./ComponentInputs";
 import type { GraphEdge, GraphNode } from "./canvasGraph";
 import css from "./HydraulicInputs.module.css";
@@ -10,6 +10,7 @@ type Field = { key: string; unit: string; basis: string };
 type Mapping = { key: string; column: string; unit: string };
 type InputFile = { name: string; text: string; mapping: Mapping[]; interval_h?: number };
 type Series = {
+  window?: {start_index:number; end_index:number};
   columns: string[];
   units: string[];
   times_h: number[];
@@ -49,6 +50,28 @@ type Report =
     };
 const fmt = (v: number) => Number(v.toPrecision(8)).toString();
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+function SliceInputs({saved,target,disabled,preview}: Pick<Props,"disabled"|"preview"> & {saved:Series;target:string}) {
+  const last=saved.times_h.length-1;
+  const start=saved.window?.start_index ?? 0, end=saved.window?.end_index ?? last;
+  const [from,setFrom]=useState(String(start)), [to,setTo]=useState(String(end));
+  const a=Number(from), b=Number(to);
+  const valid=from!=="" && to!=="" && Number.isInteger(a) && Number.isInteger(b) && a>=0 && a<b && b<=last;
+  const apply=(i:number,j:number)=>preview([{kind:"slice_forcing",id:target,start_index:i,end_index:j}]);
+  return <details>
+    <summary>原表样本 {start}–{end} · {fmt(saved.times_h[start])}–{fmt(saved.times_h[end])} h</summary>
+    <form className={css.row} onSubmit={e=>{e.preventDefault(); if(valid && !disabled) apply(a,b);}}>
+      <label>起始样本<input type="number" min={0} max={last-1} step={1} value={from} onChange={e=>setFrom(e.target.value)}/></label>
+      <label>结束样本<input type="number" min={1} max={last} step={1} value={to} onChange={e=>setTo(e.target.value)}/></label>
+      <output aria-live="polite">{valid ?
+        fmt(saved.times_h[a])+"–"+fmt(saved.times_h[b])+" h · 段长 "+fmt(saved.times_h[b]-saved.times_h[a])+" h" :
+        "样本按 0–"+last+" 编号，起点须早于终点"}</output>
+      <Button size="sm" type="submit" disabled={disabled || !valid || (a===start && b===end)}>预览切片</Button>
+      {saved.window && <Button size="sm" type="button" disabled={disabled} onClick={()=>apply(0,last)}>恢复整表</Button>}
+    </form>
+    <small>包含首尾样本。下一段从本段结束样本开始，运行时长请在设置中核对。</small>
+  </details>;
+}
 
 function SeriesCurve({ s }: { s: Series }) {
   const words = useWords();
@@ -304,7 +327,8 @@ function InletEditor({ nodes, fields, kinds, catalog, disabled, request, preview
         </details>
       )}
       {(issue || incoming.error) && <p role="alert">{issue || incoming.error}</p>}
-      {(incoming.series || (!file && saved)) && <SeriesCurve s={(incoming.series || saved)!} />}
+      {saved && !file && <SliceInputs key={target} target={target} saved={saved} preview={preview} disabled={disabled}/>}
+      {(incoming.series || (!file && saved)) && <SeriesCurve s={incoming.series || activeSeries(saved)} />}
       {file && (
         <Button
           variant="primary"

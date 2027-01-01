@@ -304,6 +304,14 @@
   margin: 0;
   color: var(--dsw-alias-state-error-primary, red);
 }
+.linkCheck {
+  flex: 1 0 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-block: 0.5rem;
+  border-block-start: 1px solid var(--dsw-alias-border-l2);
+  font-variant-numeric: tabular-nums;
+}
 .runActions {
   display: flex;
   flex-wrap: wrap;

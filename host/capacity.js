@@ -33,7 +33,10 @@ export function graphCapacity(model, plan = {}) {
   const storagePoints = perPoint ? Math.floor(limits.saved_values/perPoint) : Infinity;
   const maxPoints = validSteps ? Math.min(storagePoints,limits.hours*steps+1) : null;
   return {nodes,edges,components:keys,transfer_edges:transferEdges,transfer_values_per_point:flux,
+    settings:{hours,steps_per_hour:steps,solver_method:settings.solver_method,
+      tolerance:Number(settings.tolerance),
+      ...(settings.max_step_h!=null && {max_step_h:Number(settings.max_step_h)})},
     save_points:points,saved_values:values,limits:{...limits,save_points:maxPoints},
-    within_budget:nodes <= limits.nodes && edges <= limits.edges && hours <= limits.hours &&
+    within_budget:nodes <= limits.nodes && edges <= limits.edges && keys <= limits.components && hours <= limits.hours &&
       values !== null && values <= limits.saved_values};
 }

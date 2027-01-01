@@ -1,3 +1,4 @@
+import { intensive, isIntensive, solverUnit, temperatureOffset, lowerLimit, freezeClasses } from "../shared/intensive.js";
 import { compileHydraulics, usesFlowRules } from "../shared/hydraulics.js";
 import {compileTransfers} from "./transfers.js";
 import {
@@ -108,23 +109,26 @@ export function compileJob(model, { id, now, owner, seconds }, adapter = {}) {
   );
   if (meta.legacy !== undefined)
     known(meta.legacy, ["version"], "metadata.legacy");
-  const fields = componentFields(graph);
+  const fields = componentFields(graph), classes=meta.component_schema?.quantity_classes;
+  const kind=k=>intensive(meta.component_schema,k);
+  if (classes) requireInput(model.schema_version==="aw_project.v2" && !asm && !adapter.reactor,"强度量需要普通物料或 UDM v2 项目");
   let aliases;
   try { aliases = basisAliases(fields, meta.quantity_kinds); } catch (e) { throw new Fault("INVALID_INPUT",422,e.message); }
-  const measures = new Map(fields.map(f => [f.key, customMeasure(f.unit, aliases)]));
+  const measures = new Map(fields.map(f => [f.key, isIntensive(f) ? null : customMeasure(f.unit, aliases)]));
   for (const f of fields.filter(f => measures.get(f.key))) {
     requireInput(!asm && !adapter.reactor, "固定工艺模板不能更改计量种类");
     const checked = projectConcentration(f,{aliases});
     requireInput(!checked.field, checked.message);
   }
   const density = (key, value, volume) => {
+    if (kind(key)) return value+temperatureOffset(kind(key).unit);
     const m = measures.get(key);
     if (!m) return value;
     const converted = value * m.scale / (m.extensive ? volume : 1);
     requireInput(Number.isFinite(converted), key + " 换算后超出数值范围");
     return converted;
   };
-  const allowedUnit = adapter.allowedUnit ?? ((_key, unit) => customMeasure(unit,aliases) || (udm ? isConcentrationUnit(unit,aliases) : unit === "mg/L"));
+  const allowedUnit = adapter.allowedUnit ?? ((key, unit) => kind(key) ? unit===kind(key).unit : customMeasure(unit,aliases) || (udm ? isConcentrationUnit(unit,aliases) : unit === "mg/L"));
   for (const [field, records] of [
     ["components", meta.component_schema?.components],
     ["customParameters", meta.customParameters],
@@ -155,12 +159,12 @@ export function compileJob(model, { id, now, owner, seconds }, adapter = {}) {
   if (meta.authoring_mode === "blank" && !keys.length)
     throw new Fault("MISSING_COMPONENTS", 422, "请先在项目中登记组分与单位");
   requireInput(
-    keys.length > 0 && keys.length <= 16,
-    "component_schema.components (1–16)",
+    keys.length > 0 && keys.length <= graphLimits.components,
+    `当前 ${keys.length} 个项目组分，计算需要 1–${graphLimits.components} 个组分`,
   );
   known(
     meta.component_schema ?? {},
-    ["components", "unit", "component_schema_id"],
+    ["components", "unit", "component_schema_id","quantity_classes"],
     "component_schema",
   );
   for (const k of keys)
@@ -169,8 +173,8 @@ export function compileJob(model, { id, now, owner, seconds }, adapter = {}) {
         !["volume", "label", "source", "target", "flow_rate"].includes(k),
       k + " 计量单位",
     );
-  if (meta.authoring_mode === "blank") {
-    const missing = missingInitials(graph);
+  const missing = missingInitials(graph);
+  if (meta.authoring_mode === "blank" || missing.length) {
     const absent = v => v == null || v === "";
     const volumes = graph.nodes.filter(n=>!inventoryOnly && ["tank","udm","asm1"].includes(n.type) && absent(n.data.volume)).map(n=>n.id);
     const flows = hydraulic.filter(e=>e.data?.flow_rule!=="balance" && absent(e.data?.flow_rate) &&
@@ -237,7 +241,7 @@ export function compileJob(model, { id, now, owner, seconds }, adapter = {}) {
     const s = inlet.forcing;
     if (!s) continue;
     const volume = Number(graph.nodes.find(n => n.id === inlet.node_id).data.volume ?? 1);
-    s.units = s.columns.map((k,i) => measures.get(k)?.solverUnit ?? s.units[i]);
+    s.units = s.columns.map((k,i) => kind(k) ? solverUnit(kind(k)) : measures.get(k)?.solverUnit ?? s.units[i]);
     s.values = s.values.map(row => row.map((v,i) => density(s.columns[i],v,volume)));
   }
   const nodes = graph.nodes.map((n) => {
@@ -249,7 +253,7 @@ export function compileJob(model, { id, now, owner, seconds }, adapter = {}) {
         n.data.asm1_parameters.every(v => Number.isFinite(v) && v >= 0) &&
         n.data.asm1_parameters.slice(10,12).every(v => v > 0), n.id + " ASM1 参数无效");
     const initial_concentrations = Object.fromEntries(
-      keys.map((k) => [k, n.forcing ? n.forcing.values[0][n.forcing.columns.indexOf(k)] : numeric(ownValue(n.data, k), n.id + "." + k, 0, [graph, "node", n, "concentration", k])]),
+      keys.map((k) => [k, n.forcing ? n.forcing.values[n.forcing.window?.start_index ?? 0][n.forcing.columns.indexOf(k)] : numeric(ownValue(n.data, k), n.id + "." + k, kind(k) ? lowerLimit(kind(k)) : 0, [graph, "node", n, "concentration", k])]),
     );
     let volume = n.data.volume;
     if (inventoryOnly && volume == null) {
@@ -324,6 +328,7 @@ export function compileJob(model, { id, now, owner, seconds }, adapter = {}) {
     const bases = new Map();
     for (const node of nodes.filter(n => n.node_type === "udm")) {
       for (const { local_var, canonical_var } of node.udm_variable_bindings) {
+        requireInput(!kind(canonical_var),node.node_id+" · "+canonical_var+" 为强度量，不能绑定物料反应");
         const basis = measures.get(canonical_var)?.kind.key ?? basisKey(node.udm_model_snapshot.components.find(c => c.name === local_var)?.basis, aliases);
         requireInput(basis && (!bases.has(canonical_var) || bases.get(canonical_var) === basis),
           node.node_id + "." + canonical_var + " 反应池的计量基准不一致");
@@ -373,7 +378,7 @@ export function compileJob(model, { id, now, owner, seconds }, adapter = {}) {
     request_id: id,
     idempotency_key: id,
     payload: {
-      schema_version: "simulation_input.v1",
+      schema_version: classes ? "simulation_input.v2" : "simulation_input.v1",
       simulation_input_id: "si_" + id,
       process_graph_id: graph.graph_id,
       process_graph_version: computeRevision(model),
@@ -385,7 +390,13 @@ export function compileJob(model, { id, now, owner, seconds }, adapter = {}) {
         components: keys,
         ...(inventoryOnly && {inventory_only:true}),
         unit: meta.quantity_kinds?.length ? (measures.get(keys[0])?.solverUnit ?? componentUnit(graph,keys[0])) : "mg/L",
-        ...(meta.quantity_kinds?.length ? {quantity_kinds:structuredClone(meta.quantity_kinds),
+        ...(classes ? {
+          quantity_classes:freezeClasses(classes),
+          units:Object.fromEntries(keys.map(k=>[k,kind(k) ? solverUnit(kind(k)) : measures.get(k)?.solverUnit ?? componentUnit(graph,k)])),
+          authored_units:Object.fromEntries(keys.map(k=>[k,componentUnit(graph,k)])),
+          flux_units:Object.fromEntries(keys.filter(k=>!kind(k)).map(k=>[k,componentMeasures(graph,k).flux])),
+          ...(meta.quantity_kinds?.length && {quantity_kinds:structuredClone(meta.quantity_kinds)}),
+        } : meta.quantity_kinds?.length ? {quantity_kinds:structuredClone(meta.quantity_kinds),
           units:Object.fromEntries(keys.map(k => [k,measures.get(k)?.solverUnit ?? componentUnit(graph,k)])),
           flux_units:Object.fromEntries(keys.map(k => [k,componentMeasures(graph,k).flux])),
           authored_units:Object.fromEntries(keys.map(k => [k,componentUnit(graph,k)]))} : adapter.units ? {units:adapter.units} :

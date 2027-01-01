@@ -1,12 +1,12 @@
 // Composite quantities on the data sheet, beside the components: total nitrogen, total COD and
 // the like, read from runs in the fate (去向) view. Saving one changes no run input. Units are
 // checked as the definition is typed; parameters are resolved against the run when it is read.
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Button, Input } from "@deepseek-ai/dsh-client-ui-primitives";
-import { compositeFormula, compositeShapeError, compositesOf, planComposite } from "../shared/composites.js";
+import { compositeFormula, compositeShapeError, compositesOf, compositeTermMax, planComposite } from "../shared/composites.js";
 import { componentBases, compositePresets } from "../shared/composite-presets.js";
-import { components } from "../shared/document.js";
+import { materialComponents as components } from "../shared/document.js";
 import cellCss from "./upstream/DataPanel.module.css";
 import css from "./CompositeEditor.module.css";
 
@@ -42,6 +42,7 @@ export default function CompositeEditor({ graph, revision, mutate, disabled }: {
   const keys: string[] = components(graph);
   const presets = useMemo(() => (compositePresets(graph) as Composite[]).filter((p) => !list.some((c) => c.id === p.id)), [graph, list]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const savingNow=useRef(false);
   const [saving, setSaving] = useState(false);
   const errorId = useId();
   const candidate = draft ? fromDraft(draft) : null;
@@ -52,11 +53,16 @@ export default function CompositeEditor({ graph, revision, mutate, disabled }: {
     return { id: "q" + n, label: "", unit: "", terms: [{ component: keys[0] ?? "", coefficient: "1", unit: "" }] };
   };
   const save = async () => {
-    if (!candidate || problems.length) return;
+    if (!candidate || problems.length || disabled || savingNow.current) return;
+    savingNow.current=true;
     setSaving(true);
-    const ok = await mutate({ kind: "set_composite", ...candidate }, revision);
-    setSaving(false);
-    if (ok !== false) setDraft(null);
+    try {
+      const ok = await mutate({ kind: "set_composite", ...candidate }, revision);
+      if (ok) setDraft(null);
+    } finally {
+      savingNow.current=false;
+      setSaving(false);
+    }
   };
   const setTerm = (i: number, patch: Partial<Draft["terms"][number]>) =>
     draft && setDraft({ ...draft, terms: draft.terms.map((t, j) => (j === i ? { ...t, ...patch } : t)) });
@@ -109,6 +115,7 @@ export default function CompositeEditor({ graph, revision, mutate, disabled }: {
             void save();
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode===229) return;
             if (e.key === "Escape") {
               e.stopPropagation();
               setDraft(null);
@@ -166,7 +173,7 @@ export default function CompositeEditor({ graph, revision, mutate, disabled }: {
             </tbody>
           </table>
           <div className={css.row}>
-            <Button size="sm" variant="outline" type="button" disabled={draft.terms.length >= 16}
+            <Button size="sm" variant="outline" type="button" disabled={draft.terms.length >= compositeTermMax}
               onClick={() => setDraft({ ...draft, terms: [...draft.terms, { component: keys.find((k) => !draft.terms.some((t) => t.component === k)) ?? keys[0], coefficient: "1", unit: "" }] })}>
               添加一项
             </Button>

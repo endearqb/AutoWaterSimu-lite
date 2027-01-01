@@ -78,7 +78,7 @@ test("single-project CLI produces ZIP and JSON, strips access files and draft ap
   assert.deepEqual(fs.readFileSync(projects.file(entry,model.project_id)),original);
 });
 
-test("DSH 0.4 support preserves Lite 0.3.0 backups without accepting unknown Lite versions",async t=>{
+for (const version of ["0.3.0","0.3.1","0.4.0"]) test("Restore Lite "+version+" backups and reject unknown versions",async t=>{
   const {area,entry,projects,svc,preview} = fixture(t);
   const original = projects.read(entry);
   const envelope = JSON.parse(createBackup(area,"json").bytes);
@@ -87,10 +87,10 @@ test("DSH 0.4 support preserves Lite 0.3.0 backups without accepting unknown Lit
     envelope.files[manifestName] = json({...manifest,plugin_version}).toString("base64");
     return json(envelope);
   }
-  await assert.rejects(preview(archive("0.4.0")),{code:"INVALID_BACKUP"});
-  const upload = archive("0.3.0");
+  await assert.rejects(preview(archive("0.4.1")),{code:"INVALID_BACKUP"});
+  const upload = archive(version);
   const proposal = await preview(upload);
-  assert.equal(proposal.preview.backup.source,"Lite 0.3.0");
+  assert.equal(proposal.preview.backup.source,"Lite "+version);
   const result = await svc.confirm(entry,proposal,owner,upload);
   assert.notEqual(result.active_project_id,original.project_id);
   assert.deepEqual(projects.read(entry).editor,original.editor);

@@ -40,6 +40,10 @@ class FlowProgram:
             if self.base[i] != q[0]:
                 raise ValueError(f"{n['node_id']} 首点与冻结流量不同")
             concentrations = data[:, [names.index(k) for k in model.names]]
+            for col, field in model.intensive.items():
+                if (field.outside(concentrations[:, col]).any()
+                        or concentrations[0, col] != model.initial[row, col]):
+                    raise ValueError(f"{n['node_id']}.{model.names[col]} 进水超出范围或与首点不符（{field.unit}）")
             self.series.append((i, row, times, q, concentrations))
             checks.update(times[times <= model.hours])
             self.max_step = min(self.max_step, np.min(np.diff(times)))

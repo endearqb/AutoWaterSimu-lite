@@ -2,6 +2,7 @@ import fs from "node:fs";
 import {gunzipSync} from "node:zlib";
 import {digest, Fault} from "./projects.js";
 import {concentrationUnit, frozenMeasure, edgePoint, pointer} from "./result-metrics.js";
+import { materialSelection } from "./frozen-units.js";
 import {molarConcentration} from "../shared/udm-units.js";
 import {uuid} from "./run-files.js";
 import manifest from "../shared/weather/manifest.json" with {type:"json"};
@@ -35,7 +36,7 @@ export function waterPoint(runs, entry, {run_id, index}) {
 export function massPoint(runs, entry, {run_id,index,component}) {
   const data = savedPoint(runs,entry,run_id,index);
   const {series,job,model,artifact} = data, payload = job.payload;
-  const components = payload.component_schema.components;
+  const components = materialSelection(payload,component);
   const key = component === undefined ? components[0] : component;
   if (!components.includes(key)) throw new Fault("INVALID_QUERY",422,"冻结输入中没有该组分");
   const unit = concentrationUnit(payload, key);

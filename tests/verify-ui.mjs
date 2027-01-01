@@ -308,17 +308,29 @@ try {
         await section.screenshot({ path: path.join(dir, "run-bar.png"), animations: "disabled" });
       }
     }
+    stage = "saved window statistics";
+    const tab=async name=>{
+      const item=section.getByRole("tab",{name,exact:true});
+      if (await item.isVisible()) return item.click();
+      await section.getByRole("button",{name:"更多",exact:true}).click();
+      await p.getByRole("menuitem",{name,exact:true}).click();
+    };
+    await tab("时间窗统计");
+    const stats=section.getByRole("region",{name:"时间窗统计"});
+    await stats.getByText("P95",{exact:true}).waitFor();
+    await section.getByRole("spinbutton",{name:/超限阈值/}).fill("1");
+    await button("计算统计").click();
+    await stats.getByText(/^超过 1 /).waitFor();
     stage = "engineering draft";
-    const engineering = section.getByRole("tab",{name:"工程读数",exact:true});
-    await engineering.click();
+    await tab("工程读数");
     const metric = section.getByRole("combobox",{name:"指标",exact:true});
     await metric.selectOption("business_concentration");
     const assumption = section.getByRole("textbox",{name:"换算假设与来源"});
     await assumption.fill("回归测试");
-    await section.getByRole("tab",{name:"曲线",exact:true}).click();
-    await engineering.click();
+    await tab("曲线");
+    await tab("工程读数");
     assert.equal(await assumption.inputValue(),"回归测试");
-    await section.getByRole("tab",{name:"曲线",exact:true}).click();
+    await tab("曲线");
     stage = "compare";
     await button("对照").click();
     await p.getByRole("menuitem").first().click();
@@ -378,6 +390,12 @@ try {
     const history = section.getByRole("region",{name:"运行记录面板"});
     await until(async () => (await history.getByRole("listitem").count()) === 2);
     await history.getByText(/289 个保存点/).waitFor();
+    stage = "continuation check";
+    await history.getByRole("button",{name:"检查衔接"}).click();
+    await history.getByText("同工况衔接通过").waitFor();
+    await history.getByLabel("继承方式").selectOption("seed");
+    await history.getByRole("button",{name:"检查衔接"}).click();
+    await history.getByText("仅继承初值，无法作为整跑对照").waitFor();
     console.log("Verified full backup download, rejection, restore to a new project and two verified results.");
   }
   assert.deepEqual(errors, []);

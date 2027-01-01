@@ -1,6 +1,7 @@
 // The card for the selected node or edge on the result canvas: its curve, mass balance, fate, layer
 // profile, benchmark check and raw saved points. It reads the same frozen runs as the canvas.
 import { useResultDraft } from "./resultDrafts";
+import WindowStatistics from "./WindowStatistics";
 import EngineeringReadout from "./EngineeringReadout";
 import { FateTab } from "./FateTab";
 import type { Comparand } from "./sankeyCompare";
@@ -26,7 +27,7 @@ export type Focus =
   | { type: "node"; node: GraphNode; metric: string; label: string; kind: string }
   | { type: "edge"; edge: GraphEdge; metric: null; label: string; kind: string }
   | { type: "transfer"; edge: GraphEdge; metric: string; label: string; kind: string };
-type Tab = "engineering" | "curve" | "balance" | "fate" | "heat" | "profile" | "verify" | "data";
+type Tab = "statistics" | "engineering" | "curve" | "balance" | "fate" | "heat" | "profile" | "verify" | "data";
 /** The digests a query pins, and in a group query the comparison runs themselves. */
 type Hashes = { expected_hash?: string; compare_hash?: string; compare_run_ids?: string[]; compare_hashes?: string[] };
 export type Props = {
@@ -42,6 +43,7 @@ export type Props = {
   runRevision: { a?: number; b?: number; model: number; changed: boolean };
   component: string;
   components: string[];
+  materials: string[];
   setComponent: (c: string) => void;
   win: [number, number] | null;
   setWin: (w: [number, number] | null) => void;
@@ -83,7 +85,7 @@ function Stats({ frame, focus, b, summary, load, loadPoint, setIndex, unit }: { 
     bv = cur && "b" in cur ? (cur.b ?? null) : null;
   if (b) {
     const d = finite(av) && finite(bv) ? bv - av : null,
-      p = percent(av, bv);
+      p = unit === "°C" ? null : percent(av, bv);
     return (
       <div className={clsx(css.stats, css.cmp)}>
         <div>
@@ -103,7 +105,7 @@ function Stats({ frame, focus, b, summary, load, loadPoint, setIndex, unit }: { 
           <b>
             {d === null ? "—" : (d > 0 ? "▲ " : d < 0 ? "▼ " : "") + fmt(Math.abs(d), 3)}
           </b>
-          <span>{p === null ? (finite(av) ? "基准为零" : "—") : signed(p, 2) + "%"}</span>
+          <span>{unit === "°C" ? "°C" : p === null ? (d !== null && av === 0 ? "基准为零" : "—") : signed(p, 2) + "%"}</span>
         </div>
       </div>
     );
@@ -155,7 +157,7 @@ function CurveTab(p: Props & { metric: string; setMetric: (m: string) => void })
   const outlet = focus.type === "node" && p.metric !== "node";
   return (
     <div className={css.pane}>
-      {outlet && (
+      {outlet && frame.frame.quantity_class!=="intensive" && (
         <div className={css.switch} role="group" aria-label={words.effluent + "指标"}>
           {[
             ["effluent", "浓度"],
@@ -425,7 +427,7 @@ function VerifyTab({ request, runA, runB, hashes, family, weatherRuns, sources, 
   const weather = sources[0]?.weather_evaluation ?? weatherOf(family);
   const single = !runB && groups.length < 2;
   const bench = useQuery<BenchmarkResult>(request, "run-result", single && steady ? { mode: "bsm1", run_id: runA, expected_hash: hashes.expected_hash } : null, { allPages: true });
-  const replay=useQuery<{rows:{passed:boolean;points:number;flux_values:number}[]}>(request,"run-result",
+  const replay=useQuery<{rows:{passed:boolean;points:number;flux_values:number;mixing_residuals?:Record<string,{unit:string;boundary:number;rate_per_h:number}>}[]}>(request,"run-result",
     single && !steady && sources[0]?.transport_audit ? {mode:"transport",run_id:runA,expected_hash:hashes.expected_hash}:null);
   const report = useQuery<WeatherResult>(request, "run-result", single && weather ? { mode: "bsm1_weather", run_id: runA, expected_hash: hashes.expected_hash } : null, { allPages: true });
   const [mode, setMode] = useState("layer");
@@ -436,7 +438,9 @@ function VerifyTab({ request, runA, runB, hashes, family, weatherRuns, sources, 
     <div className={css.pane}>
       {!single && <p className={css.note}>参考核验针对单个运行。关闭对照后查看运行 A 的核验。</p>}
       {replay.error && <p role="alert">{replay.error}</p>}
-      {replay.value?.rows.map(r=><p key="transport">输运重放{r.passed ? "通过" : "未通过"} · {r.points} 个保存点 · {r.flux_values} 项通量</p>)}
+      {replay.value?.rows.map(r=><p key="transport">输运重放{r.passed ? "通过" : "未通过"} · {r.points} 个保存点 · {r.flux_values} 项通量
+        {Object.entries(r.mixing_residuals ?? {}).map(([k,v])=><React.Fragment key={k}><br/>{k} · 边界最大偏差 {fmt(v.boundary)} {v.unit} · 混合速率最大偏差 {fmt(v.rate_per_h)} {v.unit}/h</React.Fragment>)}
+      </p>)}
       {bench.error && <p role="alert" className={css.error}>{bench.error}</p>}
       {report.error && <p role="alert" className={css.error}>{report.error}</p>}
       {single && steady && (bench.value ? <Bsm1Report result={bench.value} /> : !bench.error && <p role="status" className={css.note}>核对参考值…</p>)}
@@ -578,12 +582,15 @@ export default function ResultCard(p: Props) {
   const bsm1 = family === "bsm1_open_steady" || !!weatherOf(family) || !!p.sources[0]?.weather_evaluation;
   const transportOnly = !!p.sources[0]?.transport_audit && !p.sources[0]?.steady_evaluation && !p.sources[0]?.weather_evaluation;
   const verify = transportOnly || (!!node && node.type === "output" && (bsm1 || p.weatherRuns || !!p.sources[0]?.steady_evaluation));
-  const [metric, setMetric] = useState(focus.metric ?? "node");
+  const [chosen, setMetric] = useState(focus.metric ?? "node");
+  const intensive = p.frame.frame.quantity_class==="intensive";
+  const metric = chosen==="load" && intensive ? "effluent" : chosen;
   const multi = p.groups.length > 1;
   const tabs = [
     { value: "curve" as Tab, label: focus.type === "edge" ? "流量" : "曲线" },
-    ...(node ? [{ value: "engineering" as Tab, label: "工程读数" }] : []),
-    ...(internal ? [{ value: "balance" as Tab, label: p.frame.frame.quantity_kind ? "库存账" : "质量账" }, { value: "fate" as Tab, label: "去向" }] : []),
+    ...(node && !intensive ? [{ value: "engineering" as Tab, label: "工程读数" }] : []),
+    ...(!p.runB && !p.groups.length && focus.type!=="transfer" ? [{value:"statistics" as Tab,label:"时间窗统计"}] : []),
+    ...(internal && !intensive ? [{ value: "balance" as Tab, label: p.frame.frame.quantity_kind ? "库存账" : "质量账" }, { value: "fate" as Tab, label: "去向" }] : []),
     ...(node ? [{ value: "heat" as Tab, label: "热力" }] : []),
     ...(layered ? [{ value: "profile" as Tab, label: "剖面" }] : []),
     ...(verify ? [{ value: "verify" as Tab, label: "核验" }] : []),
@@ -643,7 +650,8 @@ export default function ResultCard(p: Props) {
           ) : (
             <CurveTab {...p} metric={metric} setMetric={setMetric} />
           ))}
-        {current === "engineering" && node && <EngineeringReadout key={node.id + p.runA} {...p} node={node} />}
+        {current === "statistics" && <WindowStatistics key={JSON.stringify([p.runA,p.component,p.win])} {...p}/>}
+        {current === "engineering" && node && <EngineeringReadout key={node.id + p.runA} {...p} components={p.materials} node={node} />}
         {current === "balance" && node && <BalanceTab {...p} focus={focus as Extract<Focus, { type: "node" }>} />}
         {current === "fate" && node && (
           <FateTab request={p.request} runA={p.runA} index={p.frame.frame.index} time_h={p.frame.frame.time_h} win={p.win} component={p.component}

@@ -12,7 +12,9 @@ import { checkTransferChain } from "../shared/transfer-chain.js";
 import { inspectHydraulics } from "../shared/hydraulics.js";
 import { catalogEntry, catalogIndex } from "./input-catalog.js";
 import { graphCapacity } from "./capacity.js";
-import { render } from "./agent-receipt.js";
+import { previewParameters } from "./project-parameters.js";
+import { dshSchema, parameterOverridesSchema } from "../shared/batch-schema.js";
+import { proposalReceipt, render } from "./agent-receipt.js";
 
 const field = (type) => ({ type, required: true });
 const fieldOpt = (type) => ({ type });
@@ -47,13 +49,13 @@ export function registerModelTools(ctx, projects, output) {
       description:
         "只读查询本会话绑定的工作台项目。先用 view=overview 读取绑定状态、project_id、revision、generation、authoring_mode、apply_mode、项目列表和模板。" +
         "不带 view 读取节点、边、参数及单位、画布分区 zones、合成量 composites 与 composite_presets、界面用词 vocabulary，UDM 项目另给 reactor_drafts（各池草稿修订、校验状态和已绑定版本），可据此批量写草稿和绑定。" +
-        "object_id 读取单个对象；指定反应池时同时给出该池草稿 candidate、expected_draft_revision、dependency_changes 和 issues。工程师用分区名指代池子时按 zones 的 node_ids 定位。" +
+        "view=review 带 proposal_id 查提案状态。view=object 带 object_id 读取单个对象，进水节点可带 time_h 按原表绝对小时查 forcing.lookup 的行号或相邻样本；指定反应池时同时给出该池草稿 candidate、expected_draft_revision、dependency_changes 和 issues。工程师用分区名指代池子时按 zones 的 node_ids 定位。" +
         "view=capacity 附 plan（预计节点、边、组分、时长、每小时步数、传质边）在首份建图前核对保存点预算。view=catalog 列标准输入目录，附 entry_id 读条目来源、精确数值和单位。" +
         "view=hydraulics 对当前项目做只读水量预检，可指定 hours、time_h，用 node_ids 只看相关边；边较多且预检通过时只列非固定或随时间变化的边。view=transfer_chain 携带 group_id 和按预期顺序的 node_ids，核对缺失、重复或多余的传质边。" +
         "view=attachment 列出用户选入的模型文本，再传 attachment_id，长文本用 next_offset 续读。" +
         "问总氮、总 COD 等合计量的去向时，先看已有合成量，没有就按预设或自定项用 set_composite 提案。工作台工具只在绑定项目的主会话可用，子 Agent 调用会被拒绝。",
       parameters: {
-        view: { type: "string", enum: ["overview", "capacity", "catalog", "transfer_chain", "hydraulics", "attachment"] },
+        view: { type: "string", enum: ["overview", "object", "review", "capacity", "catalog", "transfer_chain", "hydraulics", "attachment"] },
         plan:{type:"object",additionalProperties:false,description:"首份建图方案用 view=capacity 按预计总数预报。新传质边须计入 transfer_edges、每点通量数 transfer_values_per_point。",properties:{
           nodes:{type:"integer"},edges:{type:"integer"},components:{type:"integer"},hours:{type:"number"},steps_per_hour:{type:"integer"},
           transfer_edges:{type:"integer"},transfer_values_per_point:{type:"integer"}}},
@@ -64,6 +66,7 @@ export function registerModelTools(ctx, projects, output) {
         node_ids: { type:"array", items:{type:"string"} },
         project_id: fieldOpt("string"),
         object_id: fieldOpt("string"),
+        proposal_id: fieldOpt("string"),
       },
       output: { ...output, render: render.model },
       execute(args, exec) {
@@ -83,6 +86,12 @@ export function registerModelTools(ctx, projects, output) {
           args.project_id !== model.project_id
         )
           throw new Fault("PROJECT_ACCESS_DENIED", 403);
+        if (args.view === "review") {
+          if (!args.proposal_id || args.object_id || args.time_h!==undefined) throw new Fault("INVALID_INPUT",422,"请指定 proposal_id");
+          return {bound:true,read_only:true,...proposalReceipt(projects.proposal(entry,args.proposal_id))};
+        }
+        if (args.proposal_id || (args.view === "object" && !args.object_id))
+          throw new Fault("INVALID_INPUT",422,"请核对 view 和对象编号");
         const overview = projects.overview(entry, model);
         if (args.view === "hydraulics") {
           const report = inspectHydraulics(model,{hours:args.hours,time_h:args.time_h});
@@ -96,7 +105,7 @@ export function registerModelTools(ctx, projects, output) {
         if (args.view === "transfer_chain") return {project_id:model.project_id, revision:model.revision, ...checkTransferChain(model.editor, args.group_id, args.node_ids)};
         if (args.view === "catalog") return { project_id: model.project_id, revision: model.revision,
           ...(args.entry_id ? { entry: catalogEntry(args.entry_id) } : { entries: catalogIndex }) };
-        const summary = { ...overview, ...projects.summary(model, args.object_id) };
+        const summary = { ...overview, ...projects.summary(model, args.object_id, args.view==="object"?args.time_h:undefined) };
         const reactors = model.editor.nodes.filter((n) => n.type === "udm");
         const target = reactors.find((n) => n.id === args.object_id) ??
           (!args.object_id && reactors.length === 1 ? reactors[0] : null);
@@ -131,6 +140,7 @@ export function registerModelTools(ctx, projects, output) {
       description:
         "修改本会话的当前项目。每次调用带 aw_read_model 返回的 project_id 和 expected_revision；bind_model_version、batch_override 另带 expected_generation。新建、切换、重命名、复制或归档项目用 aw_project。" +
         "apply_mode=auto 或 full_auto 时直接保存并返回 status=applied 和 applied_revision，用它作为下一批的 expected_revision 继续，不必重读概览；confirm 时返回 pending，按 topology_review 向用户说明后结束本轮，工程师确认后会话会收到含新修订的回执。mode=apply 仅在用户明确要求在聊天中执行时申请 DSH 一次性批准，禁止自行授权。" +
+        "合并提交初值与逐池参数时用 preview，带 expected_generation、带 units 的 set_initials 或初值 changes，以及 parameter_overrides（逐项给 node_id、parameter、unit、old_value、value，null 表示无覆盖）。合计最多 32 项。水温和水龄用 set_components 声明 quantity_class=intensive 和 quantity=temperature 或 water_age，省略物料基准。"+
         "mode=preview：topology 为按序执行的操作，每批 1–32 项，一个工艺修改放在同一批；changes 可同批修改数值（在拓扑之后执行）。add_node 的进出水和排口节点也要正容积（可填 1 m³）。传统浓度单位的组分须给出基准（basis 或单位中的 as X），没有化学基准时写计量对象名。" +
         "排口和其他节点的初值都须填写，可用 fill_missing_initials(id=project,node_ids,values) 一次补齐。标准数据先读 view=catalog 再 apply_catalog。set_run_settings(id=project) 设 hours、steps_per_hour、solver_method（bdf_sparse 或 lsoda）、tolerance、max_step_h。set_flow_rule 设 fixed、inlet 或 balance。拓扑或流量修改后用 view=hydraulics 核对。" +
         "负荷指令未指明修改流量还是浓度、单位或同名对象不清楚时先追问。说明提案有效期时用回执 ttl_seconds。" +
@@ -151,6 +161,7 @@ export function registerModelTools(ctx, projects, output) {
         profile: fieldOpt("string"),
         rebase: {type:"boolean", description:"草稿依赖已变化（state=stale）时，核对 dependency_changes 后才显式传 true；批量写入时对全部 targets 生效。"},
         zone_id: fieldOpt("string"),
+        parameter_overrides: dshSchema(parameterOverridesSchema),
         overrides: {type:"object",additionalProperties:true,description:"同版本各池共用的参数覆盖，null 恢复定义值"},
         targets: {type:"array",description:"bind_model_version：同一定义、校验通过的各池草稿；udm_draft：把同一 candidate 写入这些池。逐池给节点 ID 和当前草稿修订",
           items:{type:"object",additionalProperties:false,properties:{node_id:field("string"),expected_draft_revision:field("integer")}}},
@@ -188,6 +199,12 @@ export function registerModelTools(ctx, projects, output) {
         const entry = projects.session(exec.agent?.id);
         const signal = AbortSignal.any([projects.scope(entry).signal, exec.signal].filter(Boolean));
         signal.throwIfAborted();
+        if (args.parameter_overrides!==undefined) {
+          if (args.mode!=="preview") throw new Fault("INVALID_MODE",422,"合并修改只适用于 preview");
+          const scope=projects.scope(entry);
+          const p=await previewParameters(projects,entry,args,"chat",signal,()=>projects.assertScope(entry,scope));
+          return settle(projects,entry,p);
+        }
         if (args.mode === "batch_override")
           return settle(projects, entry, await projects.udm.previewOverrides(entry,{...args,model_id:args.project_id},"chat",signal));
         if (args.mode === "bind_model_version")

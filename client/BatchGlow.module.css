@@ -1,0 +1,324 @@
+/* Workspace edge light for a batch. A rainbow of the five host state colours fills the
+   ring clockwise from the top centre, one step a row, and flows while the batch runs. */
+@property --aw-lit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --aw-reach {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.glow {
+  --warn: var(--dsw-alias-state-warn-primary, var(--dsw-alias-state-warn-label));
+  /* Softened, so hours of light stay in the background. */
+  --c1: oklch(from var(--dsw-alias-state-error-primary) l calc(c * 0.75) h);
+  --c2: oklch(from var(--warn) l calc(c * 0.75) h);
+  --c3: oklch(from var(--dsw-alias-state-success-primary) l calc(c * 0.75) h);
+  --c4: oklch(from var(--dsw-alias-state-business-primary) l calc(c * 0.75) h);
+  --c5: oklch(from var(--dsw-alias-state-done-primary) l calc(c * 0.75) h);
+  --aw-reach: 58px;
+  --bright: 0.76;
+
+  position: absolute;
+  inset: 0;
+  /* Over the canvases, under the run bar, canvas tools and result cards. */
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  /* The ring empties only after the light has faded. */
+  transition: opacity 600ms ease, --aw-lit 0s 600ms;
+}
+.glow[data-state="running"],
+.glow[data-state="stopping"] {
+  opacity: 1;
+  transition: opacity 600ms ease, --aw-lit 700ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+/* Local x follows the ring clockwise and local y points inward. The component sets
+   the unitless pixel numbers --start and --length, and --ring, --band and --gap. */
+.strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--length) * 1px);
+  height: 120px;
+  overflow: hidden;
+  transform-origin: 0 0;
+  --head: calc((var(--aw-lit) * var(--ring) - var(--start)) * 1px);
+  --ahead: calc(((var(--aw-lit) + var(--next)) * var(--ring) - var(--start)) * 1px);
+  /* Both ends of the lit run fade out, and join once the ring closes. */
+  --full: clamp(0, (var(--aw-lit) - 0.97) * 34, 1);
+  --tip: calc(var(--head) + var(--full) * 50px);
+  --from: linear-gradient(#000, #000);
+}
+.strip:first-child {
+  --from: linear-gradient(90deg, rgb(0 0 0 / var(--full)), #000 46px);
+}
+.strip > * {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Set on each layer, so a layer can widen its own reach. */
+  --fall: linear-gradient(
+    #000,
+    rgb(0 0 0 / 0.6) calc(var(--aw-reach) * 0.1),
+    rgb(0 0 0 / 0.33) calc(var(--aw-reach) * 0.3),
+    rgb(0 0 0 / 0.13) calc(var(--aw-reach) * 0.62),
+    transparent var(--aw-reach)
+  );
+}
+.strip b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.aura,
+.wash {
+  mask: var(--fall), var(--from), linear-gradient(90deg, #000 calc(var(--tip) - 46px), transparent calc(var(--tip) + 4px));
+  mask-composite: intersect;
+}
+.aura {
+  opacity: 0.3;
+}
+.strip .line,
+.strip .current {
+  bottom: auto;
+  height: 3px;
+}
+.line,
+.edge {
+  clip-path: inset(0 max(0px, calc(var(--length) * 1px - max(0px, var(--head)))) 0 0);
+}
+.line {
+  opacity: var(--bright);
+}
+/* The row being computed breathes ahead of the lit run. */
+.current {
+  clip-path: inset(0 max(0px, calc(var(--length) * 1px - max(0px, var(--ahead)))) 0 max(0px, var(--head)));
+  opacity: 0;
+}
+.glow[data-state="running"] .current {
+  animation: beat 1.7s ease-in-out infinite;
+}
+@keyframes beat {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: var(--bright);
+  }
+}
+
+.flow {
+  left: calc(var(--band) * -1px);
+  width: calc((var(--length) + var(--band)) * 1px);
+  background: linear-gradient(90deg in oklch, var(--c1), var(--c2), var(--c3), var(--c4), var(--c5), var(--c1))
+    calc(var(--start) * -1px) 0 / calc(var(--band) * 1px) 100%;
+}
+/* Its pace never changes, so no point nears three flashes a second. */
+.wave {
+  --dim: color-mix(in srgb, var(--dsw-alias-bg-base, Canvas) 42%, transparent);
+  left: calc(var(--gap) * -1px);
+  width: calc((var(--length) + var(--gap)) * 1px);
+  background: linear-gradient(90deg, var(--dim), transparent 62%, transparent 82%, var(--dim))
+    calc(var(--start) * -1px) 0 / calc(var(--gap) * 1px) 100%;
+}
+/* 120 and 204 px a second. An unlit workspace animates nothing. */
+.glow:not([data-state="idle"]) .flow {
+  animation: flow calc(var(--band) / 120 * 1s) linear infinite;
+}
+.glow:not([data-state="idle"]) .wave {
+  animation: wave calc(var(--gap) / 204 * 1s) linear infinite;
+}
+@keyframes flow {
+  to {
+    transform: translateX(calc(var(--band) * 1px));
+  }
+}
+@keyframes wave {
+  to {
+    transform: translateX(calc(var(--gap) * 1px));
+  }
+}
+
+/* Closing layers, dark until their ending. */
+.comet,
+.burst,
+.tone {
+  opacity: 0;
+}
+.comet,
+.burst {
+  mask: var(--fall);
+}
+.comet {
+  --aw-reach: 50px;
+}
+.comet b {
+  left: calc(var(--ring) * -2px);
+  width: calc((var(--length) + var(--ring) * 2) * 1px);
+  background: linear-gradient(
+      90deg in oklch,
+      transparent 14%,
+      var(--dsw-alias-state-success-primary) 34%,
+      var(--dsw-alias-state-business-primary) 50%,
+      var(--dsw-alias-state-done-primary) 65%,
+      var(--dsw-alias-state-error-primary) 79%,
+      var(--warn) 92%,
+      var(--dsw-alias-label-on-color, Canvas) 97.6%,
+      transparent
+    )
+    calc(var(--start) * -1px) 0 / calc(var(--ring) * 1px) 100%;
+}
+.tone i {
+  position: absolute;
+  inset: 0;
+  background: var(--tone);
+}
+.tone .wash {
+  opacity: 0.62;
+}
+.tone .edge {
+  bottom: auto;
+  height: 3px;
+}
+
+/* The durations add up to those in BatchGlow.tsx. */
+.glow:is([data-state="success"], [data-state="partial"], [data-state="failure"]) {
+  opacity: 0;
+  animation: hold var(--total) linear both;
+  transition: --aw-lit 500ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.glow:is([data-state="success"], [data-state="partial"], [data-state="failure"]) :is(.aura, .line) {
+  animation: out 700ms ease var(--turn) forwards;
+}
+.glow:is([data-state="success"], [data-state="partial"], [data-state="failure"]) .tone {
+  animation: settle 2100ms ease-in-out var(--rise) both;
+}
+@keyframes hold {
+  0%,
+  99% {
+    opacity: 1;
+  }
+}
+@keyframes out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes settle {
+  0% {
+    opacity: 0;
+    --aw-reach: 46px;
+  }
+  26% {
+    opacity: 1;
+  }
+  38% {
+    --aw-reach: 58px;
+  }
+  48% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    --aw-reach: 46px;
+  }
+}
+
+/* Two rainbow laps, one opening of the whole ring, then the outcome colour. */
+.glow[data-state="success"] {
+  --tone: var(--dsw-alias-state-success-primary);
+  --total: 4500ms;
+  --turn: 2150ms;
+  --rise: 2400ms;
+}
+.glow[data-state="success"] .comet {
+  animation: sweep 2150ms linear both;
+}
+.glow[data-state="success"] .comet b {
+  --laps: 2;
+  animation: lap 2150ms cubic-bezier(0.45, 0.1, 0.35, 1) both;
+}
+.glow[data-state="success"] .burst {
+  animation: open 1700ms ease-in-out 1650ms both;
+}
+/* A single lap when some rows failed. */
+.glow[data-state="partial"] {
+  --tone: var(--warn);
+  --total: 2650ms;
+  --turn: 800ms;
+  --rise: 550ms;
+}
+.glow[data-state="partial"] .comet {
+  animation: sweep 1200ms linear both;
+}
+.glow[data-state="partial"] .comet b {
+  --laps: 1;
+  animation: lap 1200ms cubic-bezier(0.45, 0.1, 0.35, 1) both;
+}
+.glow[data-state="failure"] {
+  --tone: var(--dsw-alias-state-error-primary);
+  --total: 2100ms;
+  --turn: 0ms;
+  --rise: 0ms;
+}
+/* Stopped by the user: the light runs back the way it came. */
+.glow[data-state="cancelled"] {
+  transition: opacity 500ms ease 600ms, --aw-lit 1s cubic-bezier(0.5, 0, 0.3, 1);
+}
+@keyframes sweep {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  82% {
+    opacity: 1;
+  }
+}
+@keyframes lap {
+  to {
+    transform: translateX(calc(var(--ring) * var(--laps) * 1px));
+  }
+}
+@keyframes open {
+  0% {
+    opacity: 0;
+    --aw-reach: 40px;
+  }
+  50% {
+    opacity: 0.95;
+  }
+  50%,
+  100% {
+    --aw-reach: 72px;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Progress and outcome colour only: nothing flows, runs or opens. */
+@media (prefers-reduced-motion: reduce) {
+  .glow[data-state] {
+    --turn: 0ms;
+    --rise: 0ms;
+    transition: opacity 600ms ease, --aw-lit 0s 600ms;
+  }
+  .glow[data-state] :is(.flow, .wave, .current, .comet, .comet b, .burst) {
+    animation: none;
+  }
+  .wave {
+    display: none;
+  }
+  .glow[data-state="running"] .current {
+    opacity: 0.4;
+  }
+}

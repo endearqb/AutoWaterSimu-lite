@@ -15,6 +15,8 @@ export function approvalReason(p) {
     p.project_name + " · " + p.project_id + " · r" + p.base_revision,
     ...(p.project_action ? [actionLine[p.project_action](p)] : []),
     ...(p.topology_review ?? []),
+    ...(p.override_batch??[]).flatMap(row=>row.changes.map(change=>
+      row.node_id+" · "+change.name+" "+(change.before??"定义值")+" → "+(change.after??"定义值")+" "+change.unit)),
     ...(p.layout?.nodes.length ? ["调整 " + p.layout.nodes.length + " 个节点的位置"] : []),
     ...(p.layout?.edges.length ? ["调整 " + p.layout.edges.length + " 条连线的端口"] : []),
     ...p.changes.map(c => c.object_id + " " + c.field + " " + (c.component || "") + " " + c.old_value + " → " + c.value + " " + c.unit),

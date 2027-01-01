@@ -43,7 +43,7 @@
     },
     "definitions": {
       "type": "array",
-      "maxItems": 48,
+      "maxItems": 128,
       "items": {
         "type": "object",
         "required": [
@@ -72,7 +72,7 @@
     },
     "processes": {
       "type": "array",
-      "maxItems": 32,
+      "maxItems": 128,
       "items": {
         "type": "object",
         "required": [
@@ -100,7 +100,7 @@
           },
           "stoich_expr": {
             "type": "object",
-            "maxProperties": 16,
+            "maxProperties": 128,
             "additionalProperties": {
               "oneOf": [
                 {

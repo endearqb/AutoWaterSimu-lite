@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { SegmentedTabs } from "@deepseek-ai/dsh-client-ui-primitives";
 import { Cell } from "./upstream/DataPanel";
 import cellCss from "./upstream/DataPanel.module.css";
+import { classLabel, type ComponentField } from "./componentField";
 import { componentFields, componentMeasures, componentUnit, components, missingInitials, ownValue } from "../shared/document.js";
 import { reportingBasis } from "../shared/udm-units.js";
 import MissingInitials from "./MissingInitials";
@@ -73,7 +74,8 @@ export default function DataSheet({
   authoring?: { udm:boolean; request:(op:string,body:Record<string,unknown>)=>Promise<unknown>; catalog: InputEntry[]; loadEntry: (id: string) => Promise<unknown>; preview: (topology: Record<string, unknown>[]) => void; disabled: boolean };
 }) {
   const keys: string[] = components(g);
-  const fields = componentFields(g), missing = missingInitials(g);
+  const fields = componentFields(g) as ComponentField[], missing = missingInitials(g);
+  const material = fields.filter(f=>f.quantity_class!=="intensive").map(f=>f.key);
   const transfers = g.edges.filter(e => e.data?.kind === "transfer").length;
   const [tab, setTab] = useState<Tab>(selection?.type === "edge" ? "edges" : "nodes");
   const kinds = useKinds();
@@ -148,11 +150,12 @@ export default function DataSheet({
   }
   // ↑/↓ move to the same column of the neighbouring row; Enter commits and moves down.
   function onKey(e: React.KeyboardEvent<HTMLTableElement>) {
+    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode===229 || e.defaultPrevented) return;
     if (!["ArrowUp", "ArrowDown", "Enter"].includes(e.key)) return;
     const input = (e.target as HTMLElement).closest("input");
     const td = input?.closest("td, th");
     const tr = td?.closest("tr");
-    if (!input || !td || !tr) return;
+    if (!input || input.readOnly || !td || !tr) return;
     const col = [...tr.children].indexOf(td as HTMLElement),
       inner = [...td.querySelectorAll("input")].indexOf(input);
     const next = (e.key === "ArrowUp" ? tr.previousElementSibling : tr.nextElementSibling) as HTMLElement | null;
@@ -239,7 +242,7 @@ export default function DataSheet({
                     )}
                     {volumeModeSelect && <td>{volumeModeSelect(n) ?? "—"}</td>}
                     {keys.map((k) =>
-                      n.type === "output" && g.metadata?.authoring_mode !== "blank" ? (
+                      n.type === "output" && g.metadata?.authoring_mode !== "blank" && material.includes(k) ? (
                         <td key={k} className={css.none}>—</td>
                       ) : (
                         <td key={k} className={css.num}>
@@ -259,7 +262,7 @@ export default function DataSheet({
                 <tr>
                   <th scope="col">连线</th>
                   {head("流量", "m³/h")}
-                  {keys.map((k) => <React.Fragment key={k}>{head(k, "a·x + b")}</React.Fragment>)}
+                  {material.map((k) => <React.Fragment key={k}>{head(k, "a·x + b")}</React.Fragment>)}
                 </tr>
               </thead>
               <tbody>
@@ -277,7 +280,7 @@ export default function DataSheet({
                       {transfer ? (
                         <>
                           <td className={css.none}>—</td>
-                          <td colSpan={Math.max(keys.length, 1)} className={css.formula}>
+                          <td colSpan={Math.max(material.length, 1)} className={css.formula}>
                             {Object.entries(ownValue(g.metadata?.transfer_groups, e.data?.group ?? "")?.flux_g_h ?? {})
                               .map(([k, f]) => k + " · " + f + " " + componentMeasures(g,k).flux)
                               .join("；") || "—"}
@@ -286,7 +289,7 @@ export default function DataSheet({
                       ) : (
                         <>
                           <td className={css.num}>{e.data?.flow_rule && e.data.flow_rule !== "fixed" ? ruleLabelsOf(words)[e.data.flow_rule] : cell("edge", e.id, "flow_rate", ownValue(e.data, "flow_rate"), e.id + " flow_rate")}</td>
-                          {keys.map((k) => (
+                          {material.map((k) => (
                             <td key={k} className={css.num}>
                               <span className={css.ab}>
                                 {cell("edge", e.id, "a", value(k, "a"), e.id + " " + k + " a", k)}
@@ -315,7 +318,7 @@ export default function DataSheet({
                   <th scope="col">组分</th>
                   <th scope="col">单位</th>
                   {authoring?.udm && <th scope="col">基准 / 稳定键</th>}
-                  <th scope="col">有浓度的节点</th>
+                  <th scope="col">已赋值节点</th>
                 </tr>
               </thead>
               <tbody>
@@ -327,7 +330,7 @@ export default function DataSheet({
                       <th scope="row" className={css.plain}>{k}</th>
                       <td className={css.plain} ref={error ? unitCell : undefined} tabIndex={error ? -1 : undefined}
                         aria-invalid={error ? true : undefined} aria-describedby={error ? unitErrorId : undefined}>
-                        {unit(k) || "未指定"}
+                        {unit(k) || "未指定"}{field.quantity_class==="intensive" && <small> · {classLabel(field)}</small>}
                         {error && <small className={css.unitError} id={unitErrorId}>{error}</small>}
                       </td>
                       {authoring?.udm && <td className={css.plain}>{componentMeasures(g,k).kind?.label ?? ([...new Set([reportingBasis(field),basis_key].filter(Boolean))].join(" / ") || "—")}</td>}

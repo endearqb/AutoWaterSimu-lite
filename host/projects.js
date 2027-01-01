@@ -1,3 +1,4 @@
+import { projectVersion } from "../shared/document.js";
 import { Backups } from "./backup.js";
 import { writeJson, writeGroup, recoverWrites } from "./json-file.js";
 import { seriesSummary } from "../shared/inlet-series.js";
@@ -275,6 +276,7 @@ export class Projects {
     return this.authorizationRevisions.get(entry.sessionId) ?? 0;
   }
   revoke(entry) {
+    this.revokeBatch?.(entry);
     const owner = entry.sessionId;
     this.authorizationRevisions.set(owner,this.authorizationRevision(entry)+1);
     this.fullAutoProjects.delete(owner);
@@ -331,13 +333,14 @@ export class Projects {
     const before = undoable ? fs.readFileSync(file, "utf8") : null;
     p.auto = true;
     const applied = this.decide(entry, p.proposal_id, "approve", p.digest);
-    if (undoable) {
+    if (undoable) this.rememberEdit(entry,p,file,before);
+    return applied;
+  }
+  rememberEdit(entry,p,file,before) {
       const stack = this.undoStacks.get(entry.sessionId) ?? [];
       stack.push({ proposal_id: p.proposal_id, project_id: p.project_id, before, after: contentHash(fs.readFileSync(file, "utf8")) });
       if (stack.length > undoLimit) stack.shift();
       this.undoStacks.set(entry.sessionId, stack);
-    }
-    return applied;
   }
   /** The newest automatic edit, while the project still matches what it saved. */
   undoable(entry) {
@@ -422,7 +425,7 @@ export class Projects {
   }
   read(entry, id = this.catalog(entry).active) {
     const model = JSON.parse(fs.readFileSync(this.file(entry, id)));
-    if (model.project_id !== id || model.schema_version !== "aw_project.v1")
+    if (model.project_id !== id || model.schema_version !== projectVersion(model.editor))
       throw new Fault("INVALID_DOCUMENT");
     // P0 projects already contain the benchmark graph. Resolve their capability without changing the saved revision.
     if (model.editor.metadata?.template_source === "bsm1_open_flow") {
@@ -444,6 +447,7 @@ export class Projects {
     return model;
   }
   switch(entry, catalog, id, writes = []) {
+    this.assertBatchIdle?.(entry);
     if (!catalog.items.some((p) => p.id === id)) throw denied();
     if (catalog.active === id) return;
     catalog.active = id;
@@ -540,7 +544,9 @@ export class Projects {
     }
     return this.commit(entry, model, [], changed);
   }
-  summary(model, objectId) {
+  summary(model, objectId, requestedHour) {
+    if (requestedHour!==undefined && !model.editor.nodes.some(n=>n.id===objectId && n.forcing))
+      throw new Fault("INVALID_FORCING",422,"查原表时刻需要指定已导入进水表的节点");
     const g = model.editor,
       keys = components(g);
     const zoneOf = new Map(zonesOf(g).flatMap((z) => z.node_ids.map((id) => [id, z.id])));
@@ -573,7 +579,7 @@ export class Projects {
             position: n.position,
             zone: zoneOf.get(n.id) ?? null,
             ...(supportsVolumeMode(n.type) ? {volume_mode: n.volume_mode ?? "fixed"} : {}),
-            ...(n.forcing ? {forcing:seriesSummary(n.forcing)} : {}),
+            ...(n.forcing ? {forcing:seriesSummary(n.forcing,requestedHour)} : {}),
             volume: data.volume ?? null,
             volume_unit: "m³",
             concentrations: Object.fromEntries(
@@ -648,7 +654,7 @@ export class Projects {
       udm_editors: editors,
       udm_editor: editors[0], udm_draft: editors[0]?.draft ?? null,
       review: p?.project_id === model.project_id && !(p.project_action && p.status === "applied")
-        ? { ...p, ...(p.auto && { undoable: this.undoable(entry)?.proposal_id === p.proposal_id ||
+        ? { ...p, ...((p.auto || p.combined_edit) && { undoable: this.undoable(entry)?.proposal_id === p.proposal_id ||
           (p.status === "undone" && !!this.undoable(entry)) }) } : null,
       apply_mode: this.applyMode(entry, catalog.active),
       authorization_revision: this.authorizationRevision(entry),
@@ -730,6 +736,7 @@ export class Projects {
     if (writes.length) writeGroup(this.root, [...writes, pair]);
     else writeJson(...pair);
     catalog.generation = next.generation;
+    this.batchRenamed?.(entry,catalog);
     this.invalidate(entry);
   }
   applyProjectAction(entry, p) {
@@ -780,6 +787,12 @@ export class Projects {
     return active;
   }
   preview(entry, args, source = "workbench") {
+    const {model,details,reviewed,topology}=this.prepareEdits(entry,args);
+    const p=this.registerProposal(entry, model, details, source);
+    if (reviewed.size) this.hydraulicEdits.set(p,structuredClone(topology));
+    return p;
+  }
+  prepareEdits(entry,args,combined=false) {
     const model = this.current(entry, args.project_id, args.expected_revision);
     if (args.expected_generation !== undefined && this.catalog(entry).generation !== args.expected_generation)
       throw new Fault("PROJECT_CHANGED", 409, "请重新读取当前项目及 generation");
@@ -850,7 +863,7 @@ export class Projects {
     }
     validateGraph(model.editor);
     const layout = proposalFlowLayout(model.editor, topology, ops, this.layoutViewport(entry, model, args.viewport), model.udm_workspace?.bindings);
-    if (topology.length && digest(JSON.stringify(model)) === before &&
+    if (!combined && topology.length && digest(JSON.stringify(model)) === before &&
         !(layout && topology.some(op => op.kind === "arrange_layout")))
       throw new Fault("NO_CHANGES", 422, topology.every(op => op.kind === "arrange_layout") ?
         unchangedLayoutReason(model.editor, model.udm_workspace?.bindings) : "拓扑和参数没有变化");
@@ -871,9 +884,8 @@ export class Projects {
       const hydraulics = inletHydraulics(model.editor, ops[0]);
       if (hydraulics) details.inlet_hydraulics = hydraulics;
     }
-    const p=this.registerProposal(entry, model, details, source);
-    if (reviewed.size) this.hydraulicEdits.set(p,structuredClone(topology));
-    return p;
+    if (combined) details.base_hash=before;
+    return {model,details,reviewed,topology};
   }
   registerProposal(entry, model, details, source = "workbench") {
     const previous = this.proposals.get(this.latest.get(entry.sessionId));
@@ -914,7 +926,7 @@ export class Projects {
     )
       return p;
     if (p.status === "stale") {
-      if (p.override_batch) throw this.udm.staleOverride(entry, p);
+      if (p.override_batch && !p.combined_edit) throw this.udm.staleOverride(entry, p);
       throw new Fault("REVISION_CONFLICT", 409);
     }
     if (p.status !== "pending")
@@ -927,7 +939,8 @@ export class Projects {
     if (decision !== "approve") throw new Fault("INVALID_DECISION");
     this.assertScope(entry, this.proposalScopes.get(p));
     const model = this.current(entry, p.project_id, p.base_revision);
-    if (p.override_batch) return this.udm.applyOverrides(entry, model, p);
+    const manualUndo=p.combined_edit && !p.auto && JSON.stringify(model);
+    if (p.combined_edit && digest(JSON.stringify(model))!==p.base_hash) throw new Fault("REVISION_CONFLICT",409);
     if (p.binding_batch) return this.udm.applyBindings(entry,model,p);
     if (p.project_action) {
       const active = this.applyProjectAction(entry, p);
@@ -941,8 +954,11 @@ export class Projects {
     for (const op of p.changes)
       if (lookupField(model.editor, op).value !== op.old_value)
         throw new Fault("OLD_VALUE_CONFLICT", 409);
+    if (p.override_batch) this.udm.applyOverridesToCopy(entry,model,p);
     applyFlowLayout(model.editor, p.layout);
-    const updated = this.commit(entry, model, p.changes, !!p.topology || !!p.layout);
+    const updated = this.commit(entry, model, p.changes, !!p.topology || !!p.layout || !!p.override_batch);
+    if (p.override_batch) this.udm.batchSnapshots.delete(p);
+    if (manualUndo) this.rememberEdit(entry,p,this.file(entry,p.project_id),manualUndo);
     this.hydraulicEdits.delete(p);
     p.status = "applied";
     p.applied_revision = updated.revision;

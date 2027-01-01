@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { intensive, lowerLimit } from "../shared/intensive.js";
 import { Fault } from "../shared/fault.js";
 
 function requireValid(ok) {
@@ -12,12 +13,15 @@ export function verifyDiagnostics(job, result) {
   const success = result.status === "succeeded";
   function location(point, tolerance) {
     const volume = point.component === null;
+    const field = volume ? undefined : intensive(schema,point.component);
     requireValid(nodes.some(n => n.node_id === point.node_id) &&
       (volume || schema.components.includes(point.component)) &&
-      point.unit === (volume ? "m³" : schema.units?.[point.component] ?? schema.unit) &&
+      point.unit === (volume ? "m³" : field?.unit ?? schema.units?.[point.component] ?? schema.unit) &&
       point.time_h <= parameters.hours && Math.abs(point.index - point.time_h * parameters.steps_per_hour) < 1e-7 &&
       (point.kind === "nonfinite" ? typeof point.value === "string" && point.threshold === null :
        Number.isFinite(point.value) && (volume ? point.kind === "nonpositive_volume" && point.threshold === 0 && point.value <= 0 :
+       field ? (point.kind === "above_range" && point.threshold === field.range?.max && point.value > point.threshold ||
+         point.kind === "below_range" && point.threshold === lowerLimit(field) && point.value < point.threshold) :
        point.kind === "negative_concentration" && (point.threshold === -Math.max(10 * tolerance, 1e-9) ||
         (!job.metadata?.grid_accuracy && parameters.solver_method === "bdf_sparse" && !grid && point.threshold < 0)) && point.value < point.threshold)));
   }

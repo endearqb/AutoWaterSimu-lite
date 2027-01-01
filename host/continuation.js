@@ -1,7 +1,9 @@
 // A continuation compares the two authored processes before replacing the child's initial state.
 import { isDeepStrictEqual } from "node:util";
 import { Fault } from "../shared/fault.js";
+import { intensive, withinSolverRange } from "../shared/intensive.js";
 import { savedPoint } from "./checkpoint.js";
+import { frozenBasis, frozenUnit } from "./frozen-units.js";
 import { udmRuntimeNode } from "./udm.js";
 
 function processFields(model) {
@@ -34,6 +36,21 @@ function changedFields(left, right, prefix, differences) {
   } else differences.push(prefix);
 }
 
+// Integration leaves round-off below zero that the parent's saved-point check accepts (core.check_saved_state:
+// down to -max(10·tol, 1e-9)); a run starts only from non-negative values, so those tails start the child at
+// zero and the review lists them. A value below that floor cannot come from a verified parent.
+function seedValue(v, floor, node_id, component, roundoff, schema) {
+  const field=intensive(schema,component);
+  if (field && !withinSolverRange(field,v))
+    throw new Fault("INVALID_PARENT",422,node_id+" / "+component+" 的父值超出子模型声明范围（"+field.unit+"）");
+  if (!(v < 0)) return v;
+  if (v < floor) throw new Fault("INVALID_PARENT", 422, "父保存点 " + node_id + " / " + component + " = " + v + "，低于保存点下限 " + floor);
+  roundoff.count++;
+  if (v < roundoff.min) roundoff.min = v;
+  if (roundoff.items.length < 12) roundoff.items.push({node_id, component, value:v});
+  return 0;
+}
+
 export function continuationPoint(source, modelId, index) {
   if (source.record.model_id !== modelId || source.model.project_id !== modelId ||
       source.job.request_id !== source.record.run_id || source.model.revision !== source.record.source_revision)
@@ -42,17 +59,60 @@ export function continuationPoint(source, modelId, index) {
   return { ...point, seed: {...point.seed, result_sha256:source.record.result_sha256} };
 }
 
-export function applyContinuation(payload, model, source, index) {
+export function applyContinuation(payload, model, source, index, { mode = "continue" } = {}) {
+  if (!["continue", "seed"].includes(mode)) throw new Fault("INVALID_PARENT", 422, "parent_mode 取 continue 或 seed");
+  if (mode === "seed") return seedState(payload, model, source, index);
   const point = continuationPoint(source, model.project_id, index);
   const from = processFields(source.model), to = processFields(model);
   const changed = [];
   for (const key of new Set([...from.keys(), ...to.keys()])) changedFields(from.get(key),to.get(key),key,changed);
   if (changed.length) throw new Fault("PARENT_MODEL_CHANGED", 422, "父子工艺输入不同 · " + changed.slice(0,12).join("、"));
-  const byId = new Map(point.nodes.map(n => [n.id,n]));
+  const byId = new Map(point.nodes.map(n => [n.id,n])), floor = savedFloor(source), roundoff = tally();
   for (const n of payload.nodes.filter(n => !n.is_inlet && !n.is_outlet)) {
     const parent = byId.get(n.node_id);
     n.initial_volume = parent.volume;
-    n.initial_concentrations = Object.fromEntries(payload.component_schema.components.map(k => [k,parent.concentrations[k]]));
+    n.initial_concentrations = Object.fromEntries(payload.component_schema.components.map(k =>
+      [k,seedValue(parent.concentrations[k],floor,n.node_id,k,roundoff,payload.component_schema)]));
   }
+  point.summary = {mode, ...(roundoff.count && {roundoff})};
+  return point;
+}
+
+const tally = () => ({count:0, min:0, items:[]});
+function savedFloor(source) {
+  const tol = source.job.payload.parameters?.tolerance;
+  return -Math.max(10*(Number.isFinite(tol) ? tol : 0), 1e-9);
+}
+
+function seedState(payload, model, source, index) {
+  const point = continuationPoint(source, model.project_id, index);
+  const parentPayload = source.job.payload, byId = new Map(point.nodes.map(n => [n.id,n]));
+  const child = {model,job:{payload}};
+  const shared = payload.component_schema.components.filter(k => {
+    if (!point.components.includes(k) || frozenUnit(parentPayload,k) !== frozenUnit(payload,k)) return false;
+    const a=intensive(parentPayload.component_schema,k), b=intensive(payload.component_schema,k);
+    if (a || b) return a?.quantity===b?.quantity;
+    const before = frozenBasis(source,k), after = frozenBasis(child,k);
+    // Ordinary material balances and ASM1 can have implicit bases. UDM requires an unambiguous
+    // match across the project fields and frozen reactor bindings, just like a frame comparison.
+    if (before === undefined && after === undefined)
+      return model.model_family !== "udm" && source.model.model_family === model.model_family;
+    return !!before && before === after;
+  });
+  const floor = savedFloor(source), roundoff = tally(), seeded = [], keptNodes = [];
+  for (const n of payload.nodes.filter(n => !n.is_inlet && !n.is_outlet)) {
+    const parent = byId.get(n.node_id);
+    const from = parentPayload.nodes.find(x => x.node_id === n.node_id);
+    if (!parent || from.is_inlet || from.is_outlet) { keptNodes.push(n.node_id); continue; }
+    if (n.volume_mode === "variable") n.initial_volume = parent.volume;
+    for (const k of shared) n.initial_concentrations[k] = seedValue(parent.concentrations[k],floor,n.node_id,k,roundoff,payload.component_schema);
+    seeded.push(n.node_id);
+  }
+  if (!seeded.length || !shared.length)
+    throw new Fault("INVALID_PARENT", 422, "播种需要同 ID 的内部节点，且至少一个同名组分的单位和计量基准一致");
+  const keptComponents = payload.component_schema.components.filter(k => !shared.includes(k));
+  point.summary = {mode:"seed", seeded_nodes:seeded.length,
+    ...(keptNodes.length && {kept_nodes:keptNodes}), ...(keptComponents.length && {kept_components:keptComponents}),
+    ...(roundoff.count && {roundoff})};
   return point;
 }

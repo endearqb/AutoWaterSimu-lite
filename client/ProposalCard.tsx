@@ -82,7 +82,7 @@ export default function ProposalCard({
   appliedRevision,
   expiresAt,
   keep,
-  auto,
+  saved,
   undo,
   busy,
   focus,
@@ -106,8 +106,8 @@ export default function ProposalCard({
   appliedRevision?: number;
   expiresAt?: number;
   keep?: string;
-  /** Saved at once in 自动应用 mode; `undoable` until the project changes again. */
-  auto?: { undoable: boolean; undoneRevision?: number };
+  /** Both automatic edits and confirmed combined edits can be undone. */
+  saved?: { automatic: boolean; undoable: boolean; undoneRevision?: number };
   undo?: () => void;
   busy: boolean;
   focus: string | null;
@@ -135,7 +135,7 @@ export default function ProposalCard({
     ? groups[0].title.split(" · ")[0] + " " + groups[0].rows[0].what + " " + (groups[0].rows[0].from ? groups[0].rows[0].from + " → " : "") + groups[0].rows[0].to + (groups[0].rows[0].unit ? " " + groups[0].rows[0].unit : "")
     : title + " · " + count + " 项改动";
   // A decision the engineer just made reads as a passing note; one that can still be undone stays.
-  const undoable = !!auto?.undoable;
+  const undoable = !!saved?.undoable;
   useEffect(() => {
     if (!["applied", "rejected", "undone"].includes(status) || undoable) return;
     const timer = setTimeout(onDismiss, status === "applied" ? 8000 : 4000);
@@ -144,11 +144,11 @@ export default function ProposalCard({
   if (status === "applied" || status === "rejected" || status === "undone")
     return (
       <div className={clsx(glass.sheet, css.toast)} role="status" data-dsh-control data-aw-toast data-beside={room?.beside || undefined}>
-        {status === "applied" ? <StatusPill tone="ok">{auto ? "已自动应用" : "已应用"}</StatusPill>
+        {status === "applied" ? <StatusPill tone="ok">{saved?.automatic ? "已自动应用" : "已应用"}</StatusPill>
           : <StatusPill tone="plain">{status === "undone" ? "已撤销" : "已拒绝"}</StatusPill>}
         <span className={css.toastText}>
           {status === "applied" ? summary + " · 修订 " + appliedRevision
-            : status === "undone" ? summary + " · 修订 " + auto?.undoneRevision : summary}
+            : status === "undone" ? summary + " · 修订 " + saved?.undoneRevision : summary}
         </span>
         {undoable && undo && (
           <Button variant="outline" size="sm" disabled={busy} onClick={undo}>{status === "undone" ? "继续撤销" : "撤销"}</Button>
@@ -354,7 +354,7 @@ export function ImportNotice({
         <p className={css.note} data-tone="bad">
           {version ? (
             <>
-              文件版本为 <code>{version}</code>，此插件只能导入 <code>aw_project.v1</code> 和 <code>canvas_graph.v1</code>。
+              文件版本为 <code>{version}</code>，此插件支持 <code>aw_project</code> 和 <code>canvas_graph</code> 的 v1、v2 文件。
             </>
           ) : (
             "文件内容没有通过项目校验，原因见画布底部的提示。"

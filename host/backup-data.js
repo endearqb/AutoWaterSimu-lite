@@ -1,29 +1,33 @@
 import { isDeepStrictEqual as equal } from "node:util";
 import { randomUUID } from "node:crypto";
 import validators from "../lib/contracts.cjs";
-import { computeRevision, requireOpenLoop, validateGraph } from "../shared/document.js";
+import { computeRevision, projectVersion, requireOpenLoop, validateGraph } from "../shared/document.js";
 import { Fault } from "../shared/fault.js";
 import { portableDraft, verifyImportedBindings } from "./udm.js";
 import { compileTransfers } from "./transfers.js";
 import { checkOutputBudget } from "./compile-job.js";
 import { steadyEvaluation } from "./bsm1-steady-evaluation.js";
 import { buildJob, solverMetadata } from "./build-job.js";
+import { baseIdentity, checkMember, finishedBatches, seal, verifiedProgress, verifyManifest } from "./batch-files.js";
+import { applyRow, contentHash, effectiveInputHash, expandTable } from "./batch-table.js";
+import { continuationRecord } from "./run-files.js";
 import { applyContinuation } from "./continuation.js";
 import { prepareWeather } from "./bsm1-weather.js";
 import { weatherAssessment } from "./weather-assessment.js";
 import { jsonBytes, uuid, verifyFrozenResult } from "./run-files.js";
 import { Members, draftName, ensure, hashBytes, parseMember, readProject,
-  decodeBackup, encodeBackup } from "./backup-format.js";
+  decodeBackup, encodeBackup, supportedBackupVersion } from "./backup-format.js";
 
 const portableOwner = "aw-lite-portable";
 const projectId = /^(?:A|B|[wp]_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/;
-const version = /^0\.(?:1\.[01]|2\.[0-3]|3\.[01])$/;
+// Frozen jobs can predate the introduction of Lite backup manifests.
+const legacyJobVersion = /^0\.(?:1\.[01]|2\.[0-3]|29\.[0-3])$/;
 const commonRecord = ["run_id","model_id","source_revision","owner","time_limit_sec","engine","created_at",
   "model_sha256","job_sha256","defaults","weather_evaluation","reference_input_sha256"];
 const scenarioKeys = [...commonRecord,"scenario_id","name"];
 const runKeys = [...commonRecord,"job_id","compute_revision","plugin_version","worker_version","dsh_job_id",
   "scenario","continuation","transport_audit","evaluation","benchmark","result_sha256","output","exit_code",
-  "status","finished_at","stop_reason","error","grid_accuracy"];
+  "sim_batch_id","case_id","effective_input_sha256","status","finished_at","stop_reason","error","grid_accuracy"];
 const terminal = ["succeeded","failed","cancelled","timed_out","interrupted"];
 const fields = (obj, keys, label) => {
   ensure(obj && typeof obj === "object" && !Array.isArray(obj), label+" · 应为对象");
@@ -50,7 +54,7 @@ function inspect(value, depth = 0) {
 
 function validatedModel(model, id) {
   fields(model,["schema_version","project_id","revision","compute_revision","editor","model_family","udm_workspace"],"模型");
-  ensure(model.schema_version === "aw_project.v1" && model.project_id === id &&
+  ensure(model.schema_version === projectVersion(model.editor) && model.project_id === id &&
     Number.isSafeInteger(model.revision) && model.revision > 0 &&
     (model.compute_revision === undefined || (Number.isSafeInteger(model.compute_revision) &&
       model.compute_revision > 0 && model.compute_revision <= model.revision)), "项目 ID、格式或修订不符");
@@ -63,7 +67,7 @@ function validatedModel(model, id) {
     "template_source","authoring_mode","transfer_groups","transfer_display","asm1_variant","case_sha256","reference","legacy"],"画布配置");
   if (meta.component_schema !== undefined) {
     const c = meta.component_schema;
-    fields(c,["component_schema_id","components","unit"],"组分定义");
+    fields(c,["component_schema_id","components","unit","quantity_classes"],"组分定义");
     ensure((c.component_schema_id === undefined || (typeof c.component_schema_id === "string" &&
       !/\.v(?!1$)\d+$/.test(c.component_schema_id))) && (c.components === undefined ||
       (Array.isArray(c.components) && c.components.every(v=>typeof v === "string" && v.trim()) &&
@@ -105,10 +109,10 @@ function verifiedJob(row, parent) {
   const {record:r, model, job, reference} = row;
   const meta = job.metadata;
   fields(meta,["engine","engine_version","plugin_version","device","dtype","solver","rtol","atol",
-    "grid_accuracy","transport_audit","max_step_h","continuation"],"计算元数据");
+    "grid_accuracy","transport_audit","max_step_h","continuation","continuation_summary"],"计算元数据");
   ensure(r.engine === "numpy" && meta.engine === "numpy" && meta.device === "cpu" && meta.dtype === "float64" &&
     typeof meta.engine_version === "string" && /^numpy\/\d+\.\d+\.\d+ scipy\/\d+\.\d+\.\d+ python\/3\.\d+\.\d+$/.test(meta.engine_version) &&
-    (version.test(meta.plugin_version) || /^0\.29\.[0-3]$/.test(meta.plugin_version)),
+    (supportedBackupVersion(meta.plugin_version) || legacyJobVersion.test(meta.plugin_version)),
     "不兼容的计算引擎或插件版本");
   ensure(uuid.test(r.run_id) && Number.isFinite(Date.parse(job.created_at)) && r.source_revision === model.revision &&
     Number.isSafeInteger(r.time_limit_sec) && r.time_limit_sec > 0 && r.time_limit_sec <= 600,
@@ -122,9 +126,11 @@ function verifiedJob(row, parent) {
   const seed = job.payload.metadata?.seed;
   ensure(!(seed && meta.continuation),"不能同时指定两种父运行");
   if (meta.continuation) {
-    const point = applyContinuation(expected.payload,model,parent,meta.continuation.index);
+    const point = applyContinuation(expected.payload,model,parent,meta.continuation.index,{mode:meta.continuation_summary?.mode});
+    point.summary.is_last = point.seed.index === parent.series.timestamps.length-1;
+    if (meta.continuation_summary) ensure(equal(point.summary,meta.continuation_summary),"继承方式或保留的起始状态不符");
     ensure(equal(point.seed,meta.continuation),"续算父运行、摘要或保存点不符");
-    const assessment = weatherAssessment(expected.payload,parent,point.seed);
+    const assessment = point.summary.mode==="seed" ? null : weatherAssessment(expected.payload,parent,point.seed);
     ensure(equal(r.weather_evaluation ?? null,assessment) && !!reference === !!assessment?.standard_history,
       "天气工况核验信息或参考输入不符");
     if (reference) {
@@ -139,7 +145,7 @@ function verifiedJob(row, parent) {
   ensure(equal(base,JSON.parse(JSON.stringify(expected))),"冻结计算输入与项目快照不符");
   const p = job.payload;
   checkOutputBudget(p.parameters,p.nodes,p.component_schema.components,p.edges,p.formula_transfers ?? []);
-  const {engine:_engine,engine_version:_worker,plugin_version:_plugin,continuation:_parent,...settings} = meta;
+  const {engine:_engine,engine_version:_worker,plugin_version:_plugin,continuation:_parent,continuation_summary:_summary,...settings} = meta;
   ensure(equal(settings,solverMetadata(model.model_family,p)),"求解设置与输入不符");
   ensure(r.defaults === undefined || equal(r.defaults,defaults),"冻结输入的缺省设置不符");
   if (row.name === "run.json") {
@@ -217,7 +223,7 @@ function transform(files, {sourceId,sourceOwner,targetId,owner,legacy=false,expo
       ensure(r.run_id === id && r.job_id === row.job.job_id && r.job_id === "job_"+id &&
         (r.compute_revision ?? r.source_revision) === computeRevision(row.model) &&
         r.plugin_version === row.job.metadata?.plugin_version && r.worker_version === row.job.metadata?.engine_version &&
-        r.transport_audit === row.job.metadata?.transport_audit && equal(r.continuation,row.job.metadata?.continuation),
+        r.transport_audit === row.job.metadata?.transport_audit && equal(r.continuation,continuationRecord(row.job).continuation),
         "运行 ID、版本、父运行或核验设置不符");
     }
     return row;
@@ -265,8 +271,8 @@ function transform(files, {sourceId,sourceOwner,targetId,owner,legacy=false,expo
         Object.assign(next,{scenario_id:r.scenario_id,name:r.name});
       } else {
         for (const key of ["status","finished_at","compute_revision","worker_version","plugin_version","job_id",
-          "transport_audit","evaluation","benchmark","scenario","exit_code"]) if (key in r) next[key] = r[key];
-        if (copy.metadata.continuation) next.continuation = copy.metadata.continuation;
+          "transport_audit","evaluation","benchmark","scenario","exit_code","sim_batch_id","case_id","effective_input_sha256"]) if (key in r) next[key] = r[key];
+        if (copy.metadata.continuation) next.continuation = continuationRecord(copy).continuation;
         if (r.status === "succeeded") {
           ensure(typeof r.result_sha256 === "string" && r.exit_code === 0,"缺少成功回执");
           const result = read(dir+"result.json",r.result_sha256);
@@ -333,6 +339,54 @@ function transform(files, {sourceId,sourceOwner,targetId,owner,legacy=false,expo
     ensure(scenario && scenario.record.name === ref.name && scenario.record.run_id === ref.source_run_id,
       "运行 "+row.id+" 引用的工况不存在或不符 · "+ref.id);
     sameInput(scenario,row);
+  }
+  // Batch inputs are already in the member runs. Verify their original links
+  // before rebinding the project and owner, then reseal the three index files.
+  const linked=new Set();
+  for (const name of files.keys()) {
+    if (!name.startsWith("batches/") || !name.endsWith("/manifest.json")) continue;
+    const id=name.split("/")[1], dir="batches/"+id+"/";
+    located("批次 "+id,()=>{
+      const manifest=read(name);
+      checkOwner(manifest.owner);
+      verifyManifest(manifest,id,source,original);
+      const progress=verifiedProgress(manifest,read(dir+"progress.json"));
+      ensure(finishedBatches.has(progress.state),"请在整批结束后备份");
+      ensure(manifest.engine==="numpy" && manifest.time_limit_sec<=600 && manifest.total===manifest.plan.rows.length,
+        "批次引擎、时限或行数不符");
+      const base=read(dir+"base.json",manifest.base_sha256);
+      ensure(equal(manifest.base,baseIdentity(base)), "批次基准摘要错误");
+      validatedModel(base,original);
+      const table=expandTable(base,manifest.plan);
+      ensure(contentHash(table.targets)===contentHash(manifest.targets) && contentHash(table.column_summary)===contentHash(manifest.column_summary),"批次列与基准不符");
+      for (const [i,row] of progress.rows.entries()) {
+        if (!row.run_id) continue;
+        const member=runs.get(row.run_id);
+        ensure(member && !linked.has(row.run_id),"批次成员缺失或重复");
+        const {record,next,model:snapshot,job}=member;
+        checkMember(manifest,i,record);
+        ensure(row.status===record.status && row.result_sha256===record.result_sha256 &&
+          equal(applyRow(base,table,manifest.plan.rows[i]),snapshot) &&
+          effectiveInputHash(snapshot,job)===record.effective_input_sha256,"试算行与冻结输入或回执不符");
+        linked.add(row.run_id);
+        Object.assign(manifest.inputs[i],{model_sha256:next.model_sha256,job_sha256:next.job_sha256});
+        if (next.result_sha256) row.result_sha256=next.result_sha256;
+        else delete row.result_sha256;
+      }
+      base.project_id=model.project_id;
+      const base_sha256=write(dir+"base.json",base);
+      const next=seal({...manifest,owner,project_id:model.project_id,base_sha256,base:baseIdentity(base),
+        base_bytes:jsonBytes(base).length});
+      write(name,next);
+      progress.plan_sha256=next.plan_sha256;
+      delete progress.dsh_job_id;
+      write(dir+"progress.json",{...progress,sha256:contentHash(progress)});
+      summary.batches=(summary.batches??0)+1;
+    });
+  }
+  for (const {record:r} of runs.values()) {
+    if (r.sim_batch_id!==undefined || r.case_id!==undefined || r.effective_input_sha256!==undefined)
+      ensure(linked.has(r.run_id),"运行所属的批次缺失或无法核对");
   }
   for (const name of files.keys()) ensure(used.has(name),"缺少所属记录或存在多余文件 · "+name);
   return {files:out, model, summary};

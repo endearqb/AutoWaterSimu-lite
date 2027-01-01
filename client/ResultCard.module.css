@@ -105,6 +105,7 @@
   stroke-width: 1.6;
 }
 .tabs {
+  flex: none;
   margin: 0 12px 4px;
   overflow-x: auto;
 }

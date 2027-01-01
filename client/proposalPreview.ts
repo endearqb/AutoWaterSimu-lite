@@ -8,6 +8,7 @@ import { nodeKindLabels, presetOf, vocabularyKeys, wordsOf } from "../shared/voc
 import type { Graph, GraphEdge, GraphNode, TransferDisplay, Zone } from "./canvasGraph";
 import type { ZoneView } from "./ZoneLayer";
 import { num, numText, prettyExpr, settingNames, settingValue } from "./readable";
+import { classLabel, type ComponentField } from "./componentField";
 
 export type Diff = "add" | "mod" | "gone";
 export type TopologyOp = {
@@ -24,6 +25,8 @@ export type TopologyOp = {
   flow_rate?: number;
   settings?: Record<string,unknown>;
   rule?:string;
+  start_index?:number;
+  end_index?:number;
   previous?:string;
   series?: {source:{name:string;sha256:string};points:number;end_h:number};
   component?: string;
@@ -32,7 +35,8 @@ export type TopologyOp = {
   definition?: Definition;
   display?: TransferDisplay;
   parameters?: Record<string, number>;
-  fields?: { key: string; label: string; unit: string; basis: string; basis_key?:string }[];
+  prior?: {fields?: ComponentField[]};
+  fields?: ComponentField[];
   kinds?:import("./QuantityKinds").QuantityKind[];
   converted?:Record<string,{value:number;unit:string}>;
   rate_units?: Record<string,string>;
@@ -119,7 +123,7 @@ export function overlay(g: Graph, topology: TopologyOp[] = [], changes: FieldCha
         });
         mark(op.id, "add");
         break;
-      case "import_forcing": case "clear_forcing":
+      case "slice_forcing": case "import_forcing": case "clear_forcing":
         mark(op.id,"mod",{tag:wordsOf(g).inlet+"时间序列"});
         break;
       case "set_volume_mode": {
@@ -356,14 +360,24 @@ export function proposalRows(g: Graph, topology: TopologyOp[] = [], changes: Fie
     const e = g.edges.find((x) => x.id === op.id);
     switch (op.kind) {
       case "set_components": {
-        const old = componentFields(g) as NonNullable<TopologyOp["fields"]>;
-        for (const f of op.fields ?? []) {
-          const before = old.find(prior => prior.key === f.key);
+        // The applied toast may already be reading the new graph. Compare against the preview's baseline.
+        const old = op.prior?.fields ?? componentFields(g) as NonNullable<TopologyOp["fields"]>;
+        const next = op.fields ?? [];
+        const previous = new Map(old.map(f => [f.key, f]));
+        const retained = new Set(next.map(f => f.key));
+        for (const f of next) {
+          const before = previous.get(f.key);
+          if (before && before.label === f.label && before.unit === f.unit &&
+              before.basis === (f.basis ?? "") && before.basis_key === f.basis_key && classLabel(before)===classLabel(f)) continue;
           components.push({ ids: [], diff: before ? "mod" : "add", verb: before ? "登记" : "新增",
-            what: f.key, from: before?.unit, to: [f.label,f.unit,f.basis,f.basis_key,op.rate_units?.[f.key]].filter(Boolean).join(" · ") });
+            what: f.key, from: before && [before.unit,classLabel(before)].filter(Boolean).join(" · "), to: [f.label,f.unit,f.basis,f.basis_key,op.rate_units?.[f.key],classLabel(f)].filter(Boolean).join(" · ") });
         }
-        for (const f of old.filter(f => !op.fields?.some(next => next.key === f.key)))
+        for (const f of old.filter(f => !retained.has(f.key)))
           components.push({ ids: [], diff: "gone", verb: "移除", what: f.key, from: f.unit, to: "" });
+        const oldOrder = old.filter(f => retained.has(f.key)).map(f => f.key);
+        const newOrder = next.filter(f => previous.has(f.key)).map(f => f.key);
+        if (newOrder.some((k, i) => k !== oldOrder[i]))
+          components.push({ ids: [], diff: "mod", verb: "调整", what: "组分顺序", from: oldOrder.join("、"), to: newOrder.join("、") });
         break;
       }
       case "set_quantity_kinds": {
@@ -413,6 +427,10 @@ export function proposalRows(g: Graph, topology: TopologyOp[] = [], changes: Fie
           settings.push({ ids: [], diff: "mod", verb: "设定", what: settingNames[key] ?? key, to: next.text, unit: next.unit,
             full: next.full, ...(prior !== undefined && prior !== next.text ? { from: prior } : {}) });
         }
+        break;
+      case "slice_forcing":
+        nodes.push({ids:[op.id],diff:"mod",verb:words.inlet,what:name(op.id),from:op.previous,
+          to:"原表 "+op.start_index+"–"+op.end_index+" · "+numText(op.series?.end_h ?? 0)+" h"});
         break;
       case "import_forcing": case "clear_forcing":
         nodes.push({ids:[op.id],diff:"mod",verb:words.inlet,what:name(op.id),from:op.previous??"常数"+words.inlet,

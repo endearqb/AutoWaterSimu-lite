@@ -48,7 +48,8 @@
   font-size: 15px;
 }
 .tabs {
-  flex: 0 1 440px;
+  flex: 0 1 560px;
+  container-type: inline-size;
 }
 /* The shared tabs' track uses the same chrome gray as this header; a translucent tint from the
    shared SegmentedControl's track keeps it visible (darker in light, lighter in dark). */
@@ -62,6 +63,19 @@
   color: var(--d-muted);
   font-size: 12px;
   font-weight: 400;
+}
+/* Keep the equal-width host tabs and their accessible counts in narrow workbenches. */
+@container (max-width: 519px) {
+  .tabs [role="tab"] {
+    padding-inline: 0;
+  }
+  .tabs .count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 :global(.aw-workspace) .sheet button.close {
   display: inline-flex;
@@ -175,7 +189,7 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 12em;
+  min-width: clamp(8em, 31cqi, 12em);
   border-right: 1px solid var(--d-line);
 }
 :global(.aw-workspace) .sheet .grid thead tr > :first-child {
@@ -233,7 +247,7 @@
   font: inherit;
   cursor: pointer;
 }
-:global(.aw-workspace) .sheet .grid th.link button:hover {
+:global(.aw-workspace) .sheet .grid th.link button:is(:hover,:focus-visible) {
   color: var(--d-accent);
 }
 .transfer {
@@ -279,7 +293,7 @@
 .inputs summary { cursor: pointer; color: var(--dsw-alias-label-primary); }
 .inputs form, .catalog { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; padding-block: .5rem; }
 .inputs label { display: grid; gap: .2rem; min-width: 0; }
-.inputs input { max-width: 100%; font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); }
+.inputs input:not([type="checkbox"], [data-dsh-control]) { max-width: 100%; font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); }
 .inputs select { max-width: 100%; }
 .entry { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow: auto; margin: 0; }
 .edgeCounts { padding: 6px 9px; color: var(--d-muted); text-align: left; font-size: 12px; }
@@ -289,7 +303,7 @@
 .order li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: 9999px; background: var(--dsw-alias-bg-layer-3); font-size: 12.5px; }
 .order li > span { color: var(--d-muted); font-variant-numeric: tabular-nums; }
 :global(.aw-workspace) .order li button { display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--d-muted); font-size: 13px; line-height: 1; cursor: pointer; }
-:global(.aw-workspace) .order li button:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+:global(.aw-workspace) .order li button:is(:hover,:focus-visible) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .missingRows {
   display: grid;
   gap: 4px;
@@ -297,4 +311,9 @@
   overflow: auto;
   margin-block: 6px;
 }
-.missingRows label { display: block; overflow-wrap: anywhere; }
+.missingRows label { display: block; width: 100%; overflow-wrap: anywhere; }
+
+:global(.aw-workspace) .sheet .grid :is(input,button):focus-visible {
+  outline: 2px solid var(--dsw-alias-interactive-focus, currentColor);
+  outline-offset: -2px;
+}

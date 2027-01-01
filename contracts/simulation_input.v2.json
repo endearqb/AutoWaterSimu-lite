@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "simulation_input.v2.json",
+  "title": "simulation_input.v2",
+  "type": "object",
+  "required": ["schema_version","simulation_input_id","process_graph_id","process_graph_version","job_type","component_schema","nodes","edges","parameters","runtime_options"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const":"simulation_input.v2"},
+    "simulation_input_id": {"$ref":"simulation_input.v1.json#/properties/simulation_input_id"},
+    "process_graph_id": {"$ref":"simulation_input.v1.json#/properties/process_graph_id"},
+    "process_graph_version": {"$ref":"simulation_input.v1.json#/properties/process_graph_version"},
+    "job_type": {"enum":["simulation.material_balance.v1","simulation.udm.v1"]},
+    "nodes": {"$ref":"simulation_input.v1.json#/properties/nodes"},
+    "edges": {"$ref":"simulation_input.v1.json#/properties/edges"},
+    "hydraulics": {"$ref":"hydraulics.v1.json"},
+    "formula_transfers": {"$ref":"simulation_input.v1.json#/properties/formula_transfers"},
+    "parameters": {"$ref":"simulation_input.v1.json#/properties/parameters"},
+    "runtime_options": {"$ref":"simulation_input.v1.json#/properties/runtime_options"},
+    "metadata": {"type":"object"},
+    "component_schema": {
+      "type":"object", "additionalProperties":false,
+      "required":["components","component_schema_id","unit","units","authored_units","flux_units","quantity_classes"],
+      "properties":{
+        "component_schema_id":{"type":"string","minLength":1},
+        "components":{"type":"array","minItems":1,"maxItems":128,"uniqueItems":true,"items":{"type":"string","minLength":1}},
+        "unit":{"type":"string","minLength":1},
+        "units":{"type":"object","additionalProperties":{"type":"string"}},
+        "authored_units":{"$ref":"simulation_input.v1.json#/properties/component_schema/properties/authored_units"},
+        "quantity_kinds":{"$ref":"simulation_input.v1.json#/properties/component_schema/properties/quantity_kinds"},
+        "flux_units":{"$ref":"simulation_input.v1.json#/properties/component_schema/properties/flux_units"},
+        "quantity_classes":{"type":"object","minProperties":1,"maxProperties":128,"additionalProperties":{"$ref":"#/$defs/intensive"}}
+      }
+    }
+  },
+  "$defs": {
+    "intensive": {
+      "type":"object", "additionalProperties":false,
+      "required":["quantity_class","quantity","unit","mixing_weight","conversion","source_per_h"],
+      "properties":{
+        "quantity_class":{"const":"intensive"},
+        "quantity":{"enum":["temperature","water_age"]},
+        "unit":{"enum":["°C","K","h"]},
+        "mixing_weight":{"enum":["flow","specific_heat"]},
+        "range":{"type":"object","additionalProperties":false,"minProperties":1,"properties":{"min":{"type":"number"},"max":{"type":"number"}}},
+        "specific_heat":{"type":"object","additionalProperties":false,"required":["value","unit","source"],
+          "properties":{"value":{"type":"number","exclusiveMinimum":0},"unit":{"enum":["J/(kg·K)","kJ/(kg·K)"]},"source":{"type":"string","minLength":1,"maxLength":240}}},
+        "conversion":{"type":"object","additionalProperties":false,"required":["scale","offset"],"properties":{"scale":{"const":1},"offset":{"enum":[0,273.15]}}},
+        "source_per_h":{"enum":[0,1]}
+      },
+      "oneOf":[
+        {"properties":{"quantity":{"const":"temperature"},"unit":{"enum":["°C","K"]},"source_per_h":{"const":0}}},
+        {"properties":{"quantity":{"const":"water_age"},"unit":{"const":"h"},"source_per_h":{"const":1},"mixing_weight":{"const":"flow"}}}
+      ],
+      "if":{"properties":{"mixing_weight":{"const":"specific_heat"}}},
+      "then":{"required":["specific_heat"],"properties":{"specific_heat":true}},
+      "else":{"properties":{"specific_heat":false}}
+    }
+  }
+}

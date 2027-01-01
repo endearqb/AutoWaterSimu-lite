@@ -2,7 +2,7 @@
 // workbench beside it in the right sidebar. Every entry (left sidebar, commands,
 // tool cards) goes through here so the chat always stays in view.
 
-export type WorkbenchParams = { aw_entry?: "start" | "bind"; aw_point?: unknown };
+export type WorkbenchParams = { aw_entry?: "start" | "bind"; aw_point?: unknown; aw_batch?: string };
 
 type Observable<T> = { getSnapshot(): T; subscribe(fn: () => void): () => void };
 type OpenerContext = {

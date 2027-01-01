@@ -7,12 +7,26 @@ import glass from "./liquidGlass.module.css";
 import css from "./RunReview.module.css";
 import CopyCode, { codes } from "./CopyCode";
 import type { Graph, TransferDisplay } from "./canvasGraph";
+import { classLabel, type QuantityClass } from "./componentField";
 import { componentFields } from "../shared/document.js";
 import { weatherNames } from "../shared/bsm1-weather.js";
 import { interval, num, numText, prettyExpr, settingNames, solverNames } from "./readable";
 import { useWords } from "./vocabulary";
 
 type Weather = keyof typeof weatherNames;
+export type Continuation = {
+  run_id: string; index: number; time_h: number; state_sha256: string;
+  mode?: "continue" | "seed"; is_last?: boolean;
+  kept_nodes?: string[]; kept_components?: string[]; roundoff?: { count: number; min: number };
+};
+export function ContinuationPoint({ point }: { point: Continuation }) {
+  return <>
+    {numText(point.time_h)} h{point.is_last === true && " 末点"}{" "}
+    <small>第 {point.index} 点{point.mode === "seed" ? "播种" : point.mode === "continue" ? "续算" : ""}
+      {point.roundoff && " · " + point.roundoff.count + " 个尾差归零"}</small>
+  </>;
+}
+
 export type RunReactor = {
   label?:string; volume?:number;
   node_id: string;
@@ -46,13 +60,14 @@ export type RunReview = {
   input_summary: {
     counts?:{reactors:number;hydraulic:number;inlets:number;transfers:number;versions:number;overrides:number};
     versions?:{name:string;version:number;count:number;hash:string}[];
-    continuation?: { run_id: string; index: number; time_h: number; state_sha256: string };
+    continuation?: Continuation;
     weather_evaluation?: { weather: Weather; standard_history: boolean; issues: string[] };
     evaluation?: { roles?: Record<string, string>; issues: string[]; standard_inputs?: boolean };
     saved_values?: number;
     bsm1?: { weather?: Weather; seed?: { run_id: string; time_h: number; revision: number }; forcing?: string; first_flow_m3_h?: number; standard_inputs: boolean; aeration: { id: string; volume: number; kla_h: number }[] };
-    inlet_series?: { id: string; name: string; sha256: string; points: number; end_h: number }[];
+    inlet_series?: { id: string; name: string; sha256: string; slice?: {start_h:number; end_h:number}; points: number; end_h: number }[];
     units?: Record<string, string>;
+    quantity_classes?: Record<string, QuantityClass & {unit:string; conversion:{offset:number}}>;
     quantity_kinds?:import("./QuantityKinds").QuantityKind[];
     transfers: { group: string; edges: number; flux_g_h: Record<string, string> }[];
     reactors: RunReactor[];
@@ -130,10 +145,10 @@ export default function RunReviewCard({ review, editor:currentEditor, className,
   const nodeName = (id: string) => String(s.reactors.find(r=>r.node_id===id)?.label || editor.nodes.find((n) => n.id === id)?.data.label || id);
   const edge = (id: string) => editor.edges.find((e) => e.id === id);
   const fields = new Map((componentFields(editor) as { key: string; label: string }[]).map((f) => [f.key, f.label]));
-  const unit = (k: string) => s.units?.[k] ?? "mg/L";
+  const unit = (k: string) => s.quantity_classes?.[k]?.unit ?? s.units?.[k] ?? "mg/L";
   const weather = s.bsm1?.weather ?? s.weather_evaluation?.weather;
   const what = s.bsm1?.seed ? "开环" + weatherNames[weather ?? "dry"]
-    : s.continuation ? "续算" : s.weather_evaluation ? weatherNames[s.weather_evaluation.weather] : review.model_name;
+    : s.continuation ? (s.continuation.mode === "seed" ? "播种续算" : "续算") : s.weather_evaluation ? weatherNames[s.weather_evaluation.weather] : review.model_name;
   const parent = s.continuation?.run_id ?? s.bsm1?.seed?.run_id;
   const points = 1 + Math.round(p.hours * p.steps_per_hour);
   const solver = s.bsm1 ? "稀疏 BDF" : solverNames[p.solver_method] ?? p.solver_method;
@@ -179,7 +194,7 @@ export default function RunReviewCard({ review, editor:currentEditor, className,
             .map(([k,label])=>label+" "+review.comparison!.groups[k].changes+" 项").join(" · ")}</dd></>}
           <dt>起点</dt>
           <dd>
-            {s.continuation ? <>{numText(s.continuation.time_h)} h 末点 <small>第 {s.continuation.index} 点续算</small></>
+            {s.continuation ? <ContinuationPoint point={s.continuation} />
               : s.bsm1?.seed ? <>{(weather === "dry" || !weather ? "稳态" : "旱天") + "运行 " + numText(s.bsm1.seed.time_h) + " h 末点"} <small>修订 {s.bsm1.seed.revision}</small></>
               : "各节点初值"}
           </dd>
@@ -187,7 +202,7 @@ export default function RunReviewCard({ review, editor:currentEditor, className,
           <dd>
             {s.bsm1?.forcing ? <>{s.bsm1.forcing}{s.bsm1.first_flow_m3_h != null && <small> 首点 {numText(s.bsm1.first_flow_m3_h)} m³/h</small>}</>
               : s.inlet_series?.length ? s.inlet_series.map((x) => (
-                <span key={x.id} className={css.line}>{s.inlet_series!.length > 1 && nodeName(x.id) + "："}{x.name} · {x.points} 点 · 0–{numText(x.end_h)} h</span>))
+                <span key={x.id} className={css.line}>{s.inlet_series!.length > 1 && nodeName(x.id) + "："}{x.name} · {x.points} 点 · {x.slice ? "原表 "+numText(x.slice.start_h)+"–"+numText(x.slice.end_h) : "0–"+numText(x.end_h)} h</span>))
               : "常数" + words.inlet}
           </dd>
           <dt>计算</dt>
@@ -321,13 +336,13 @@ export default function RunReviewCard({ review, editor:currentEditor, className,
         {s.inlets.map((inlet) => (
           <details key={inlet.id} className={css.section}>
             <summary>
-              {s.inlets.length > 1 ? nodeName(inlet.id) + " · " : ""}{words.inlet}首点浓度
+              {s.inlets.length > 1 ? nodeName(inlet.id) + " · " : ""}{words.inlet}{s.quantity_classes ? "首点读数" : "首点浓度"}
               <small>{Object.keys(inlet.concentrations).length} 个组分</small>
             </summary>
             <Folded
               first={5}
               rows={Object.entries(inlet.concentrations).map(([k, v]) => {
-                const q = num(v);
+                const q = num(v - (s.quantity_classes?.[k]?.conversion.offset ?? 0));
                 return (
                   <tr key={k}>
                     <td><code>{k}</code></td>
@@ -340,6 +355,10 @@ export default function RunReviewCard({ review, editor:currentEditor, className,
           </details>
         ))}
 
+        {s.quantity_classes && <details className={css.section}><summary>强度量 · 不计物料</summary>
+          {Object.entries(s.quantity_classes).map(([key,f])=><p key={key}><strong>{key}</strong> · {f.unit}
+            {f.unit!==s.units?.[key] && " → "+s.units?.[key]+"（+"+f.conversion.offset+"）"} · {classLabel(f)}</p>)}
+        </details>}
         {!!s.quantity_kinds?.length && <details className={css.section}><summary>冻结计量定义</summary>
           {s.quantity_kinds.map(k=><div key={k.key}><strong>{k.label}</strong> · 基准 {k.base_unit} · 报表 {k.report_unit ?? k.base_unit}
             {k.units.map(u=><p key={u.symbol}>1 {u.symbol} = {u.factor} {k.base_unit}（{u.source}）</p>)}</div>)}

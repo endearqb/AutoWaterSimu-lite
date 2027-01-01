@@ -28,7 +28,7 @@ function canvasViewport(panel: HTMLElement | null) {
     return { width: canvas.clientWidth, height: canvas.clientHeight };
 }
 function Panel({ session, navigation, startExtra }: {
-  session: string; navigation?: {revision: number; params?: {aw_entry?: string; aw_point?: Citation}};
+  session: string; navigation?: {revision: number; params?: {aw_entry?: string; aw_batch?: string; aw_point?: Citation}};
   /** Shown on the 开始建模 card below its own actions. */
   startExtra?: React.ReactNode;
 }) {
@@ -323,6 +323,15 @@ function Panel({ session, navigation, startExtra }: {
     finishEntry();
   }
   const model = state?.model;
+  const openedBatch = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const id = navigation?.params?.aw_batch;
+    if (id && model && runControls.current && openedBatch.current !== navigation?.revision) {
+      openedBatch.current = navigation?.revision;
+      setView("model");
+      runControls.current.batch(id);
+    }
+  }, [navigation?.revision, model]);
   const vocabularyKey = JSON.stringify([model?.editor.metadata?.template_source, model?.editor.ui_state?.vocabulary]);
   // The words change only with the project's template and vocabulary, not with every revision.
   const vocabulary = useMemo(() => {
@@ -573,7 +582,7 @@ export function apply(ctx) {
       ),
     ),
   );
-  for (const key of ["aw_read_model", "aw_update_model", "aw_project"])
+  for (const key of ["aw_read_model", "aw_update_model", "aw_project", "aw_batch"])
     ctx.effect(() => ctx.slots.inject("tool.call.toolview", () =>
       ctx.slots.register({ name: "tool.call.toolview", key }, (props: ModelToolCardProps & { sessionId: string }) => (
         <ModelToolCard {...props} open={(params) => opener.open(props.sessionId, params)} />

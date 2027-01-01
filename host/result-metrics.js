@@ -1,7 +1,10 @@
+import { intensive, displayValue } from "../shared/intensive.js";
 import { Fault } from "./projects.js";
 import { bsm1ConcentrationUnit, isBsm1 } from "./bsm1.js";
 import { componentFields } from "../shared/document.js";
-import { basisAliases, basisKey, customMeasure, equivalentQuantity, loadUnit, molarConcentration, projectConcentration } from "../shared/udm-units.js";
+import { basisAliases, basisKey, equivalentQuantity, loadUnit, molarConcentration } from "../shared/udm-units.js";
+import { frozenBasis, frozenMeasure, frozenUnit } from "./frozen-units.js";
+export { frozenBasis, frozenMeasure };
 export const tolerance = 1e-6;
 export function invalid(msg) {
   throw new Fault("INVALID_QUERY", 422, msg);
@@ -17,22 +20,10 @@ export function finite(n) {
 export const pointer = (key) =>
   String(key).replaceAll("~", "~0").replaceAll("/", "~1");
 export function concentrationUnit(payload, key) {
-  return isBsm1(payload) ? bsm1ConcentrationUnit(key)
-    : payload.component_schema.units?.[key] ?? payload.component_schema.unit ?? "mg/L";
-}
-// Unit descriptors belong to the frozen input. Cache per immutable run payload
-// because a curve can read hundreds of thousands of saved points.
-const runMeasures = new WeakMap();
-export function frozenMeasure(payload, key) {
-  const schema = payload.component_schema;
-  if (!schema.quantity_kinds?.length) return null;
-  if (!runMeasures.has(payload)) {
-    const aliases = basisAliases([],schema.quantity_kinds);
-    runMeasures.set(payload,new Map(schema.components.map(k => [k,customMeasure(concentrationUnit(payload,k),aliases)])));
-  }
-  return runMeasures.get(payload).get(key);
+  return isBsm1(payload) ? bsm1ConcentrationUnit(key) : intensive(payload.component_schema,key)?.unit ?? frozenUnit(payload, key);
 }
 export function transferRateUnit(payload,key) {
+  if (intensive(payload.component_schema,key)) return "";
   return payload.component_schema.flux_units?.[key] ?? (molarConcentration(concentrationUnit(payload,key)) ? "mol/h" : "g/h");
 }
 export function catalogRows(data) {
@@ -41,7 +32,7 @@ export function catalogRows(data) {
       data.model.editor.nodes.map((n) => [n.id, n.data.label ?? n.id]),
     );
   return [
-    ...p.component_schema.components.map((id) => ({ kind: "component", id, ...(frozenMeasure(p,id) && {quantity_kind:frozenMeasure(p,id).kind, solver_unit:concentrationUnit(p,id), authored_unit:p.component_schema.authored_units[id]}) })),
+    ...p.component_schema.components.map((id) => ({ kind: "component", id, ...intensive(p.component_schema,id), ...(frozenMeasure(p,id) && {quantity_kind:frozenMeasure(p,id).kind, solver_unit:concentrationUnit(p,id), authored_unit:p.component_schema.authored_units[id]}) })),
     ...(p.formula_transfers ?? []).flatMap(g => g.edges.map(e => ({kind:"transfer", id:e.edge_id,
       label:e.source_node_id + " → " + e.target_node_id, components:Object.keys(g.flux_g_h)}))),
     ...p.nodes.map((n) => ({
@@ -58,6 +49,8 @@ export function selection(data, q, comparison = false) {
   const reject = comparison ? incompatible : invalid;
   if (!p.component_schema.components.includes(component))
     reject("冻结工况中缺少组分 " + component);
+  const cls=intensive(p.component_schema,component);
+  if (cls && ["load","transfer"].includes(metric)) reject(component+" 为强度量，不计物料负荷或通量");
   const native = frozenMeasure(p,component);
   if (metric === "transfer") {
     const groups = p.formula_transfers ?? [];
@@ -67,8 +60,16 @@ export function selection(data, q, comparison = false) {
     return {metric, component, object_id:edge.edge_id, unit:native ? native.display + "/h" : transferRateUnit(p,component), native, boundary:[edge], nodeType:"transfer",
       group, groupIndex:groups.indexOf(group)};
   }
+  if (metric === "edge") {
+    const i=p.edges.findIndex(e=>e.edge_id===q.object_id);
+    if (i<0) reject("冻结工况中缺少水流边 "+q.object_id);
+    const e=p.edges[i];
+    return {metric,component,object_id:e.edge_id,native,...(cls && {intensive:cls}),
+      unit:native ? native.display+"/m³" : concentrationUnit(p,component),
+      boundary:[{...e,input_index:i}],nodeType:"edge"};
+  }
   if (!["node", "effluent", "load"].includes(metric))
-    invalid("metric 应为 node、effluent、load 或 transfer");
+    invalid("metric 应为 node、effluent、edge、load 或 transfer");
   const bsm1Boundary = metric !== "node" && isBsm1(p);
   const id = bsm1Boundary && q.object_id === "*" ? null : q.object_id ??
     (metric === "node"
@@ -95,61 +96,27 @@ export function selection(data, q, comparison = false) {
     metric,
     component,
     object_id: id,
-    native, unit: native ? native.display + (metric === "load" ? "/h" : "/m³") : metric === "load" ? loadUnit(concentration) : concentration,
+    native, ...(cls && {intensive:cls}), unit: native ? native.display + (metric === "load" ? "/h" : "/m³") : metric === "load" ? loadUnit(concentration) : concentration,
     boundary,
     nodeType: node?.node_type,
   };
 }
-function basisSources({ nodes, edges }, selection) {
-  // A frame uses one concentration scale for every pool.
-  if (!selection) return nodes.filter(n => n.node_type === "tank" || n.node_type === "udm");
-  const ids = new Set(selection.boundary.map(e => e.source_node_id));
-  if (selection.metric === "transfer") ids.add(selection.boundary[0].target_node_id);
-  if (selection.metric === "node") {
-    if (selection.nodeType === "input" || selection.nodeType === "output") {
-      for (const edge of edges) {
-        if (edge.source_node_id === selection.object_id) ids.add(edge.target_node_id);
-        if (edge.target_node_id === selection.object_id) ids.add(edge.source_node_id);
-      }
-    } else {
-      ids.add(selection.object_id);
-    }
-  }
-  return nodes.filter(n => ids.has(n.node_id));
-}
-
-export function frozenBasis(data, component, selection) {
-  const native = frozenMeasure(data.job.payload,component);
-  if (native) return native.kind.key;
-  const nodes = basisSources(data.job.payload, selection);
-  const fields = data.model.editor ? componentFields(data.model.editor) : [];
-  let aliases;
-  try { aliases=basisAliases(fields); } catch { return null; }
-  const bases = new Set();
-  if (!nodes.length || nodes.some(n => n.node_type !== "udm")) {
-    const field = fields.find(f => f.key === component);
-    bases.add(field && projectConcentration(field,{aliases}).basis);
-  }
-  for (const n of nodes) {
-    if (n.node_type !== "udm") continue;
-    const local = n.udm_variable_bindings?.find(v => v.canonical_var === component)?.local_var;
-    const bound = n.udm_model_snapshot?.components?.find(c => c.name === local);
-    bases.add(basisKey(bound?.basis,aliases));
-  }
-  return bases.size === 1 ? bases.values().next().value : null;
-}
-
 export function metricDefinition(data, sel) {
   const basis = frozenBasis(data, sel.component, sel) || null;
+  if (sel.intensive) return {origin:sel.metric==="node" && sel.unit!=="°C" ? "saved" : "derived",
+    label:(sel.metric==="node" ? "节点" : sel.metric==="edge" ? "水流边" : "排口流量加权")+(sel.intensive.quantity==="temperature" ? "温度" : "水龄"),
+    formula:sel.metric==="node" ? sel.unit==="°C" ? "K − 273.15" : "x" : "Σ(Q × x) / ΣQ",
+    basis:null, ...sel.intensive};
   const [origin, label, formula] = {
     node:["saved","节点存储浓度","C"],
+    edge:["derived","水流边变换后浓度","aC + b（Q > 0）"],
     effluent:["derived","排口流量加权浓度","Σ[Q × (aC + b)] / ΣQ"],
     load:["derived","排口输送负荷","Σ[Q × (aC + b)]" + (sel.unit === "mol/h" ? "" : " / 1000")],
     transfer:["saved","传质边通量","冻结产物中的传质通量"],
   }[sel.metric];
   if (sel.native) {
     const {kind,reportFactor} = sel.native;
-    const raw = {node:"C",effluent:"Σ[Q × (aC + b)] / ΣQ",load:"Σ[Q × (aC + b)]",transfer:"冻结传质通量"}[sel.metric];
+    const raw = {node:"C",edge:"(aC + b)",effluent:"Σ[Q × (aC + b)] / ΣQ",load:"Σ[Q × (aC + b)]",transfer:"冻结传质通量"}[sel.metric];
     return {origin:reportFactor !== 1 ? "derived" : origin,label,formula:raw + (reportFactor !== 1 ? " / " + reportFactor : ""),basis,quantity_kind:kind};
   }
   return {origin, label, formula, basis};
@@ -158,7 +125,8 @@ export function metricDefinition(data, sel) {
 function comparableComponent(a, b, component, sa, sb) {
   if (
     a.model.model_family !== b.model.model_family ||
-    a.job.job_type !== b.job.job_type
+    a.job.job_type !== b.job.job_type ||
+    isBsm1(a.job.payload) !== isBsm1(b.job.payload)
   )
     incompatible("模型族不同");
   const ca = a.job.payload.component_schema,
@@ -166,6 +134,12 @@ function comparableComponent(a, b, component, sa, sb) {
   if (ca.component_schema_id !== cb.component_schema_id || (ca.unit !== cb.unit && !(ca.units?.[component] && cb.units?.[component])))
     incompatible("组分计量基准或单位不同");
   if (!cb.components.includes(component)) incompatible("冻结工况中缺少组分 " + component);
+  const ia=intensive(ca,component), ib=intensive(cb,component);
+  if (ia || ib) {
+    if (!ia || !ib || ia.quantity!==ib.quantity || ia.unit!==ib.unit)
+      incompatible(component+" 的量类别、物理量或显示单位不同");
+    return;
+  }
   const ma = frozenMeasure(a.job.payload,component), mb = frozenMeasure(b.job.payload,component);
   if (ma || mb) {
     if (!ma || !mb || ma.kind.key !== mb.kind.key || ma.kind.base_unit !== mb.kind.base_unit ||
@@ -211,7 +185,7 @@ export function comparable(a, b, sa, sb) {
 export function edgePoint(data, sel, e, i) {
   const key = sel.component,
     q = data.series.edge_data[e.edge_id].flow_rate[i],
-    source = data.series.node_data[e.source_node_id][key][i];
+    source = displayValue(data.job.payload.component_schema,key,data.series.node_data[e.source_node_id][key][i]);
   if (q < 0)
     throw new Fault("ARTIFACT_INVALID", 422, "边界流量为负 " + e.edge_id);
   const { a, b } = e.concentration_transform?.[key] ?? {a:1, b:0},
@@ -228,7 +202,7 @@ export function measure(data, sel, i) {
   const factor = sel.native?.reportFactor ?? 1;
   if (sel.metric === "transfer") return finite(data.series.transfer_data[sel.object_id][sel.component][i] / factor);
   if (sel.metric === "node")
-    return finite(data.series.node_data[sel.object_id][sel.component][i] / factor);
+    return finite(displayValue(data.job.payload.component_schema,sel.component,data.series.node_data[sel.object_id][sel.component][i]) / factor);
   let flow = 0,
     flux = 0;
   for (const e of sel.boundary) {
@@ -259,7 +233,8 @@ export function evidence(data, sel, i, side) {
       {
         ...prefix,
         node_id: sel.object_id,
-        concentration: data.series.node_data[sel.object_id][sel.component][i], concentration_unit:concentration,
+        concentration: displayValue(data.job.payload.component_schema,sel.component,data.series.node_data[sel.object_id][sel.component][i]), concentration_unit:concentration,
+        ...(sel.intensive && {solver_unit:frozenUnit(data.job.payload,sel.component),conversion:sel.intensive.conversion}),
         concentration_path: nodePath(sel.object_id),
       },
     ];
@@ -274,10 +249,10 @@ export function evidence(data, sel, i, side) {
       flow_m3_h: x.q,
       a: x.a,
       b: x.b,
-      ...(sel.native ? {edge_concentration:x.c,load:finite(x.flux / sel.native.reportFactor)} : molarConcentration(concentration)
+      ...(sel.intensive ? {edge_concentration:x.c,solver_unit:frozenUnit(data.job.payload,sel.component),conversion:sel.intensive.conversion} : sel.native ? {edge_concentration:x.c,load:finite(x.flux / sel.native.reportFactor)} : molarConcentration(concentration)
         ? { edge_concentration: x.c, load_mol_h: x.flux }
         : { edge_concentration_mg_L: x.c, load_kg_h: finite(0.001 * x.flux) }),
-      concentration_unit: concentration, load_unit: sel.native ? sel.native.display + "/h" : loadUnit(concentration),
+      concentration_unit: concentration, ...(!sel.intensive && {load_unit: sel.native ? sel.native.display + "/h" : loadUnit(concentration)}),
       concentration_path: nodePath(e.source_node_id),
       flow_path: "/edge_data/" + pointer(e.edge_id) + "/flow_rate/" + i,
       ...transformEvidence(e, e.input_index, sel.component),
@@ -343,7 +318,8 @@ export function frameRange(runs, component, factor) {
     if (!range) {
       range = {lo: Infinity, hi: -Infinity, positive: Infinity};
       for (const {node_id} of job.payload.nodes)
-        for (const v of series.node_data[node_id]?.[component] ?? []) {
+        for (const raw of series.node_data[node_id]?.[component] ?? []) {
+          const v=displayValue(job.payload.component_schema,component,raw);
           if (!Number.isFinite(v)) continue;
           range.lo = Math.min(range.lo, v);
           range.hi = Math.max(range.hi, v);
@@ -369,11 +345,11 @@ export function measuredRow(a, b, sa, sb, [i, j]) {
       b_time_h: b.series.timestamps[j],
       b: vb,
       delta,
-      percent: delta === null || va === 0 ? null : finite((delta / va) * 100),
+      percent: sa.unit==="°C" || delta === null || va === 0 ? null : finite((delta / va) * 100),
     });
     if (vb === null) row.b_reason = "ZERO_FLOW";
     if (row.percent === null)
-      row.percent_reason = delta === null ? "UNDEFINED_VALUE" : "ZERO_BASELINE";
+      row.percent_reason = sa.unit==="°C" ? "AFFINE_UNIT" : delta === null ? "UNDEFINED_VALUE" : "ZERO_BASELINE";
   }
   return row;
 }
@@ -395,6 +371,7 @@ function fields(job) {
   }
   leaves(p.runtime_options, "/runtime_options");
   leaves(p.component_schema.unit, "/component_schema/unit");
+  if (p.component_schema.quantity_classes) leaves(p.component_schema.quantity_classes,"/component_schema/quantity_classes");
   leaves(
     p.component_schema.component_schema_id,
     "/component_schema/component_schema_id",
